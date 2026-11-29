@@ -147,7 +147,7 @@ Progress 使用 [Pydantic AI](https://ai.pydantic.dev/) 做 diff 分析。首次
 - 容器启动时，在数据库迁移之后，`migrate_config_data()` 会修复旧编辑器留下的已知坏结构（例如 `core.observability.bugsink` 被存成列表、`recipient` 含非字符串条目），使运行时无需回退默认值即可加载配置。该操作幂等：健康数据从不被改动。
 - 首次部署或测试时，在 `config.toml` 旁边放置 `config.db.toml` 种子文件，启动时会导入数据库（数据库值优先于种子）。生产环境务必确保不存在 `config.db.toml`：数据库是唯一真源。
 
-环境变量覆盖（`PROGRESS_` 前缀，`__` 表示嵌套键）仍然生效，但只对数据库尚未设置的键有效。生产部署更应通过 Web UI 编辑而非使用环境变量。注意：`core.observability.otel.*` 不是配置字段（OTel 导出路径由 `state_home` 推导）：**不要**设置 `PROGRESS_OBSERVABILITY__OTEL__*` 环境变量，否则会未通过 `CoreConfig` 校验并阻止启动。
+环境变量覆盖（`PROGRESS_` 前缀，`__` 表示嵌套键）位于数据库与种子之上：每次启动都会把它们命名的叶子键叠加到最终值上。生产部署更应通过 Web UI 编辑而非使用环境变量。注意：`core.observability.otel.*` 不是配置字段（OTel 导出路径由 `state_home` 推导）：**不要**设置 `PROGRESS_OBSERVABILITY__OTEL__*` 环境变量，否则会未通过 `CoreConfig` 校验并阻止启动。
 
 ## 数据与数据库
 

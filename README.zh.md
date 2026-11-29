@@ -92,7 +92,7 @@ Progress 采用**双文件**配置模型：
 - **`config.toml`**（Ansible 级）：仅承载基础设施，目前只有 `state_home`（`progress.db`、日志和克隆仓库都存放在这里）。参见 `config.example.toml`。
 - **`config.db.toml`**（数据库种子）：应用配置，启动时导入数据库。复制 `config.example.db.toml` 作为种子。首次运行后**数据库即为真源**：日常设置通过 **Web UI**（`/config` 页面）或 API（`PUT /api/v1/config/{section}`）修改，也可以编辑 `config.db.toml` 后重启以重新导入种子。
 
-优先级：**数据库 > 种子（`config.db.toml`）> 代码默认值**；环境变量覆盖（`PROGRESS_` 前缀）在种子导入时叠加生效。凭据缺失（`gh_token`、`api_key`）会优雅降级：受影响的集成被禁用并发出告警，而不是崩溃（零配置）。
+优先级：**环境变量（`PROGRESS_` 前缀）> 数据库 > 种子（`config.db.toml`）> 代码默认值**；种子只填充数据库尚不持有的键。凭据缺失（`gh_token`、`api_key`）会优雅降级：受影响的集成被禁用并发出告警，而不是崩溃（零配置）。
 
 完整模型见 [docs/config.md](docs/config.zh.md)。一份最小化的 `config.db.toml` 种子：
 

@@ -106,7 +106,7 @@
 | 篇 | 主题 | 关键决策 |
 |---|---|---|
 | [01](01-project-structure.md) | 项目结构 | src-layout、对称入口包 `cli/`+`api/`、Django app 式 `integrations/` |
-| [02](02-config-system.md) | 配置系统 | 三类配置、`state_home`、`config` 表 section+data、`config.db.toml` 种子约定、SecretStr、配置清单 |
+| [02](02-config-system.md)（已退役） | 配置系统 | 已并入用户文档 `docs/config.zh.md` / `docs/config.md`；现行设计以该文档为准 |
 | [03](03-database.md) | 数据库 | tortoise-orm、config 表、状态表、每 app 自带 migrations、CLI 配置同源、register_tortoise |
 | [04](04-observability.md) | 可观测性 | 单一 OTel 插桩层、structlog+TimedRotatingFileHandler、Bugsink 仅错误、密钥统一脱敏 |
 | [05](05-cli.md) | CLI/编排 | Typer、薄 CLI / 厚 `cli/core.py`、lifespan、`RunOutcome`、退出码 |
