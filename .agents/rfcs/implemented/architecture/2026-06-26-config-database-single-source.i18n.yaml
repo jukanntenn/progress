@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/architecture/2026-06-26-config-database-single-source.md
-2026-06-26-config-database-single-source.md: fa736a4ff4f06a4d0ee3e65c0fd68186a0c2791a
-2026-06-26-config-database-single-source.zh.md: c1121d6674141b26b66d62e2e50acceb16f0d519
+2026-06-26-config-database-single-source.md: 653b2b1b4661250b8dbd1ab5cad16ca373f275fe
+2026-06-26-config-database-single-source.zh.md: 51c02043e72d7afd686af914a74bf54e32989e3a
