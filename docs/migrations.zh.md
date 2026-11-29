@@ -4,17 +4,7 @@
 
 Progress 使用 [tortoise-orm](https://github.com/tortoise/tortoise-orm) 内置的迁移 CLI（命令行界面，`python -m tortoise`）。Aerich 不支持 tortoise-orm ≥1.0，本项目**不**使用它。
 
-迁移按应用存放，与各应用的模型同目录：
-
-| 应用标签 | 迁移目录 |
-|-----------|----------------------|
-| `core` | `src/progress/db/migrations/` |
-| `repo` | `src/progress/integrations/repo/migrations/` |
-| `changelog` | `src/progress/integrations/changelog/migrations/` |
-| `proposal` | `src/progress/integrations/proposal/migrations/` |
-| `feed` | `src/progress/integrations/feed/migrations/` |
-
-应用标签由 `src/progress/db/tortoise_config.py` 中的 `build_tortoise_config()` 派生，因此新集成只要注册了 `models_module` / `migrations` 包就会被自动纳入。
+迁移按应用存放，与各应用的模型同目录。应用标签由 `src/progress/db/tortoise_config.py` 中的 `build_tortoise_config()` 派生，因此新集成只要注册了 `models_module` / `migrations` 包就会被自动纳入；生成的[数据库表结构文档](database.zh.md)列出每个应用及其模型模块与迁移目录。
 
 ## 包装脚本
 
@@ -60,7 +50,12 @@ uv run python scripts/migration.py apply
 
 ### 5. 提交迁移文件
 
-新的 `migrations/<app>/000N_<name>.py` 是源码产物：与模型变更一起提交。一个模型变更 = 一个迁移文件。
+新的 `migrations/<app>/000N_<name>.py` 是源码产物：与模型变更一起提交。一个模型变更 = 一个迁移文件。同一次变更里重新生成表结构文档，并提交这一对文件：
+
+```bash
+uv run python scripts/export_db_schema.py
+hdsh pairing record docs/database.md
+```
 
 ### 6. CI 检查漂移
 
@@ -76,6 +71,8 @@ and commit the generated migration.
 ```bash
 uv run python scripts/migration.py drift
 ```
+
+同一作业还会重新生成表结构文档配对，并与已提交版本比对，不一致即失败；因此每次模型变更后都要执行第 5 步的两条命令。
 
 ## 回滚
 

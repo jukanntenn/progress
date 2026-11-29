@@ -128,7 +128,7 @@ PROGRESS_GITHUB__GH_TOKEN="ghp_your_token_here"
 uv run python scripts/check_drift.py
 ```
 
-它运行 CI `drift-checks` 作业的七项检查，每项各带横幅与 `[OK]`/`[FAIL]` 汇总：
+它运行 CI `drift-checks` 作业的八项检查，每项各带横幅与 `[OK]`/`[FAIL]` 汇总：
 
 1. **deptry** —— 已声明未使用／已使用未声明的依赖。
 2. **import-linter** —— 禁止的跨层导入（[tool.importlinter]）。
@@ -137,10 +137,11 @@ uv run python scripts/check_drift.py
 5. **i18n .pot 漂移** —— `src/progress/locales/progress.pot` 与新提取的字符串一致（POT-Creation-Date 已剥离 —— 非确定性字段）。
 6. **i18n catalog lint** —— 无 fuzzy、空或过期的 `.po` 条目。
 7. **迁移漂移** —— 每个模型变更都有配套迁移文件。
+8. **表结构文档漂移** —— `docs/database.md` 及其中文配对与 ORM 模型的实际产物一致。
 
 前置条件：`uv sync --extra dev` 与 `cd web && pnpm install`（后者服务于前端类型漂移检查）。**不**要求干净工作树：检查针对 `HEAD` 做 diff，未提交的源码改动会呈现为漂移（有意为之；要隔离单项检查，先提交或 stash）。
 
-OpenAPI 与 `.pot` 检查运行后会把新生成的产物留在磁盘上（与 CI 行为一致）。若这次重新生成本就是预期更新，将其重新提交；否则用 `git checkout -- <path>` 丢弃。
+所有检查均具非破坏性：干净的一次运行不会改动工作树。
 
 ## CLI
 

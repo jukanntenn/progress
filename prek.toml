@@ -25,6 +25,8 @@ exclude = '''(?x)^(
   | src/progress/locales/.*\.pot$
   | web/openapi\.json$
   | web/src/api/schema\.ts$
+  | docs/database\.md$
+  | docs/database\.zh\.md$
 )'''
 
 default_install_hook_types = ["pre-commit", "commit-msg"]
@@ -146,7 +148,8 @@ files = "^src/progress/.*\\.py$"
 # Identical command to CI (scripts/check_drift.py is the single source of
 # truth), so a green local commit cannot fail the CI drift-checks job:
 # deptry / import-linter / OpenAPI / frontend types / i18n .pot + catalog /
-# migration drift. Also the lockfile check CI runs in its own job.
+# migration drift / database schema doc drift. Also the lockfile check CI runs
+# in its own job.
 [[repos]]
 repo = "local"
 

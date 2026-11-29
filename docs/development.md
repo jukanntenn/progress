@@ -128,7 +128,7 @@ See [docs/migrations.md](migrations.md). The wrapper `scripts/migration.py` cove
 uv run python scripts/check_drift.py
 ```
 
-It runs the seven checks from CI's `drift-checks` job, each with a banner and `[OK]` / `[FAIL]` summary:
+It runs the eight checks from CI's `drift-checks` job, each with a banner and `[OK]` / `[FAIL]` summary:
 
 1. **deptry** — declared-but-unused / used-but-undeclared dependencies.
 2. **import-linter** — forbidden cross-layer imports ([tool.importlinter]).
@@ -137,10 +137,11 @@ It runs the seven checks from CI's `drift-checks` job, each with a banner and `[
 5. **i18n .pot drift** — `src/progress/locales/progress.pot` matches freshly extracted strings (POT-Creation-Date is stripped — non-deterministic).
 6. **i18n catalog lint** — no fuzzy / empty / obsolete `.po` entries.
 7. **Migration drift** — every model change has a matching migration file.
+8. **Schema doc drift** — `docs/database.md` and its Chinese pair match what the ORM models produce.
 
 Prerequisites: `uv sync --extra dev` and `cd web && pnpm install` (the latter for the frontend type-drift check). A clean working tree is **not** required — the checks diff against `HEAD`, so uncommitted source changes surface as drift (intentional; commit or stash first if you want to isolate a single check).
 
-The OpenAPI and `.pot` checks leave their freshly regenerated artifacts on disk after running (mirroring CI). Re-commit them if the regeneration is the intended update, otherwise `git checkout -- <path>` to discard.
+All checks are non-destructive: a clean run leaves the working tree untouched.
 
 ## CLI
 

@@ -119,7 +119,7 @@ progress/
 │   ├── Dockerfile docker-compose.yml docker-compose.local.yml Caddyfile build.py
 │   └── s6/                 # s6-overlay service definitions
 ├── devops/                 # ansible/ deployment
-├── scripts/                # migration.py + export_openapi.py + drift checks (check_drift.py) + agent-instruction sync
+├── scripts/                # migration.py + export_openapi.py + export_db_schema.py + drift checks (check_drift.py) + agent-instruction sync
 ├── docs/                   # single docs tree (spec 01) + AGENTS.md (the documentation standard)
 ├── specs/redesign/         # authoritative redesign specs (00-17)
 ├── .agents/                # skills/ (source, mirrored to .zcode/skills) + rfcs/ (decision records) + hooks/
@@ -159,7 +159,7 @@ uv run ruff format                    # backend formatter
 uv run ty check                       # backend type checker
 uv run deptry .                       # dependency hygiene (unused / undeclared)
 prek run --all-files                  # everything (ruff + ty + eslint + prettier + hygiene + hdsh gates)
-./scripts/check_drift.py              # all 7 drift checks CI runs (deptry / import-linter / OpenAPI / TS types / i18n .pot + catalog / migrations)
+./scripts/check_drift.py              # all 8 drift checks CI runs (listed in the script's docstring)
 uv run python scripts/check_drift.py  # (equivalent — preferred form in docs)
 ```
 
@@ -254,7 +254,7 @@ MUST FOLLOW THESE RULES, NO EXCEPTIONS
 
 - Follow every rule in **Standards** above.
 - After editing a pydantic config model: regenerate the OpenAPI contract so the frontend stays in sync — `uv run python scripts/export_openapi.py` (then commit `web/openapi.json`).
-- After editing a tortoise model: generate a migration — `uv run python scripts/migration.py make <name>`.
+- After editing a tortoise model: generate a migration — `uv run python scripts/migration.py make <name>`; regenerate the schema doc — `uv run python scripts/export_db_schema.py` (then `hdsh pairing record docs/database.md`).
 - After editing i18n strings: regenerate and compile catalogs — `uv run python scripts/makemessages.py` then `uv run python scripts/compile_messages.py`.
 
 ### Ask first
