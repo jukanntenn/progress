@@ -19,7 +19,7 @@ progress is a GitHub project tracking tool: it traces multi-repo code changes, r
 | `src/progress/runtime/` | The app's own plugins + composition | `compose_serve` / `compose_base` |
 | `src/progress/observability/` | OTel + structlog + Bugsink wiring | `setup_observability` |
 | `src/progress/utils/` | Pure helpers (http, templating, markdown, i18n) | — |
-| `src/progress/cli/` | Typer entry: run/serve/users/plugin + reports, notifications, AI | `progress` command |
+| `src/progress/cli/` | Typer entry: run/serve/users/plugin + reports, notifications, AI | [`progress` command](cli-help.md) |
 | `src/progress/api/` | FastAPI entry package (routes, deps, middleware) | `create_app` |
 | `web/` | React 19 + Vite SPA consuming the OpenAPI schema | HTTP `/api` |
 | `docker/`, `devops/` | 2-process container; ansible deployment | — |

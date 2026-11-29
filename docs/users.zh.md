@@ -4,7 +4,7 @@
 
 认证子系统始终处于启用状态（`src/progress/api/auth.py`）。首次启动时若 `auth.enabled=true` 且 users 表为空，系统会从 `cfg.auth.initial_admin_username` / `initial_admin_password` 创建初始超级用户；随机密码会打印到日志一次。
 
-通过 CLI（命令行界面）管理用户（`progress users ...`，见 `src/progress/cli/users.py`）：
+通过 CLI（命令行界面）管理用户（[`progress users ...`](cli-help.zh.md)，见 `src/progress/cli/users.py`）：
 
 ```bash
 uv run progress users list

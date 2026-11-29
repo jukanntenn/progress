@@ -6,7 +6,7 @@ calls this script, so ``uv run python scripts/check_drift.py`` locally tells
 you exactly whether CI will go green on push. The two paths can never drift
 apart.
 
-The seven checks (each prints a banner + [OK]/[FAIL] summary):
+The eight checks (each prints a banner + [OK]/[FAIL] summary):
 
   1. deptry             — declared-but-unused / used-but-undeclared deps.
   2. import-linter      — forbidden cross-layer imports ([tool.importlinter]).
@@ -16,6 +16,8 @@ The seven checks (each prints a banner + [OK]/[FAIL] summary):
                           (POT-Creation-Date stripped — non-deterministic).
   6. i18n catalog lint  — no fuzzy / empty / obsolete .po entries.
   7. Migration drift    — every model change has a matching migration.
+  8. CLI-help drift     — docs/cli-help.{md,zh.md} match the Typer app's
+                          --help output.
 
 Prerequisites (same as CI):
   - ``uv sync --extra dev``          (backend dev deps)
@@ -45,6 +47,7 @@ import tempfile
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = PROJECT_ROOT / "web"
+DOCS_DIR = PROJECT_ROOT / "docs"
 LOCALE_POT = PROJECT_ROOT / "src" / "progress" / "locales" / "progress.pot"
 OPENAPI_JSON = WEB_DIR / "openapi.json"
 SCHEMA_TS = WEB_DIR / "src" / "api" / "schema.ts"
@@ -204,6 +207,33 @@ def check_migration_drift() -> int:
     return _run(["uv", "run", "python", "scripts/migration.py", "drift"]).returncode
 
 
+CLI_HELP_PAGES = ("cli-help.md", "cli-help.zh.md")
+
+
+def check_cli_help_drift() -> int:
+    """Regenerate the CLI help pair to a temp dir; fail if the committed pair differs."""
+    tmp_dir = Path(tempfile.mkdtemp(prefix="drift-cli-help-"))
+    try:
+        gen = _run_captured(["uv", "run", "python", "scripts/export_cli_help.py", "--output-dir", str(tmp_dir)])
+        if gen.returncode != 0:
+            print(gen.stderr or gen.stdout)
+            return gen.returncode
+        failed = 0
+        for name in CLI_HELP_PAGES:
+            diff = subprocess.run(
+                ["diff", "-u", str(DOCS_DIR / name), str(tmp_dir / name)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if diff.returncode != 0:
+                print(diff.stdout)
+                failed = diff.returncode
+        return failed
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 CHECKS: list[tuple[str, Callable[[], int]]] = [
     ("deptry", check_deptry),
     ("import-linter", check_import_linter),
@@ -212,6 +242,7 @@ CHECKS: list[tuple[str, Callable[[], int]]] = [
     ("i18n .pot drift", check_pot_drift),
     ("i18n catalog lint", check_i18n_catalog_lint),
     ("migration drift", check_migration_drift),
+    ("cli-help drift", check_cli_help_drift),
 ]
 
 

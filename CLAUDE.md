@@ -119,7 +119,7 @@ progress/
 │   ├── Dockerfile docker-compose.yml docker-compose.local.yml Caddyfile build.py
 │   └── s6/                 # s6-overlay service definitions
 ├── devops/                 # ansible/ deployment
-├── scripts/                # migration.py + export_openapi.py + drift checks (check_drift.py) + agent-instruction sync
+├── scripts/                # migration.py + export_openapi.py + export_cli_help.py + drift checks (check_drift.py) + agent-instruction sync
 ├── docs/                   # single docs tree (spec 01) + AGENTS.md (the documentation standard)
 ├── specs/redesign/         # authoritative redesign specs (00-17)
 ├── .agents/                # skills/ (source, mirrored to .zcode/skills) + rfcs/ (decision records) + hooks/
@@ -159,7 +159,7 @@ uv run ruff format                    # backend formatter
 uv run ty check                       # backend type checker
 uv run deptry .                       # dependency hygiene (unused / undeclared)
 prek run --all-files                  # everything (ruff + ty + eslint + prettier + hygiene + hdsh gates)
-./scripts/check_drift.py              # all 7 drift checks CI runs (deptry / import-linter / OpenAPI / TS types / i18n .pot + catalog / migrations)
+./scripts/check_drift.py              # every drift check CI runs (the script's CHECKS list is the inventory)
 uv run python scripts/check_drift.py  # (equivalent — preferred form in docs)
 ```
 

@@ -128,19 +128,9 @@ PROGRESS_GITHUB__GH_TOKEN="ghp_your_token_here"
 uv run python scripts/check_drift.py
 ```
 
-它运行 CI `drift-checks` 作业的七项检查，每项各带横幅与 `[OK]`/`[FAIL]` 汇总：
+每项检查各打印横幅与 `[OK]`/`[FAIL]` 汇总；检查了哪些项，以 [scripts/check_drift.py](../scripts/check_drift.py) 的 `CHECKS` 列表为准——它是权威清单，本页不再复述。
 
-1. **deptry** —— 已声明未使用／已使用未声明的依赖。
-2. **import-linter** —— 禁止的跨层导入（[tool.importlinter]）。
-3. **OpenAPI 漂移** —— `web/openapi.json` 与 FastAPI 实际产物一致。
-4. **前端类型漂移** —— `web/src/api/schema.ts` 与 `openapi.json` 一致。
-5. **i18n .pot 漂移** —— `src/progress/locales/progress.pot` 与新提取的字符串一致（POT-Creation-Date 已剥离 —— 非确定性字段）。
-6. **i18n catalog lint** —— 无 fuzzy、空或过期的 `.po` 条目。
-7. **迁移漂移** —— 每个模型变更都有配套迁移文件。
-
-前置条件：`uv sync --extra dev` 与 `cd web && pnpm install`（后者服务于前端类型漂移检查）。**不**要求干净工作树：检查针对 `HEAD` 做 diff，未提交的源码改动会呈现为漂移（有意为之；要隔离单项检查，先提交或 stash）。
-
-OpenAPI 与 `.pot` 检查运行后会把新生成的产物留在磁盘上（与 CI 行为一致）。若这次重新生成本就是预期更新，将其重新提交；否则用 `git checkout -- <path>` 丢弃。
+前置条件：`uv sync --extra dev` 与 `cd web && pnpm install`（后者服务于前端类型漂移检查）。**不**要求干净工作树：检查针对 `HEAD` 做 diff，未提交的源码改动会呈现为漂移（有意为之；要隔离单项检查，先提交或 stash）。所有检查均无破坏性：生成产物会重新生成到临时文件做 diff，从不写入提交路径。
 
 ## CLI
 
