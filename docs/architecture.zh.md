@@ -19,7 +19,7 @@ progress 是一个 GitHub 项目跟踪工具：追踪多仓库代码变更、对
 | `src/progress/runtime/` | 应用自身的插件与组装 | `compose_serve` / `compose_base` |
 | `src/progress/observability/` | OTel + structlog + Bugsink 接线 | `setup_observability` |
 | `src/progress/utils/` | 纯工具函数（http、模板、markdown、i18n） | — |
-| `src/progress/cli/` | Typer 入口：run/serve/users/plugin 及报告、通知、AI | `progress` 命令 |
+| `src/progress/cli/` | Typer 入口：run/serve/users/plugin 及报告、通知、AI | [`progress` 命令](cli-help.zh.md) |
 | `src/progress/api/` | FastAPI 入口包（路由、依赖、中间件） | `create_app` |
 | `web/` | 消费 OpenAPI schema 的 React 19 + Vite SPA | HTTP `/api` |
 | `docker/`、`devops/` | 双进程容器；ansible 部署 | — |
