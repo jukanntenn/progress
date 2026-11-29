@@ -165,4 +165,4 @@ uv run pytest -m "not e2e or (e2e and not feed)"
 cd web && pnpm install && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
-更多文档见 [`docs/`](docs/)：[config.md](docs/config.zh.md)、[deployment.md](docs/deployment.zh.md)、[development.md](docs/development.zh.md)、[observability.md](docs/observability.zh.md)、[testing.md](docs/testing.zh.md)。
+更多文档见 [`docs/`](docs/)：[config.md](docs/config.zh.md)、[database.md](docs/database.zh.md)、[deployment.md](docs/deployment.zh.md)、[development.md](docs/development.zh.md)、[observability.md](docs/observability.zh.md)、[testing.md](docs/testing.zh.md)。

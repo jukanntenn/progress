@@ -151,10 +151,10 @@ jobs:
 
       # Single source of truth for every drift/regression check: deptry,
       # import-linter, OpenAPI, frontend types, i18n .pot + catalog lint,
-      # migration drift, CLI help. Local devs run the exact same command
-      # (`uv run python scripts/check_drift.py`), so the two paths can never
-      # drift apart.
-      - name: Drift checks (deptry / import-linter / OpenAPI / types / i18n / migrations / cli-help)
+      # migration drift, CLI help, database schema doc. Local devs run the
+      # exact same command (`uv run python scripts/check_drift.py`), so the
+      # two paths can never drift apart.
+      - name: Drift checks (deptry / import-linter / OpenAPI / types / i18n / migrations / cli-help / schema doc)
         run: uv run python scripts/check_drift.py
 
       # hdsh documentation gates over the full corpus (bilingual pairing /
