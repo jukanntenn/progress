@@ -31,6 +31,12 @@ Known gaps recorded rather than fixed here:
 - `specs/integrations/changelog.md` still lists the retired `html_chinese_version` parser enum; the per-integration specs were not consolidated in this change.
 - `docker/docker-compose.yml`'s quick start tells users to rename `config.example.db.toml` to `config.toml` — instructions that would fail validation.
 - `--check` is not wired into `scripts/check_drift.py`/CI; the pytest corpus test above enforces the same invariant, but a drift-job entry would surface it pre-push.
+- Cron expressions are evaluated in the process-local timezone (`TZ`, pinned to `UTC` in the image), not `core.timezone`; the `timezone` field description still claims it drives scheduling.
+- Zero-config AI gating checks `analysis.provider` and `analysis.model` only; an empty `api_key` does not disable AI analysis, contrary to the documented provider/api-key condition.
+- `POST /api/v1/config/reload`, `GET|PUT /api/v1/config/language`, and `POST /api/v1/config/notifications/test` are documented nowhere under `docs/`.
+- Stale in-code docstrings: `seed_from_file` (references a nonexistent `_validate_section`, claims core passes through unvalidated), `ConfigSectionResponse` and `LanguageUpdateRequest` (describe masked secrets).
+- `docs/deployment.md` still describes the retired supercronic cron path for `PROGRESS_SCHEDULE_CRON`.
+- The CLI commands default `--config` to `config.toml` and exit 2 when it is missing; the zero-config path (no config file) is reachable only through the ASGI entry.
 
 ## Alternatives considered
 

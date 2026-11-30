@@ -31,6 +31,12 @@ Status: implemented
 - `specs/integrations/changelog.md` 仍列出已退役的 `html_chinese_version` 解析器枚举；本次未整合各集成 spec。
 - `docker/docker-compose.yml` 的快速开始让用户把 `config.example.db.toml` 改名为 `config.toml`——照做会校验失败。
 - `--check` 尚未接入 `scripts/check_drift.py`/CI；上面的 pytest 语料测试已强制同一不变量，但接入 drift 作业能在推送前暴露漂移。
+- cron 表达式按进程本地时区求值（`TZ`，镜像固定为 `UTC`），而非 `core.timezone`；`timezone` 字段的描述仍声称它驱动调度。
+- 零配置的 AI 门槛只检查 `analysis.provider` 与 `analysis.model`；`api_key` 为空不会禁用 AI 分析，与文档写的 provider/api-key 条件不符。
+- `POST /api/v1/config/reload`、`GET|PUT /api/v1/config/language` 与 `POST /api/v1/config/notifications/test` 在 `docs/` 下没有任何文档。
+- 过时的代码内文档字符串：`seed_from_file`（引用不存在的 `_validate_section`，声称 core 不经校验直接透传）、`ConfigSectionResponse` 与 `LanguageUpdateRequest`（仍描述掩码机密）。
+- `docs/deployment.md` 仍按已退役的 supercronic cron 路径描述 `PROGRESS_SCHEDULE_CRON`。
+- CLI 命令的 `--config` 默认为 `config.toml`，文件缺失时退出码 2；零配置路径（无配置文件）只能经 ASGI 入口到达。
 
 ## Alternatives considered
 

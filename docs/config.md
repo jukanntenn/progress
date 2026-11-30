@@ -20,6 +20,8 @@ Progress separates configuration by owner into two classes that share zero keys:
 | Logs | `<state_home>/logs/` |
 | Git repositories | `<state_home>/repos/` |
 | Observability exports | `<state_home>/observability/` |
+| Plugins | `<state_home>/plugins/` |
+| Composition patch | `<state_home>/composition/user.patch.toml` |
 
 ## The two files
 

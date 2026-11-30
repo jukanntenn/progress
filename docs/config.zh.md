@@ -20,6 +20,8 @@ Progress 按所有者把配置分成零交集的两类：部署者持有的基�
 | 日志目录 | `<state_home>/logs/` |
 | git 仓库 | `<state_home>/repos/` |
 | 可观测性导出 | `<state_home>/observability/` |
+| 插件 | `<state_home>/plugins/` |
+| 组合补丁 | `<state_home>/composition/user.patch.toml` |
 
 ## 两个文件
 
