@@ -13,6 +13,7 @@ import pytest
 import tomlkit
 
 from progress.config.loader import (
+    apply_db_and_seed,
     find_seed_file,
     load_config,
     load_seed,
@@ -23,6 +24,7 @@ from progress.config.root import (
     CoreConfig,
     GitHubConfig,
 )
+from progress.db import get_config, set_config
 from progress.errors import ConfigException
 from progress.integrations.registry import discover_integrations
 from progress.integrations.repo.config import RepoIntegrationConfig, RepoItemConfig
@@ -174,6 +176,60 @@ class TestMergeDbConfig:
         assert merged.github.gh_token.get_secret_value() == "ghp_REAL_TOKEN"
         feishu = next(c for c in merged.notification.channels if c.type == "feishu")
         assert feishu.webhook_url.get_secret_value() == "https://open.feishu.cn/REAL"
+
+
+class TestEnvPrecedence:
+    """Priority is env > file/DB > code defaults on every load path."""
+
+    def test_env_overrides_ansible_file(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        path = tmp_path / "config.toml"
+        path.write_text('state_home = "/file/home"\nlanguage = "en"\n', encoding="utf-8")
+        monkeypatch.setenv("PROGRESS_STATE_HOME", "/env/home")
+        monkeypatch.setenv("PROGRESS_LANGUAGE", "fr")
+        cfg = load_config(str(path))
+        assert cfg.state_home == "/env/home"
+        assert cfg.language == "fr"
+
+    def test_env_fills_keys_the_file_omits(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        path = tmp_path / "config.toml"
+        path.write_text('state_home = "/file/home"\n', encoding="utf-8")
+        monkeypatch.setenv("PROGRESS_GITHUB__GH_TOKEN", "ghp_env")
+        cfg = load_config(str(path))
+        assert cfg.state_home == "/file/home"
+        assert cfg.github.gh_token.get_secret_value() == "ghp_env"
+
+    def test_env_overrides_db_leaf_and_keeps_siblings(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("PROGRESS_GITHUB__GH_TOKEN", "ghp_env")
+        db_core = {"language": "zh-Hans", "github": {"gh_token": "ghp_db", "proxy": "http://db-proxy"}}
+        merged = merge_db_config(CoreConfig(state_home="/tmp/x"), db_core)
+        assert merged.github.gh_token.get_secret_value() == "ghp_env"
+        assert merged.github.proxy == "http://db-proxy"
+        assert merged.language == "zh-Hans"
+        assert db_core["github"]["gh_token"] == "ghp_db"
+
+    async def test_env_overrides_seed_without_baking_into_db(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (tmp_path / "config.db.toml").write_text(
+            '[core]\nlanguage = "zh-Hans"\n[core.github]\ngh_token = "ghp_seed"\n', encoding="utf-8"
+        )
+        monkeypatch.setenv("PROGRESS_GITHUB__GH_TOKEN", "ghp_env")
+        merged = await apply_db_and_seed(CoreConfig(state_home="/tmp/x"), str(tmp_path / "config.toml"))
+        assert merged.language == "zh-Hans"
+        assert merged.github.gh_token.get_secret_value() == "ghp_env"
+        assert (await get_config("core"))["github"]["gh_token"] == "ghp_seed"
+
+    def test_invalid_env_value_fails_loud(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        path = tmp_path / "config.toml"
+        path.write_text('state_home = "/file/home"\n', encoding="utf-8")
+        monkeypatch.setenv("PROGRESS_TIMEZONE", "Mars/Olympus")
+        with pytest.raises(ConfigException, match="Configuration validation failed"):
+            load_config(str(path))
+
+    async def test_write_path_stores_the_submitted_value(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("PROGRESS_LANGUAGE", "fr")
+        await set_config("core", {"language": "en"})
+        assert (await get_config("core"))["language"] == "en"
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

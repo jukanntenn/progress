@@ -88,9 +88,9 @@ For the full guide, see [docs/deployment.md](docs/deployment.md).
 Progress uses a **two-file** config model:
 
 - **`config.toml`** (Ansible-class) — infrastructure only, currently just `state_home` (where `progress.db`, logs, and cloned repos live). See `config.example.toml`.
-- **`config.db.toml`** (DB seed) — application config that is imported into the database on startup. Copy `config.example.db.toml` to seed it. After the first run the **database is the source of truth** — edit ongoing settings through the **web UI** (`/config` page) or the API (`PUT /api/v1/config/{section}`), or edit `config.db.toml` and restart to re-seed.
+- **`config.db.toml`** (DB seed) — application config that is imported into the database on startup. Copy `config.example.db.toml` to seed it. After the first run the **database is the source of truth** — edit ongoing settings through the **web UI** (`/config` page) or the API (`PUT /api/v1/config/{section}`), or edit `config.db.toml` and restart to seed the keys the database does not hold yet.
 
-Priority: **DB > seed (`config.db.toml`) > code defaults**; env-var overrides (`PROGRESS_` prefix) apply on top during seeding. Missing credentials (`gh_token`, `api_key`) degrade gracefully — the affected integration is disabled with a warning rather than crashing (zero-config).
+Priority: **env (`PROGRESS_` prefix) > DB > seed (`config.db.toml`) > code defaults**; the seed only fills keys the database does not hold yet. Missing credentials (`gh_token`, `api_key`) degrade gracefully — the affected integration is disabled with a warning rather than crashing (zero-config).
 
 See [docs/config.md](docs/config.md) for the full model. A minimal `config.db.toml` seed:
 

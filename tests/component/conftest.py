@@ -7,6 +7,7 @@ here per the unit/component/e2e three-layer model) but not to other layers.
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 from asgi_lifespan import LifespanManager
@@ -150,3 +151,15 @@ async def db_with_reports(app_client):
         commit_count=1,
     )
     return app_client
+
+
+@pytest.fixture(autouse=True)
+def no_ambient_progress_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Drop ``PROGRESS_*`` from the ambient environment before each test.
+
+    Env sits above file and DB config, so a shell exporting ``PROGRESS_STATE_HOME``
+    would otherwise pull the app fixtures away from their temporary state homes.
+    """
+    for name in list(os.environ):
+        if name.startswith("PROGRESS_"):
+            monkeypatch.delenv(name)

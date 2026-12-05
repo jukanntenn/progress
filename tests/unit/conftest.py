@@ -8,6 +8,8 @@ an autouse fixture).
 
 from __future__ import annotations
 
+import os
+
 import pytest
 from tortoise import Tortoise
 
@@ -17,6 +19,18 @@ from progress.db.tortoise_config import build_tortoise_config
 @pytest.fixture
 def db_url() -> str:
     return "sqlite://:memory:?journal_mode=WAL&synchronous=NORMAL&busy_timeout=5000&foreign_keys=ON&cache_size=-64000"
+
+
+@pytest.fixture(autouse=True)
+def no_ambient_progress_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Drop ``PROGRESS_*`` from the ambient environment before each test.
+
+    Env sits above file and DB config, so a shell exporting ``PROGRESS_STATE_HOME``
+    would otherwise pull tests away from their temporary directories.
+    """
+    for name in list(os.environ):
+        if name.startswith("PROGRESS_"):
+            monkeypatch.delenv(name)
 
 
 @pytest.fixture(autouse=True)

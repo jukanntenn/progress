@@ -28,4 +28,4 @@ Progress 曾经把一切配置都放在单个可写的 `config.toml` 里并挂�
 
 ## Consequences
 
-配置编辑器从生成的 JSON Schema 渲染(与 pydantic 模型同一真相源);UI 编辑带乐观锁地持久化到 DB(版本过期 → HTTP 409),秘密往返时掩码,重启永远不会重新播种已存在的 DB。该重构的时点性文档(`docs/config-refactor.md`、`docs/verification-config-refactor.md`)在本记录承载了持久 why 之后删除;现时状态细节住在 `specs/redesign/02-config-system.md` 与 `docs/config.md`。
+配置编辑器从生成的 JSON Schema 渲染(与 pydantic 模型同一真相源);UI 编辑带乐观锁地持久化到 DB(版本过期 → HTTP 409),秘密往返时掩码,重启永远不会重新播种已存在的 DB。该重构的时点性文档(`docs/config-refactor.md`、`docs/verification-config-refactor.md`)在本记录承载了持久 why 之后删除;现时状态细节住在 `docs/config.md`（`specs/redesign/02-config-system.md` 已退役）。
