@@ -86,7 +86,7 @@ def _channel_plugin(kind: str, channel_cfg: Any) -> Any:
         undo = ctx.notifications.register(channel)
         ctx.effect(undo)
 
-    return _apply
+    return {"apply": _apply, "inject": ["http", "notifications"]}
 
 
 __all__ = ["NotificationsHub", "NotificationsService", "make_notifications_entry"]

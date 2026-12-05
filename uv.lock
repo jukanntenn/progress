@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -395,6 +395,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d8/53/6f443c9a4a8358a93a6792e2acffb9d9d5cb0a5cfd8802644b7b1c9a02e4/colorama-0.4.6.tar.gz", hash = "sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44", size = 27697, upload-time = "2022-10-25T02:36:22.414Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl", hash = "sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6", size = 25335, upload-time = "2022-10-25T02:36:20.889Z" },
+]
+
+[[package]]
+name = "cordis-meta"
+version = "0.1.0rc1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/94/05/2dbc7f971e38b95bc6bb74aca0786e595e6f8b244a8c8ded2ff3403fba52/cordis_meta-0.1.0rc1.tar.gz", hash = "sha256:d60fd184798061928d1464b3c8af0798649054a3d8a1b1fe2545e138f170e0d4", size = 31781, upload-time = "2026-11-29T12:42:27.297Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e0/f3/db881c3ecbc1c009a8607d3c32311baaa097938cea8822ea5db3557e7858/cordis_meta-0.1.0rc1-py3-none-any.whl", hash = "sha256:c51a4358feb1e13e8221d5db3ca1e6e6e28cfa55d4c7ad009d24099dcc38cb44", size = 36566, upload-time = "2026-11-29T12:42:26.524Z" },
 ]
 
 [[package]]
@@ -1848,6 +1860,7 @@ dependencies = [
     { name = "asgi-correlation-id" },
     { name = "asgiref" },
     { name = "babel" },
+    { name = "cordis-meta" },
     { name = "croniter" },
     { name = "cssselect" },
     { name = "fastapi", extra = ["standard"] },
@@ -1922,6 +1935,7 @@ requires-dist = [
     { name = "asgiref", specifier = ">=3.12.1" },
     { name = "babel", specifier = ">=2.18.0" },
     { name = "bandit", marker = "extra == 'dev'", specifier = ">=1.9.4" },
+    { name = "cordis-meta", specifier = ">=0.1.0rc1" },
     { name = "coverage", extras = ["toml"], marker = "extra == 'dev'", specifier = ">=7.16.2" },
     { name = "croniter", specifier = ">=6.2.4" },
     { name = "cssselect", specifier = ">=1.5.0" },

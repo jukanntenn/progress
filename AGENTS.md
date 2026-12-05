@@ -60,16 +60,16 @@ progress/
 │   │   ├── metrics.py      # @observed decorator + record_business_event
 │   │   └── config.py       # BugsinkConfig (Web-class)
 │   │
-│   ├── kernel/             # Shared: cordis-semantics plugin kernel (PRFC 2026-08-31)
-│   │   ├── __init__.py     # public surface (Context/Fiber/boot/Entry/events/errors)
-│   │   ├── context.py      # service registry via __getattr__ + isolate/intercept
-│   │   ├── fiber.py        # fiber lifecycle, epoch, effects, settle engine
-│   │   ├── reflect.py      # service store (per-scope impls, provider-ACTIVE gating)
-│   │   ├── events.py       # 5 dispatch modes + EventSpec catalog (validated)
+│   ├── kernel/             # Shared: composition layer on the cordis-meta kernel
+│   │   ├── __init__.py     # public surface (boot/Entry/Fiber/Definition/declare_event)
+│   │   ├── context.py      # Context: typed keys, fail-loud root, ctx.plugin/effect/on
+│   │   ├── registry.py     # plugin normalization (Component) + RegistryService/PluginRuntime
+│   │   ├── fiber.py        # Fiber: cordis.Fiber + settle_tree/walk/diagnostics
+│   │   ├── events.py       # EventSpec catalog (validated) + EventsService (cordis dispatch)
 │   │   ├── service.py      # Definition (typed key) + Service base
 │   │   ├── compose.py      # Entry rows + boot() with fail-loud activation audit
 │   │   ├── patches.py      # rows/patches as data + deferred _py expressions + dump
-│   │   └── errors.py / utils.py / reflect.py   # pure; kernel depends only on stdlib+pydantic
+│   │   └── errors.py       # ServiceNotFound/BootError/DuplicateServiceError/InactiveEffectError
 │   │
 │   ├── runtime/            # Shared: the app's own plugins + composition (PRFC 2026-08-31)
 │   │   ├── __init__.py     # compose_base/compose_serve/compose_users + frozen entry ids
@@ -211,6 +211,7 @@ uv run tortoise -c progress.db.tortoise_config.TORTOISE_ORM makemigrations
 - Concurrency: asyncio (the whole runtime is async; CLI entry uses asyncio.run)
 - Package and Project Manager: uv 0.9+
 - CLI Framework: Typer 0.26+
+- Plugin Kernel: cordis-meta 0.1.0rc1+ (port of cordis core; `src/progress/kernel/` is the composition layer over it)
 - Web Framework: FastAPI 0.115+ (async routes + lifespan)
 - ORM: tortoise-orm 1.1.7+ (async; aiosqlite driver, SQLite backend)
 - Async HTTP: aiohttp 3.10.x (pinned <3.11 so the `aioresponses` test mock — used for the gidgethub/GitHub API path in e2e, spec 15 §3.1 — stays compatible)

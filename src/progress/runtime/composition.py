@@ -15,7 +15,8 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from progress.kernel import Entry, Fiber, FiberState
+from progress.kernel import Entry, Fiber, assert_active
+from progress.kernel.context import Context
 from progress.kernel.errors import BootError
 from progress.kernel.patches import (
     Patch,
@@ -151,7 +152,7 @@ class Composer:
 
     def __init__(
         self,
-        ctx: Any,
+        ctx: Context,
         *,
         profile: str,
         cfg: Any,
@@ -175,7 +176,7 @@ class Composer:
                 continue
             self.mounted[row.id] = self._mount(entry)
         await self.ctx.fiber.settle_tree()
-        _assert_active(list(self.mounted.values()))
+        assert_active(list(self.mounted.values()))
         self._rows_by_id = {row.id: row for row in mounted_rows}
 
     async def reload_config(self) -> bool:
@@ -189,7 +190,7 @@ class Composer:
 
         restarted = False
         for fiber in list(self.mounted.values()):
-            if "config" in fiber.runtime.inject:
+            if "config" in fiber.inject:
                 await fiber.update(fiber.raw_config)
                 restarted = True
         await self.ctx.fiber.settle_tree()
@@ -211,7 +212,7 @@ class Composer:
                 elif _row_changed(self._rows_by_id.get(row.id), row):
                     changed.append(row.id)
             await self.ctx.fiber.settle_tree()
-            _assert_active([f for _, f in created])
+            assert_active([fiber for _, fiber in created])
         except BootError:
             for _, fiber in created:
                 await fiber.dispose()
@@ -230,13 +231,7 @@ class Composer:
         return [row_id for row_id, _ in created]
 
     def _mount(self, entry: Entry) -> Fiber:
-        plugin = entry.plugin
-        extra = entry.inject
-        runtime_inject = list(getattr(plugin, "inject", []) or [])
-        if extra:
-            plugin = _WithExtraInject(plugin, [*runtime_inject, *extra])
-        fiber = self.ctx.plugin(plugin, entry.config, name=entry.id)
-        return fiber  # noqa: RET504
+        return self.ctx.plugin(entry.plugin, entry.config, name=entry.id, inject=entry.inject)
 
     def _config_path(self) -> str | None:
         return getattr(self, "_config_path_value", None)
@@ -248,19 +243,6 @@ class Composer:
         await self.ctx.fiber.dispose()
 
 
-class _WithExtraInject:
-    """Re-declare a plugin with additional injects (mount-time composition)."""
-
-    def __init__(self, plugin: Any, inject: list[str]) -> None:
-        self._plugin = plugin
-        self.inject = list(dict.fromkeys(inject))
-        self.name = getattr(plugin, "name", None)
-        self.apply = getattr(plugin, "apply", None) if not callable(plugin) or isinstance(plugin, type) else None
-
-    def __call__(self, ctx: Any, config: Any) -> Any:
-        return self._plugin(ctx, config)
-
-
 def _single_entry(row: Row) -> Entry | None:
     entries = rows_to_entries([row])
     return entries[0] if entries else None
@@ -270,9 +252,3 @@ def _row_changed(old: Row | None, new: Row) -> bool:
     if old is None:
         return True
     return (old.disabled != new.disabled) or (old.config != new.config) or (old.inject != new.inject)
-
-
-def _assert_active(fibers: list[Fiber]) -> None:
-    diagnostics = [f.diagnostics() for f in fibers if f.state != FiberState.ACTIVE]
-    if diagnostics:
-        raise BootError(diagnostics)

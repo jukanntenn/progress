@@ -13,13 +13,10 @@ from __future__ import annotations
 import asyncio
 from collections import deque
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from progress.cli.ai.agent import AI_CONCURRENCY, run_extraction_direct, set_active_ai
 from progress.kernel import Definition, Entry
-
-if TYPE_CHECKING:
-    from progress.config.root import CoreConfig
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +63,6 @@ def make_ai_entry(handle: AiHandle | ReplayAiHandle | None = None) -> Entry:
     """Provide ``ctx.ai`` and install it as the module funnel."""
 
     async def _apply(ctx: Any, config: Any) -> None:
-        cfg: CoreConfig = ctx.config  # noqa: F841
         value = handle if handle is not None else AiHandle()
         previous = set_active_ai(value)
         ctx.provide(AiService, value)

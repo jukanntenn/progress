@@ -48,7 +48,7 @@ def test_deferred_disabled_expression_evaluates_after_injection(tmp_state_home: 
         id="probed",
         name="probed",
         disabled=PyExpr("bool(ctx.config)"),
-        inject=[],
+        inject=["config"],
     )
 
     async def probe_plugin(ctx: Any, config: Any) -> None:
@@ -80,6 +80,7 @@ def test_deferred_disabled_expression_false_mounts_row(tmp_state_home: str):
         name="probed",
         disabled=PyExpr("not bool(ctx.config)"),
         plugin=probe_plugin,
+        inject=["config"],
     )
     entries = rows_to_entries([_config_entry(cfg), row])
 

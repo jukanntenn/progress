@@ -10,9 +10,10 @@ expression joins the global group). No cron and no overrides leaves the row
 mounted as a no-op — the tree shape is stable, the cadence is data.
 
 Arming re-runs on every ``integration/registry-changed`` event: integration
-instances mount as child fibers that load one settle pass after this row, and
-are added/removed at runtime by recompose, so an arm-time snapshot alone would
-freeze whatever the registry happened to hold (issue #36 froze an empty one).
+instances mount as child fibers that may register after this row has armed,
+and are added/removed at runtime by recompose, so an arm-time snapshot alone
+would freeze whatever the registry happened to hold (issue #36 froze an
+empty one).
 
 Each fire also checks the coverage invariant — every mounted integration must
 belong to some armed group. A mounted-but-unscheduled integration means the
@@ -316,10 +317,10 @@ def make_scheduled_run_entry() -> Entry:
         async def _on_registry_changed(_payload: Any) -> None:
             await _rearm()
 
-        # The listener's own dispose rides this fiber's effects (ctx.on
-        # registers it); it runs after _shutdown in the reversed unload order,
-        # so late registry events during teardown hit the closed flag instead.
-        _dispose_listener = ctx.on("integration/registry-changed", _on_registry_changed)
+        # The listener's own dispose rides this fiber's effects (ctx.on registers it); it
+        # runs after _shutdown in the reversed unload order, so late registry events during
+        # teardown hit the closed flag instead.
+        ctx.on("integration/registry-changed", _on_registry_changed)
 
         def _shutdown() -> None:
             state.closed = True
