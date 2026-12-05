@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/bug-fix/2026-10-10-scheduled-run-registry-rearm.md
-2026-10-10-scheduled-run-registry-rearm.md: df5ebc31bc85e3395bee9618a5bf58d164b99fe1
-2026-10-10-scheduled-run-registry-rearm.zh.md: 848671a2f59a9f297054455e67e170a540b63f39
+2026-10-10-scheduled-run-registry-rearm.md: ebf9d8babd56309c29aa21067ff6f70e86b5731d
+2026-10-10-scheduled-run-registry-rearm.zh.md: ed9a86d92b1880af8ece0c7a614ba45f3b53c75a

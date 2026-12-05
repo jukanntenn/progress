@@ -1,0 +1,7 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob
+# hash of each side as of the last confirmed-consistent state. Both
+# languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   hdsh pairing record .agents/rfcs/implemented/architecture/2026-12-05-adopt-cordis-meta-kernel.md
+2026-12-05-adopt-cordis-meta-kernel.md: 1a0b26a7a00cefec3911499fdfe59e5d0549daf1
+2026-12-05-adopt-cordis-meta-kernel.zh.md: 87f51055a6b2e3ca9e3726a1b5ac63d490c8295b

@@ -14,7 +14,7 @@ Status: implemented
 
 ### Registry 成员是一个事件
 
-`@register` shim 在每次实例 add/remove 之后发出 `integration/registry-changed`（`emit` 模式的 catalog 事件，携带变更后的成员名列表）。成员变化本来就隐式存在于树中——boot 第二轮 pass、L3 插件安装、集成的纤维重启——只是没有东西在观察它们；现在流水线对三者拥有同一个通知点。
+`@register` shim 在每次实例 add/remove 之后发出 `integration/registry-changed`（`emit` 模式的 catalog 事件，携带变更后的成员名列表）。成员变化本来就隐式存在于树中——boot 时挂载的集成子纤维、L3 插件安装、集成的纤维重启——只是没有东西在观察它们；现在流水线对三者拥有同一个通知点。
 
 ### Arm 可重入，而非一次性
 
@@ -26,11 +26,11 @@ Status: implemented
 
 ### boot 窗口宁可响亮失败，不静默通过
 
-第一轮 pass 的 arm 与第二轮 pass 的 re-arm 之间，已 arm 的分组可能为空而集成正在挂载；落在这个窗口里的 cron 触发会撞上覆盖不变量并按失败上报，而不是对空集成功。触发之间相隔数小时而窗口只有毫秒级；不补跑本就是调度器已文档化的语义。
+首次 arm 与随后由集成子纤维挂载触发的 re-arm 之间，已 arm 的分组可能为空；落在这个窗口里的 cron 触发会撞上覆盖不变量并按失败上报，而不是对空集成功。触发之间相隔数小时而窗口只有毫秒级；不补跑本就是调度器已文档化的语义。
 
 ## Testing
 
-`tests/component/test_scheduled_run_arming.py` boot 真实的 shim 树——子纤维、真实的两轮 settle、真实的 scheduler 与 scheduled-run 行——等待 re-arm 完成，直接触发已 arm 的 trigger，断言已挂载的集成确实运行；该测试在修复前的源码上失败。`tests/unit/runtime/test_scheduled_run.py` 新增：事件驱动的 re-arm（触发时运行新挂载的集成）、drift 判定（已挂载但未调度 ⇒ `coverage_drift` 业务事件、Kuma 推送 `success=False`）、以及无 drift 判定（`success=True`）。
+`tests/component/test_scheduled_run_arming.py` boot 真实的 shim 树——在父行之后挂载的子纤维、真实的 scheduler 与 scheduled-run 行——等待 re-arm 完成，直接触发已 arm 的 trigger，断言已挂载的集成确实运行；该测试在修复前的源码上失败。`tests/unit/runtime/test_scheduled_run.py` 新增：事件驱动的 re-arm（触发时运行新挂载的集成）、drift 判定（已挂载但未调度 ⇒ `coverage_drift` 业务事件、Kuma 推送 `success=False`）、以及无 drift 判定（`success=True`）。
 
 ## Alternatives considered
 

@@ -14,7 +14,7 @@ The same incident exposed a second defect: a zero-integration run completes with
 
 ### Registry membership is an event
 
-The `@register` shim emits `integration/registry-changed` (an `emit`-mode catalog event carrying the post-change member names) after every instance add and remove. Membership changes were already implicit in the tree — boot pass 2, L3 plugin installs, integration fiber restarts — but nothing observed them; now the pipeline has one notification point for all three.
+The `@register` shim emits `integration/registry-changed` (an `emit`-mode catalog event carrying the post-change member names) after every instance add and remove. Membership changes were already implicit in the tree — integration child fibers mounting at boot, L3 plugin installs, integration fiber restarts — but nothing observed them; now the pipeline has one notification point for all three.
 
 ### Arming is re-entrant, not one-shot
 
@@ -26,11 +26,11 @@ Every fire checks that each mounted integration belongs to some armed group. A m
 
 ### The boot window fails loud, not silently
 
-Between the pass-1 arm and the pass-2 re-arm the armed groups may be empty while integrations mount; a cron fire landing in that window trips the coverage invariant and reports failure rather than succeeding over nothing. Fires are hours apart and the window is milliseconds; no catch-up is already the scheduler's documented semantics.
+Between the first arm and the re-arm that follows the integration child fibers mounting, the armed groups may be empty; a cron fire landing in that window trips the coverage invariant and reports failure rather than succeeding over nothing. Fires are hours apart and the window is milliseconds; no catch-up is already the scheduler's documented semantics.
 
 ## Testing
 
-`tests/component/test_scheduled_run_arming.py` boots the real shim tree — child fibers, the real two-pass settle, the real scheduler and scheduled-run rows — waits for the re-arm, fires the armed trigger directly, and asserts the mounted integrations actually run; it fails against the pre-fix source. `tests/unit/runtime/test_scheduled_run.py` adds the re-arm on an emitted event (fire runs the newly mounted integration), the drift verdict (mounted-but-unscheduled ⇒ `coverage_drift` business event, Kuma push `success=False`), and the no-drift verdict (`success=True`).
+`tests/component/test_scheduled_run_arming.py` boots the real shim tree — child fibers mounting after their parent row, the real scheduler and scheduled-run rows — waits for the re-arm, fires the armed trigger directly, and asserts the mounted integrations actually run; it fails against the pre-fix source. `tests/unit/runtime/test_scheduled_run.py` adds the re-arm on an emitted event (fire runs the newly mounted integration), the drift verdict (mounted-but-unscheduled ⇒ `coverage_drift` business event, Kuma push `success=False`), and the no-drift verdict (`success=True`).
 
 ## Alternatives considered
 
