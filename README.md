@@ -163,4 +163,4 @@ uv run pytest -m "not e2e or (e2e and not feed)"
 cd web && pnpm install && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
-Further reading in [`docs/`](docs/): [config.md](docs/config.md), [deployment.md](docs/deployment.md), [development.md](docs/development.md), [observability.md](docs/observability.md), [testing.md](docs/testing.md).
+Further reading in [`docs/`](docs/): [config.md](docs/config.md), [database.md](docs/database.md), [deployment.md](docs/deployment.md), [development.md](docs/development.md), [observability.md](docs/observability.md), [testing.md](docs/testing.md).

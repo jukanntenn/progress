@@ -4,17 +4,7 @@ English | [中文](migrations.zh.md)
 
 Progress uses [tortoise-orm](https://github.com/tortoise/tortoise-orm)'s built-in migration CLI (`python -m tortoise`). Aerich does not support tortoise-orm ≥1.0; this project does **not** use it.
 
-Migrations live per-app, next to each app's models:
-
-| App label | Migrations directory |
-|-----------|----------------------|
-| `core` | `src/progress/db/migrations/` |
-| `repo` | `src/progress/integrations/repo/migrations/` |
-| `changelog` | `src/progress/integrations/changelog/migrations/` |
-| `proposal` | `src/progress/integrations/proposal/migrations/` |
-| `feed` | `src/progress/integrations/feed/migrations/` |
-
-The app labels are derived from `build_tortoise_config()` in `src/progress/db/tortoise_config.py`, so a new integration is picked up automatically once it registers a `models_module` / `migrations` package.
+Migrations live per-app, next to each app's models. The app labels are derived from `build_tortoise_config()` in `src/progress/db/tortoise_config.py`, so a new integration is picked up automatically once it registers a `models_module` / `migrations` package; the generated [database schema reference](database.md) lists every app with its models module and migrations directory.
 
 ## Wrapper
 
@@ -60,7 +50,12 @@ Startup (`init_db`) also applies pending migrations automatically, so the next `
 
 ### 5. Commit the migration file
 
-The new `migrations/<app>/000N_<name>.py` is a source artifact — commit it alongside the model change. One model change = one migration file.
+The new `migrations/<app>/000N_<name>.py` is a source artifact — commit it alongside the model change. One model change = one migration file. Regenerate the schema doc in the same change and commit the pair:
+
+```bash
+uv run python scripts/export_db_schema.py
+hdsh pairing record docs/database.md
+```
 
 ### 6. CI checks for drift
 
@@ -76,6 +71,8 @@ Run `drift` locally before pushing to catch it early:
 ```bash
 uv run python scripts/migration.py drift
 ```
+
+The same job regenerates the schema doc pair and fails when it differs from the committed one, so run the two commands from step 5 after every model change.
 
 ## Rollback
 

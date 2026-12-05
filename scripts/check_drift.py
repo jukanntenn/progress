@@ -6,7 +6,7 @@ calls this script, so ``uv run python scripts/check_drift.py`` locally tells
 you exactly whether CI will go green on push. The two paths can never drift
 apart.
 
-The eight checks (each prints a banner + [OK]/[FAIL] summary):
+The nine checks (each prints a banner + [OK]/[FAIL] summary):
 
   1. deptry             — declared-but-unused / used-but-undeclared deps.
   2. import-linter      — forbidden cross-layer imports ([tool.importlinter]).
@@ -18,15 +18,17 @@ The eight checks (each prints a banner + [OK]/[FAIL] summary):
   7. Migration drift    — every model change has a matching migration.
   8. CLI-help drift     — docs/cli-help.{md,zh.md} match the Typer app's
                           --help output.
+  9. Schema doc drift   — docs/database.md and its Chinese pair match what
+                          the Tortoise ORM models produce.
 
 Prerequisites (same as CI):
   - ``uv sync --extra dev``          (backend dev deps)
   - ``cd web && pnpm install``       (frontend deps, for the type-drift check)
 
 All checks are **non-destructive**: generated artifacts (openapi.json, .pot,
-schema.ts) are regenerated to temp files and diffed, never written to the
-committed path. A clean run leaves the working tree untouched. Generated files
-are also exempt from prek's mutating hooks (see prek.toml ``exclude`` and
+schema.ts, database.md) are regenerated to temp files and diffed, never written
+to the committed path. A clean run leaves the working tree untouched. Generated
+files are also exempt from prek's mutating hooks (see prek.toml ``exclude`` and
 ``web/.prettierignore``), so a generator's raw output is the canonical form.
 
 Usage::
@@ -51,6 +53,8 @@ DOCS_DIR = PROJECT_ROOT / "docs"
 LOCALE_POT = PROJECT_ROOT / "src" / "progress" / "locales" / "progress.pot"
 OPENAPI_JSON = WEB_DIR / "openapi.json"
 SCHEMA_TS = WEB_DIR / "src" / "api" / "schema.ts"
+DATABASE_DOC_DIR = PROJECT_ROOT / "docs"
+DATABASE_DOCS = ("database.md", "database.zh.md")
 
 # ANSI color codes; disabled when stdout is not a tty or NO_COLOR is set.
 _USE_COLOR = sys.stdout.isatty() and "NO_COLOR" not in os.environ
@@ -234,6 +238,36 @@ def check_cli_help_drift() -> int:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def check_database_doc_drift() -> int:
+    """Regenerate the schema doc pair to a temp dir; fail if either side differs from committed."""
+    tmp_dir = Path(tempfile.mkdtemp(prefix="drift-db-doc-"))
+    try:
+        gen = _run_captured(["uv", "run", "python", "scripts/export_db_schema.py", "--output-dir", str(tmp_dir)])
+        if gen.returncode != 0:
+            print(gen.stderr or gen.stdout)
+            return gen.returncode
+        drifted = False
+        for name in DATABASE_DOCS:
+            diff = subprocess.run(
+                ["diff", "-u", str(DATABASE_DOC_DIR / name), str(tmp_dir / name)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if diff.returncode != 0:
+                print(diff.stdout or diff.stderr)
+                drifted = True
+        if drifted:
+            print(
+                "database schema doc drift detected: run `uv run python scripts/export_db_schema.py`, "
+                "then re-record the pair with `hdsh pairing record docs/database.md`."
+            )
+            return 1
+        return 0
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 CHECKS: list[tuple[str, Callable[[], int]]] = [
     ("deptry", check_deptry),
     ("import-linter", check_import_linter),
@@ -243,6 +277,7 @@ CHECKS: list[tuple[str, Callable[[], int]]] = [
     ("i18n catalog lint", check_i18n_catalog_lint),
     ("migration drift", check_migration_drift),
     ("cli-help drift", check_cli_help_drift),
+    ("database schema doc drift", check_database_doc_drift),
 ]
 
 
