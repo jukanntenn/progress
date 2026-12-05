@@ -4,6 +4,7 @@ Loading order per spec 02:
 1. Ansible-class file (``config.toml``) supplies ``state_home`` (and only that).
 2. DB ``config`` table (section="core") supplies the rest of ``CoreConfig``.
 3. ``config.db.toml`` (if present) seeds the DB on startup; DB values win over seed.
+4. ``PROGRESS_*`` environment variables sit above all of them: env > file/DB > defaults.
 
 For the initial implementation we collapse steps 2-3 into a single ``load_config``
 call that returns a fully populated ``CoreConfig``: Ansible file → DB → seed merge.
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
+from pydantic_settings.sources import EnvSettingsSource
 import tomlkit
 
 from progress.config.root import CoreConfig
@@ -33,7 +35,8 @@ def load_config(config_path: str | None = None) -> CoreConfig:
 
     The Ansible-class file only carries ``state_home`` per spec 02. The remaining
     Web-class fields come from the DB and are merged at runtime by
-    :func:`merge_db_config`.
+    :func:`merge_db_config`. ``PROGRESS_*`` environment variables override the
+    file's values.
     """
     if config_path is None:
         return CoreConfig()
@@ -45,7 +48,7 @@ def load_config(config_path: str | None = None) -> CoreConfig:
     except Exception as e:
         raise ConfigException(f"failed to parse config file: {e}") from e
     try:
-        return CoreConfig.model_validate(data)
+        return CoreConfig.model_validate(_layer_env(data))
     except ValidationError as e:
         lines = ["Configuration validation failed:"]
         for err in e.errors():
@@ -136,7 +139,7 @@ async def apply_db_and_seed(cfg: CoreConfig, config_path: str | None) -> CoreCon
 
     First persists every seed-file section into the DB (so integrations can
     read their own section), then builds the in-memory ``CoreConfig`` from the
-    ``[core]`` section. Priority: DB > seed > ansible-file defaults. The seed
+    ``[core]`` section. Priority: env > DB > seed > ansible-file defaults. The seed
     file sits next to the ansible config (``config.db.toml``) and only fills
     keys the DB doesn't have - so production (no seed file) just uses DB, while
     tests/first-deploy use the seed file as the initial source of truth.
@@ -190,11 +193,36 @@ def _load_seed_core(config_path: str | None) -> dict[str, Any]:
 def merge_db_config(cfg: CoreConfig, db_core: dict[str, Any]) -> CoreConfig:
     """Merge DB-stored core section into a CoreConfig built from the Ansible file.
 
-    明文方案：DB 存的是规范化明文 dict，直接 model_validate。
-    state_home 始终保留 ansible-file 的值（Ansible-owned）。
+    The DB row is a normalized plaintext dict, so it is validated as-is.
+    ``state_home`` keeps the value ``cfg`` was loaded with (Ansible-owned); a
+    ``PROGRESS_STATE_HOME`` environment variable still sits above it.
     """
     if not db_core:
         return cfg
     merged = dict(db_core)
     merged["state_home"] = cfg.state_home
-    return CoreConfig.model_validate(merged)
+    return CoreConfig.model_validate(_layer_env(merged))
+
+
+def _layer_env(payload: dict[str, Any]) -> dict[str, Any]:
+    """Return ``payload`` with ``PROGRESS_*`` environment values on top.
+
+    Priority is env > file/DB > code defaults. The pydantic-settings env source
+    is read on its own and merged leaf by leaf, so ``PROGRESS_GITHUB__GH_TOKEN``
+    overrides that one key and leaves sibling DB keys intact. Explicit
+    constructor arguments still beat env, which is what lets ``set_config``
+    validation store exactly what was submitted.
+    """
+    return _deep_merge(payload, EnvSettingsSource(CoreConfig)())
+
+
+def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    """Return a new dict where ``override`` wins; nested dicts merge per key."""
+    merged = dict(base)
+    for key, value in override.items():
+        current = merged.get(key)
+        if isinstance(current, dict) and isinstance(value, dict):
+            merged[key] = _deep_merge(current, value)
+        else:
+            merged[key] = value
+    return merged

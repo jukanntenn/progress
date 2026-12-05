@@ -28,4 +28,4 @@ Progress configured everything through a single writable `config.toml` mounted i
 
 ## Consequences
 
-The config editor renders from the generated JSON Schema (one source of truth with the pydantic model); UI edits persist to the DB with optimistic locking (stale version → HTTP 409), secrets round-trip masked, and a restart never re-seeds an existing DB. The refactor's point-in-time documents (`docs/config-refactor.md`, `docs/verification-config-refactor.md`) were deleted once this record carried the durable why; current-state detail lives in `specs/redesign/02-config-system.md` and `docs/config.md`.
+The config editor renders from the generated JSON Schema (one source of truth with the pydantic model); UI edits persist to the DB with optimistic locking (stale version → HTTP 409), secrets round-trip masked, and a restart never re-seeds an existing DB. The refactor's point-in-time documents (`docs/config-refactor.md`, `docs/verification-config-refactor.md`) were deleted once this record carried the durable why; current-state detail lives in `docs/config.md` (`specs/redesign/02-config-system.md` is retired).
