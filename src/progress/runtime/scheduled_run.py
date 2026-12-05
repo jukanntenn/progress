@@ -316,10 +316,10 @@ def make_scheduled_run_entry() -> Entry:
         async def _on_registry_changed(_payload: Any) -> None:
             await _rearm()
 
-        # The listener's own dispose rides this fiber's effects (ctx.on
-        # registers it); it runs after _shutdown in the reversed unload order,
-        # so late registry events during teardown hit the closed flag instead.
-        _dispose_listener = ctx.on("integration/registry-changed", _on_registry_changed)
+        # The listener's own dispose rides this fiber's effects (ctx.on registers it); it
+        # runs after _shutdown in the reversed unload order, so late registry events during
+        # teardown hit the closed flag instead.
+        ctx.on("integration/registry-changed", _on_registry_changed)
 
         def _shutdown() -> None:
             state.closed = True

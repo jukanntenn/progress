@@ -61,7 +61,6 @@ class RunnerHandle:
             if missing:
                 logger.warning("run subset ignored unknown integrations: %s", ",".join(sorted(missing)))
         names = [i.name for i in integrations]
-        cfg = self.ctx.config  # noqa: F841
         logger.info("run started: integrations=%s trackers_only=%s", names, trackers_only)
         record_business_event(
             "progress.run.started",

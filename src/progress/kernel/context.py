@@ -1,311 +1,215 @@
-"""Context: the service registry every plugin receives.
+"""Context: the handle every plugin receives.
 
-Attribute access resolves services through ``__getattr__``; underscore names
-raise :class:`AttributeError` immediately so ``copy``/``pickle``/``hasattr``
-probing never triggers resolution, and :class:`ServiceNotFound` subclasses
-:class:`AttributeError` so the attribute worldview and the domain worldview
-agree. Service lookup is a plain store read — no per-access event dispatch.
-
-``isolate(name, label)`` derives a child context binding a service name to a
-scope label (the same string label joins scopes, an anonymous label shadows);
-``intercept(name, config)`` derives a child context contributing a config
-fragment resolved root-first by the service itself.
+cordis's layered context resolves services, requires ``inject`` for a fiber to
+read one, and carries the ``isolate``/``intercept`` scopes. The subclass adds
+progress's composition vocabulary: typed service keys (``ctx.get(Definition)``),
+a fail-loud root — an unresolved service raises
+:class:`~progress.kernel.errors.ServiceNotFound` — ``ctx.effect(disposer)``,
+scope-free catalogued events, and ``ctx.plugin``.
 """
 
 from __future__ import annotations
 
 from collections import ChainMap
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Callable, Sequence
+import logging
+from typing import Any, override
 
-from progress.kernel.errors import ServiceNotFound
-from progress.kernel.fiber import Fiber, PluginRuntime
-from progress.kernel.reflect import ReflectService, fresh_label
-from progress.kernel.service import Definition, service_name_of
-from progress.kernel.utils import qual_name
+from cordis import (
+    AsyncDisposable,
+    Context as CordisContext,
+    Disposable,
+    EventOptions,
+    Exporter,
+    Impl,
+    Logger,
+    LoggerService as CordisLoggerService,
+    Message,
+    ReflectService as CordisReflectService,
+    settle,
+)
+from cordis.service import merge_intercept
 
+from progress.kernel.errors import DuplicateServiceError, ServiceNotFound
+from progress.kernel.events import EventsService, adapted, no_core_action
+from progress.kernel.fiber import Fiber
+from progress.kernel.registry import RegistryService, component_of
+from progress.kernel.service import service_name_of
 
-def _plugin_callback(plugin: Any) -> Callable[..., Any]:
-    if isinstance(plugin, dict):
-        return plugin["apply"]
-    return getattr(plugin, "apply", None) or plugin
-
-
-def _normalize_plugin(plugin: Any, *, name: str | None = None) -> PluginRuntime:
-    if isinstance(plugin, dict):
-        callback = plugin["apply"]
-        name = plugin.get("name") or name
-        inject_decl = plugin.get("inject", [])
-        config_type = plugin.get("Config")
-        provide_decl = plugin.get("provide", [])
-        isolate_decl = plugin.get("isolate", {})
-    else:
-        callback = getattr(plugin, "apply", None) or plugin
-        name = getattr(plugin, "name", None) or name
-        inject_decl = getattr(plugin, "inject", [])
-        config_type = getattr(plugin, "Config", None)
-        provide_decl = getattr(plugin, "provide", [])
-        isolate_decl = getattr(plugin, "isolate", {})
-
-    isolate_scopes: dict[str, str | bool] = dict(isolate_decl) if isinstance(isolate_decl, dict) else {}
-
-    inject: list[str]
-    inject_config: dict[str, Any] = {}
-    if isinstance(inject_decl, dict):
-        inject = [str(key) for key in inject_decl]
-        inject_config = dict(inject_decl)
-    elif inject_decl is None:
-        inject = []
-    else:
-        inject = list(inject_decl)
-
-    if provide_decl is None:
-        provide = []
-    elif isinstance(provide_decl, str):
-        provide = [provide_decl]
-    else:
-        provide = list(provide_decl)
-
-    if name is None:
-        name = qual_name(callback)
-    return PluginRuntime(
-        name=str(name),
-        callback=callback,
-        config_type=config_type,
-        inject=inject,
-        inject_config=inject_config,
-        provide=provide,
-        isolate=isolate_scopes,
-        source=plugin,
-    )
+_LEVELS = {"error": logging.ERROR, "warn": logging.WARNING, "info": logging.INFO, "debug": logging.DEBUG}
 
 
-class RegistryService:
-    """Plugin runtime table keyed by callback identity (L2 replacement)."""
-
-    def __init__(self) -> None:
-        self.runtimes: dict[int, PluginRuntime] = {}
-        self._root_ctx: Context | None = None
-
-    def bind_root(self, ctx: Context) -> None:
-        self._root_ctx = ctx
-
-    def get_or_create(self, plugin: Any, *, name: str | None = None) -> PluginRuntime:
-        callback = _plugin_callback(plugin)
-        runtime = self.runtimes.get(id(callback))
-        if runtime is None:
-            runtime = _normalize_plugin(plugin, name=name)
-            self.runtimes[id(callback)] = runtime
-        return runtime
-
-    def delete(self, plugin: Any) -> PluginRuntime | None:
-        return self.runtimes.pop(id(_plugin_callback(plugin)), None)
-
-    def fibers_of(self, runtime: PluginRuntime) -> list[Fiber]:
-        if self._root_ctx is None:
-            return []
-        return [f for f in self._root_ctx.root_fiber.walk() if f.runtime is runtime]
+def _export(message: Message) -> None:
+    """One cordis log record to stdlib logging: fiber load and disposer failures land here."""
+    text = Logger.format(_BRIDGE, message)
+    logging.getLogger("progress.kernel").log(_LEVELS[message.type], "%s %s", message.name, text)
 
 
-class RootServices:
-    """Shared plumbing owned by the root context of one kernel tree."""
+_BRIDGE = Exporter(export=_export)
+
+
+class LoggerService(CordisLoggerService):
+    """cordis's logger, exporting to stdlib logging.
+
+    ``exporter`` registers through the fiber directly: ``ctx.effect`` on a progress context
+    takes a disposer, not the body cordis's own implementation hands it.
+    """
+
+    def __init__(self, ctx: Context) -> None:
+        super().__init__(ctx)
+        self.exporters[0] = _BRIDGE
+
+    @override
+    def exporter(self, exporter: Exporter) -> AsyncDisposable[None]:
+        def register() -> Callable[[], bool]:
+            self._sn_exporter += 1
+            key = self._sn_exporter
+            self.exporters[key] = exporter
+            return lambda: self.exporters.pop(key, None) is not None
+
+        return self.ctx.fiber.effect(register, "ctx.logger.exporter()")
+
+
+class ReflectService(CordisReflectService):
+    """cordis's service store plus the in-place value swap the L0 config reload needs."""
+
+    def replace(self, chain: ChainMap[str, Any], name: str, value: Any) -> Impl | None:
+        """Swap the value inside the existing implementation (same provider fiber).
+
+        The provider identity is unchanged so epochs stay stable; consumers that must
+        observe the new value re-run via ``fiber.update()``, not via the epoch cascade.
+        """
+        impl = self.store.get(chain.get(name))
+        if impl is not None:
+            impl.value = value
+        return impl
+
+
+def _service_name(ref: str | type) -> str:
+    return ref if isinstance(ref, str) else service_name_of(ref)
+
+
+def _resolution_detail(reflect: CordisReflectService, name: str) -> str:
+    impl = reflect._get_impl(name, False)  # noqa: SLF001
+    if impl is None:
+        return "no provider registered in this scope"
+    return f"provider fiber {impl.ctx.fiber.name} is {impl.ctx.fiber.state.name.lower()}"
+
+
+class Context(CordisContext):
+    """Per-fiber handle onto the kernel: cordis's context plus progress's composition API."""
 
     def __init__(self) -> None:
-        from progress.kernel.events import EventsService  # noqa: PLC0415
-
-        self.events: EventsService = EventsService()
-        self.reflect = ReflectService()
-        self.registry = RegistryService()
-        self.root_fiber: Fiber | None = None
-        self.root_ctx: Context | None = None
-
-
-class Context:
-    """Per-fiber handle onto the shared kernel services."""
-
-    def __init__(
-        self,
-        *,
-        fiber: Fiber | None,
-        root: RootServices,
-        isolate_chain: ChainMap[str, str],
-        intercept_chain: ChainMap[str, dict[str, Any]],
-    ) -> None:
-        self.fiber = fiber
-        self._root = root
-        self.isolate_chain = isolate_chain
-        self.intercept_chain = intercept_chain
-
-    @property
-    def events(self) -> Any:
-        return self._root.events
-
-    @property
-    def reflect(self) -> ReflectService:
-        return self._root.reflect
-
-    @property
-    def registry(self) -> RegistryService:
-        return self._root.registry
+        # cordis.Context constructs its own service classes in place; the progress subclasses
+        # have to be the ones built, before any fiber or mixin is derived from them.
+        props: dict[str, Any] = {}
+        object.__setattr__(self, "_props", ChainMap(props))
+        object.__setattr__(self, "_parent", None)
+        props["_isolate"] = ChainMap({})
+        props["_intercept"] = ChainMap({})
+        props["_root"] = self
+        props["fiber"] = Fiber(self, {}, {}, None)
+        props["reflect"] = ReflectService(self)
+        props["registry"] = RegistryService(self)
+        props["events"] = EventsService(self)
+        props["logger"] = LoggerService(self)
+        props["reflect"].namespace("std")
+        props["fiber"]._disposables.clear()  # noqa: SLF001
 
     @property
     def root_fiber(self) -> Fiber:
-        fiber = self._root.root_fiber
-        if fiber is None:
-            raise RuntimeError("root fiber not created yet")
-        return fiber
+        return self._root.fiber
 
-    def __getattr__(self, name: str) -> Any:
-        if name.startswith("_"):
-            raise AttributeError(name)
-        impl = self._root.reflect.resolve(self.isolate_chain, name)
-        if impl is not None:
-            return impl.value
-        raise ServiceNotFound(name, detail=_resolution_detail(self, name))
+    @property
+    def isolate_chain(self) -> ChainMap[str, Any]:
+        """The isolate scope labels in effect here, outermost layer last."""
+        return self._isolate
+
+    def _impl(self, name: str, *, active_only: bool = True) -> Impl | None:
+        return self.reflect._get_impl(name, active_only)  # noqa: SLF001
+
+    @override
+    def _access(self, name: str, receiver: Any = None) -> Any:
+        # cordis answers an unresolved root access with None (JS: undefined); a missing service
+        # is a missing attribute here, so `hasattr` stays truthful and callers fail loud.
+        if self.fiber.runtime is None:
+            declared = self.reflect.props.get(name)
+            if declared is None or (declared.type == "service" and self._impl(name) is None):
+                raise ServiceNotFound(name, detail=_resolution_detail(self.reflect, name))
+        return super()._access(name, receiver)
 
     def get(self, ref: str | type) -> Any:
-        """Typed or literal service access; ``None`` when absent."""
-        name = ref if isinstance(ref, str) else service_name_of(ref)
-        impl = self._root.reflect.resolve(self.isolate_chain, name)
-        return impl.value if impl is not None else None
+        """Typed or literal service access; ``None`` when no active provider resolves."""
+        return self.reflect.get(_service_name(ref))
 
     def has(self, ref: str | type) -> bool:
-        name = ref if isinstance(ref, str) else service_name_of(ref)
-        return self._root.reflect.resolve(self.isolate_chain, name) is not None
+        return self._impl(_service_name(ref)) is not None
 
-    def provide(self, ref: str | type, value: Any) -> Callable[[], Any]:
+    def provide(self, ref: str | type, value: Any) -> Disposable[Any]:
         """Register a service as an effect of the current fiber.
 
-        The returned handle is an async undo: it deregisters and notifies the
+        The returned handle is an async undo: it deregisters the service and notifies the
         tree to re-settle.
         """
-        service = ref if isinstance(ref, str) else service_name_of(ref)
-        fiber = self.fiber or self.root_fiber
+        name = _service_name(ref)
+        holder = self._impl(name, active_only=False)
+        if holder is not None:
+            raise DuplicateServiceError(
+                f"service {name!r} is already registered at {holder.ctx.fiber.name!r}; "
+                "provide is single-owner per scope"
+            )
+        return self.reflect.provide(name, value)
 
-        self._root.reflect.define(fiber, self.isolate_chain, service, value)
+    def effect(self, disposer: Callable[[], Any]) -> AsyncDisposable[None]:
+        """Register a disposer (sync or async callable) on the current fiber.
 
-        def _dispose() -> None:
-            self._root.reflect.undefine(self.isolate_chain, service)
-            fiber.kick()
+        Python adaptation of cordis's ``ctx.effect(() => disposer)`` body form: the callable is
+        the disposer itself and runs at unload — the double-lambda body is a footgun Python does
+        not need. The returned handle is an async undo that deregisters it and runs it.
+        """
+        return self.fiber.effect(lambda: disposer)
 
-        undo = fiber.effect(_dispose)
-        fiber.kick()
-        return undo
+    def on(self, name: str, listener: Callable[..., Any], *, prepend: bool = False) -> Disposable[Any]:
+        """Register a scope-free listener as an effect of the current fiber."""
+        return self.events.on(name, adapted(name, listener), EventOptions(prepend=prepend, global_=True))
 
-    def effect(self, body: Callable[[], Any], *, label: str | None = None) -> Callable[[], Any]:
-        fiber = self.fiber or self.root_fiber
-        return fiber.effect(body, label=label)
-
-    def on(self, name: str, listener: Callable[..., Any], *, prepend: bool = False) -> Callable[[], None]:
-        dispose = self.events.on(name, listener, prepend=prepend)
-        return self.effect(dispose)
-
-    def once(self, name: str, listener: Callable[..., Any]) -> Callable[[], None]:
-        def _wrap(*args: Any) -> Any:
-            remove()
-            return listener(*args)
-
-        remove = self.events.on(name, _wrap)
-        return self.effect(remove)
-
-    async def emit(self, name: str, *args: Any) -> None:
-        await self.events.emit(name, *args)
-
-    async def parallel(self, name: str, *args: Any) -> list[Any]:
-        return await self.events.parallel(name, *args)
-
-    async def serial(self, name: str, *args: Any) -> Any:
-        return await self.events.serial(name, *args)
+    def once(self, name: str, listener: Callable[..., Any]) -> Disposable[Any]:
+        return self.events.once(name, adapted(name, listener), EventOptions(global_=True))
 
     async def bail(self, name: str, *args: Any) -> Any:
-        return await self.events.bail(name, *args)
+        """Veto alias of ``serial``: in order, stopping at the first bail value."""
+        return await self.serial(name, *args)
 
-    async def waterfall(self, name: str, *args: Any) -> Any:
-        return await self.events.waterfall(name, *args)
+    async def waterfall_default(self, name: str, *args: Any, default: Callable[[], Any] | None = None) -> Any:
+        """Waterfall around an explicit core action; listeners always wrap it.
 
-    def waterfall_default(self, name: str, *args: Any, default: Any = None) -> Any:
-        return self.events.waterfall_default(name, *args, default=default)
+        A listener that never calls ``next`` vetoes the rest of the chain including the core
+        action.
+        """
+        return await settle(self.events.waterfall(name, *args, default or no_core_action))
 
-    def plugin(self, plugin: Any, config: Any = None, *, name: str | None = None) -> Fiber:
-        runtime = self.registry.get_or_create(plugin, name=name)
-        parent_fiber = self.fiber or self.root_fiber
-        fiber = Fiber(parent_fiber.ctx, runtime, config)
-        parent_fiber.mount_child(fiber)
-        parent_fiber.kick()
-        return fiber
+    def plugin(self, plugin: Any, config: Any = None, *, name: str | None = None, inject: Sequence[str] = ()) -> Fiber:
+        """Mount a plugin under the current fiber as a child fiber.
 
-    def inject(
-        self, deps: list[str] | dict[str, Any], callback: Callable[..., Any], *, name: str | None = None
-    ) -> Fiber:
-        plugin: dict[str, Any] = {"apply": callback, "inject": deps}
-        if name is not None:
-            plugin["name"] = name
-        return self.plugin(plugin)
-
-    def isolate(self, name: str, label: str | None = None) -> Context:
-        return Context(
-            fiber=self.fiber,
-            root=self._root,
-            isolate_chain=ChainMap({name: label or fresh_label()}, self.isolate_chain),
-            intercept_chain=ChainMap({}, self.intercept_chain),
-        )
-
-    def intercept(self, name: str, config: dict[str, Any]) -> Context:
-        return Context(
-            fiber=self.fiber,
-            root=self._root,
-            isolate_chain=ChainMap({}, self.isolate_chain),
-            intercept_chain=ChainMap({name: dict(config)}, self.intercept_chain),
-        )
+        ``name`` overrides the plugin's declared name; ``inject`` adds required services on
+        top of the ones it declares; ``isolate`` maps service names to the scope labels the
+        plugin sees them under (a non-string label is a fresh, anonymous scope).
+        """
+        spec = component_of(plugin, name=name, inject=inject)
+        ctx = self
+        for service, label in spec.isolate.items():
+            ctx = ctx.isolate(service, label if isinstance(label, str) else None)
+        return ctx.registry.use(spec, config)
 
     def resolve_config(self, name: str, *, base: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Merge intercept fragments root-first over ``base`` (weakest layer)."""
-        merged: dict[str, Any] = dict(base) if base else {}
-        for layer in reversed(self.intercept_chain.maps):
-            fragment = layer.get(name)
-            if isinstance(fragment, dict):
-                merged.update(fragment)
-        return merged
-
-    def extend(self, *, fiber: Fiber | None = None, isolate: dict[str, str | bool] | None = None) -> Context:
-        isolate_chain: ChainMap[str, str] = self.isolate_chain
-        if isolate:
-            updates = {k: (v if isinstance(v, str) else fresh_label()) for k, v in isolate.items()}
-            isolate_chain = ChainMap(updates, self.isolate_chain)
-        return Context(
-            fiber=fiber or self.fiber,
-            root=self._root,
-            isolate_chain=ChainMap({}, isolate_chain),
-            intercept_chain=ChainMap({}, self.intercept_chain),
-        )
-
-
-def _resolution_detail(ctx: Context, name: str) -> str:
-    impl = ctx._root.reflect.peek(ctx.isolate_chain, name)  # noqa: SLF001
-    if impl is not None:
-        return f"provider fiber {impl.fiber.name} is {impl.fiber.state.value}"
-    return "no provider registered in this scope"
-
-
-def _root_apply(ctx: Context, config: Any) -> None:
-    return None
+        """Merge intercept fragments root-first over ``base`` (the weakest layer)."""
+        fragments = [layer.get(name) for layer in reversed(self._intercept.maps)]
+        return merge_intercept(base, *fragments)
 
 
 def root_context() -> Context:
     """Create a fresh kernel tree and return its root context."""
-    services = RootServices()
-    ctx = Context(
-        fiber=None,
-        root=services,
-        isolate_chain=ChainMap({}),
-        intercept_chain=ChainMap({}),
-    )
-    root_fiber = Fiber.create_root(ctx, PluginRuntime(name="root", callback=_root_apply))
-    ctx.fiber = root_fiber
-    services.root_fiber = root_fiber
-    services.root_ctx = ctx
-    services.registry.bind_root(ctx)
-    return ctx
+    return Context()
 
 
-__all__ = ["Context", "Definition", "RegistryService", "RootServices", "root_context"]
+__all__ = ["Context", "root_context"]

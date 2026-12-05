@@ -2,9 +2,9 @@
 
 Generation-style fresh import: every reload imports the module under a new
 name (``pkg@genN``); ``importlib.reload`` is banned — new class objects break
-``isinstance`` and strand module singletons. Replacement swaps every fiber
-of the old plugin for fibers of the new one, preserving configs; a failed
-activation rolls back to the old plugin. Default-off dev capability
+``isinstance`` and strand module singletons. Replacement is the cordis
+registry's: every fiber of the old plugin migrates to the new one with its
+config preserved and reloads against it. Default-off dev capability
 (``--dev-plugin-watch``); framework-surface changes still need a process
 restart.
 """
@@ -15,18 +15,17 @@ import asyncio
 import importlib.util
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from progress.kernel.errors import BootError
+from cordis import FiberState
 
-if TYPE_CHECKING:
-    from progress.kernel import Fiber
+from progress.kernel.registry import component_of
 
 logger = logging.getLogger("progress.runtime.dev_reload")
 
 
 class PluginReloader:
-    """Generation import + fiber-level plugin replacement with rollback."""
+    """Generation import + fiber-level plugin replacement."""
 
     def __init__(self, ctx: Any) -> None:
         self.ctx = ctx
@@ -47,40 +46,14 @@ class PluginReloader:
         return module
 
     async def replace(self, old_plugin: Any, new_plugin: Any) -> bool:
-        """Swap every fiber of ``old_plugin`` for ``new_plugin`` fibers.
+        """Swap every fiber of ``old_plugin`` for ``new_plugin``, preserving configs.
 
-        Preserves each fiber's raw config; on activation failure the new
-        fibers are disposed and the old plugin remounted (rollback).
+        A fiber whose new plugin fails to activate reports it through its FAILED state
+        instead of rolling back.
         """
-        runtime = self.ctx.registry.get_or_create(old_plugin)
-        fibers = [f for f in self.ctx.root_fiber.walk() if f.runtime is runtime]
-        if not fibers:
-            logger.warning("replace: no fibers mounted for plugin %r", old_plugin)
-            return False
-        configs = [f.raw_config for f in fibers]
-        for fiber in fibers:
-            await fiber.dispose()
-        self.ctx.registry.delete(old_plugin)
-        await self.ctx.root_fiber.settle_tree()
-
-        replacements: list[Fiber] = []
-        try:
-            for config in configs:
-                replacements.append(self.ctx.plugin(new_plugin, config))  # noqa: PERF401
-            await self.ctx.root_fiber.settle_tree()
-            failed = [f for f in replacements if f.state.value != "active"]
-            if failed:
-                raise BootError([f.diagnostics() for f in failed])
-        except Exception:
-            logger.exception("generation replacement failed; rolling back to previous plugin")
-            for fiber in replacements:
-                await fiber.dispose()
-            self.ctx.registry.delete(new_plugin)
-            for config in configs:
-                self.ctx.plugin(old_plugin, config)
-            await self.ctx.root_fiber.settle_tree()
-            return False
-        return True
+        fibers = self.ctx.registry.replace(component_of(old_plugin), component_of(new_plugin))
+        await asyncio.gather(*(fiber.await_() for fiber in fibers), return_exceptions=True)
+        return bool(fibers) and all(fiber.state == FiberState.ACTIVE for fiber in fibers)
 
 
 class DevPluginWatcher:
@@ -147,22 +120,22 @@ class DevPluginWatcher:
             if new_plugin is None:
                 logger.warning("dev reload: %s has no %s attribute; nothing to replace", package_file, self.attribute)
                 return
-            old_plugin = getattr(getattr(new_plugin, "_replaces", None), "value", None) or self._find_old(module_name)
+            old_plugin = self._find_old(module_name)
             if old_plugin is None:
                 logger.warning("dev reload: no mounted plugin found for %s", module_name)
                 return
-            await self.reloader.replace(old_plugin, new_plugin)
-            logger.info("dev reload: replaced plugin from %s", package_file)
+            if await self.reloader.replace(old_plugin, new_plugin):
+                logger.info("dev reload: replaced plugin from %s", package_file)
+            else:
+                logger.error("dev reload: plugin from %s failed to activate; run `progress inspect`", package_file)
         except Exception:
             logger.exception("dev reload failed for %s; previous plugin kept", package_file)
 
     def _find_old(self, module_name: str) -> Any:
-        context = self.ctx
-        for fiber in context.root_fiber.walk():
-            source = fiber.runtime.source
-            source_module = getattr(source, "__module__", "") or ""
+        for fiber in self.ctx.root_fiber.walk():
+            source_module = getattr(fiber.runtime.source, "__module__", "") or ""
             if source_module.split("@")[0] == module_name:
-                return source
+                return fiber.runtime.source
         return None
 
 

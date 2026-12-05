@@ -2,9 +2,10 @@
 
 ``Definition`` subclasses declare a ctx key (``service_name``) so
 ``ctx.get(MyDefinition)`` resolves by type; the attribute sugar ``ctx.db``
-resolves the same key through ``__getattr__``. ``Service`` is the optional
-base class for lifecycle-bearing service *values* — ``start`` runs inside
-the provider's load, ``stop`` is the natural disposer body.
+resolves the same key and, inside a plugin, requires the name in ``inject``.
+``Service`` is the optional base class for lifecycle-bearing service *values*
+— ``start`` runs inside the provider's load, ``stop`` is the natural disposer
+body.
 """
 
 from __future__ import annotations
