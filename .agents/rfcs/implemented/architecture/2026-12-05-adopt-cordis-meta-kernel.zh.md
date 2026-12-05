@@ -32,7 +32,7 @@ Status: implemented
 - **根的销毁即 cordis 的根重启。** `await ctx.fiber.dispose()` 卸载根下挂载的每个 fiber；根本身存活，可以承载一棵新树。
 - **emit 模式的监听器立即启动。** cordis 在 `emit` 内把监听器运行到它的第一个挂起点。
 
-依赖声明为 `cordis-meta>=0.1.0rc1` 并锁定。该库是候选发布版，其 README 保留变更 API 的权利，因此升级时要重跑 kernel 测试。组合层读取以下 cordis 内部成员，它们就是此类升级的核对清单：`Context.__init__`（照抄一份，以便构造的是 progress 子类）、`RegistryService.use`（cordis 构造它自己的 `Fiber` 且不提供工厂钩子，因此把返回的 fiber——布局相同、行为有增加——原地改型）与 `_create`、`ReflectService._get_impl`、`Fiber._store`/`_check_impl`/`_error`/`inertia`/`await_()`、`EventsService._resolve`/`emit`/`waterfall`、`LoggerService.exporter`/`_sn_exporter`、`cordis.utils.resolved`、`cordis.service.merge_intercept`、根标记 `fiber.runtime is None`，以及 `_isolate`/`_intercept` 槽位。
+依赖声明为 `cordis-meta>=0.1.0rc1` 并锁定。该库是候选发布版，其 README 保留变更 API 的权利，因此升级时要重跑 kernel 测试。组合层读取以下 cordis 内部成员，它们就是此类升级的核对清单：`Context.__init__`（照抄一份，以便构造的是 progress 子类）与 `_access`（为显性失败的根而覆写）、`_props`/`_parent`/`_root`/`_isolate`/`_intercept` 槽位，以及根 fiber 的 `_disposables`；`RegistryService.use`（cordis 构造它自己的 `Fiber` 且不提供工厂钩子，因此把返回的 fiber——布局相同、行为有增加——原地改型）及其 `_create` 与 `_internal`，还有 `Runtime` dataclass 的字段；`ReflectService._get_impl` 及 `store` 与 `props`；`Fiber._store`/`_check_impl`/`_error`/`inertia`/`await_()`；`EventsService._resolve`/`emit`/`waterfall`；`LoggerService.exporter`/`exporters`/`_sn_exporter`；`cordis.utils.resolved`；`cordis.service.merge_intercept`；以及根标记 `fiber.runtime is None`。
 
 ## Alternatives considered
 
@@ -46,7 +46,7 @@ Status: implemented
 
 ## Consequences
 
-- 引擎不再由 progress 维护：`progress.kernel` 从 1354 行降到 1023 行，其引擎部分（context、fiber、reflect、events、utils、errors、包入口）从 1177 行降到 661 行，剩下的每个成员都有测试或运行时调用点支撑。
+- 引擎不再由 progress 维护：`progress.kernel` 从 1562 行降到 1025 行，承载引擎的文件（context、fiber、reflect、events、utils、errors、包入口，以及现在的 registry）从 1177 行降到 663 行，剩下的每个成员都有测试或运行时调用点支撑。
 - 后端测试套件保持 1297 个通过。唯一的测试改动是那两个 `_py` 行声明了它们所读取的注入；运行时的改动是渠道插件的 inject、`Composer` 通过 `ctx.plugin(..., inject=…)` 挂载、`PluginReloader` 委托给 `registry.replace`，以及删除那些用来断言依赖已解析的死读取。
 - cordis 的模型即契约：`inject` 既决定顺序也授权访问，激活是并发的，声明不足的插件在 boot 时显性失败并指名其行。`compose_base` 中的列表顺序只说明挂载什么；只有 `inject` 说明谁等待谁。
 - cordis-meta 升级可能经由上面列出的任一内部成员破坏组合层；`tests/unit/kernel/`、`tests/unit/runtime/` 与编排类 component 测试是绊线，锁文件固定已验证的版本。

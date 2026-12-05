@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/architecture/2026-12-05-adopt-cordis-meta-kernel.md
-2026-12-05-adopt-cordis-meta-kernel.md: 1a0b26a7a00cefec3911499fdfe59e5d0549daf1
-2026-12-05-adopt-cordis-meta-kernel.zh.md: 87f51055a6b2e3ca9e3726a1b5ac63d490c8295b
+2026-12-05-adopt-cordis-meta-kernel.md: 1a7f3d4927dedeb899f17609a18ebe2f240634fc
+2026-12-05-adopt-cordis-meta-kernel.zh.md: 115d403b19a6a5d1fd212004ce77f9bc88b64427
