@@ -6,7 +6,7 @@ Status: implemented
 
 ## Problem
 
-按集成覆盖调度特性（[2026-10-08](../feature/2026-10-08-per-integration-schedule-overrides.zh.md)）把调度分组解析移进了 `scheduled-run` 行的 apply，在 arm 时刻对 `ctx.integrations.names` 做快照。但集成实例是 `integrations` 行的子纤维，而 kernel 分多轮 pass 收敛：第一轮 apply 兄弟行——`integrations` 行提供一个空 registry 并把子纤维挂为 PENDING——第二轮才加载这些子纤维，实例在那时才真正进入 registry。兄弟行 `scheduled-run` 在第一轮 apply，因此它的快照在首次 boot 时结构性地为空。2026-10-08 22:59 部署到 staging 后，arm 出的是 `30 8,22 * * * -> (none)`，此后每次定时 run 都执行零个集成，持续两天（issue [#36](https://github.com/jukanntenn/progress/issues/36)）。覆盖特性之前的代码 arm 的是 `every(cron, runner.run_once)`——成员在触发时解析——挂载顺序从来不是承重墙；而已有测试 boot 的树使用预填充的静态 registry（没有子纤维），两轮 pass 的形态因此从未被测试覆盖。
+按集成覆盖调度特性（[2026-10-08](../feature/2026-10-08-per-integration-schedule-overrides.zh.md)）把调度分组解析移进了 `scheduled-run` 行的 apply，在 arm 时刻对 `ctx.integrations.names` 做快照。但集成实例是 `integrations` 行的子纤维，而当时的 kernel 分多轮 pass 收敛：第一轮 apply 兄弟行——`integrations` 行提供一个空 registry 并把子纤维挂为 PENDING——第二轮才加载这些子纤维，实例在那时才真正进入 registry。兄弟行 `scheduled-run` 在第一轮 apply，因此它的快照在首次 boot 时结构性地为空。2026-10-08 22:59 部署到 staging 后，arm 出的是 `30 8,22 * * * -> (none)`，此后每次定时 run 都执行零个集成，持续两天（issue [#36](https://github.com/jukanntenn/progress/issues/36)）。覆盖特性之前的代码 arm 的是 `every(cron, runner.run_once)`——成员在触发时解析——挂载顺序从来不是承重墙；而当时的已有测试 boot 的树使用预填充的静态 registry（没有子纤维），两轮 pass 的形态因此从未被测试覆盖。
 
 同一事故还暴露了第二个缺陷：零集成的 run 以 `exit_code=0` 完成，`progress.pipeline.last_success_epoch` 持续刷新，Uptime Kuma 推送报 `status=up`。"pipeline silent" 告警度量的是成功的新鲜度，而空 run 就是一次成功——这类故障在结构上对所有已部署的告警不可见。
 
@@ -18,7 +18,7 @@ Status: implemented
 
 ### Arm 可重入，而非一次性
 
-`scheduled-run` 行的 apply 把调度分组构建放进 `_rearm()`：先 dispose 当前的调度器条目，从活的 DB section 重新解析 override，对活的 registry 重新分组，再 arm 新条目。它在 apply 时运行一次，并在每个 `integration/registry-changed` 上再次运行，由锁串行化（boot 时每个子纤维各发一次事件；每次 re-arm 读取当前状态，因此无论次数多少最终收敛）。可观测 gauge 读取可变的 arm-state 容器而非 apply 时的闭包，re-arm 无需重注册仪表即可见；`last_success` 跨 re-arm 存留。由纤维 teardown 置位的 closed 标志让树卸载期间的迟到事件成为空操作。arm 的正确性从此不再依赖 settle pass 的顺序。
+`scheduled-run` 行的 apply 把调度分组构建放进 `_rearm()`：先 dispose 当前的调度器条目，从活的 DB section 重新解析 override，对活的 registry 重新分组，再 arm 新条目。它在 apply 时运行一次，并在每个 `integration/registry-changed` 上再次运行，由锁串行化（boot 时每个子纤维各发一次事件；每次 re-arm 读取当前状态，因此无论次数多少最终收敛）。可观测 gauge 读取可变的 arm-state 容器而非 apply 时的闭包，re-arm 无需重注册仪表即可见；`last_success` 跨 re-arm 存留。由纤维 teardown 置位的 closed 标志让树卸载期间的迟到事件成为空操作。arm 的正确性完全不依赖激活顺序。
 
 ### 覆盖不变量让故障报警而非静默成功
 

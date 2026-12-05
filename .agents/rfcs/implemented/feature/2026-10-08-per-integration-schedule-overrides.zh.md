@@ -28,7 +28,7 @@ Status: implemented
 
 ### 热更新沿用 L0
 
-不新增任何 reload 机制。`scheduled-run` 行本来就注入 `config`,因此任意 section PUT(全局或插件)都会触发 `composer.reload_config()` 重启该 fiber;重启时重读所有 section 并重新 arm 分组。在设置 UI 里编辑 `feed.schedule_cron` 于下一次 arm 生效,无需重启进程,与编辑全局 cron 的行为完全一致。Registry 成员是第二个 re-arm 触发器:shim 在每次实例 add/remove 时发出 `integration/registry-changed`(boot 的第二轮 settle pass、L3 安装、fiber 重启),该行在每个事件上重新 arm 分组——这是 [scheduled-run registry re-arm](../bug-fix/2026-10-10-scheduled-run-registry-rearm.zh.md) 记录的 boot 顺序缺陷的修复:arm 时刻的快照曾早于填充 registry 的那一轮 pass。
+不新增任何 reload 机制。`scheduled-run` 行本来就注入 `config`,因此任意 section PUT(全局或插件)都会触发 `composer.reload_config()` 重启该 fiber;重启时重读所有 section 并重新 arm 分组。在设置 UI 里编辑 `feed.schedule_cron` 于下一次 arm 生效,无需重启进程,与编辑全局 cron 的行为完全一致。Registry 成员是第二个 re-arm 触发器:shim 在每次实例 add/remove 时发出 `integration/registry-changed`(boot 时子 fiber 的注册、L3 安装、fiber 重启),该行在每个事件上重新 arm 分组——这是 [scheduled-run registry re-arm](../bug-fix/2026-10-10-scheduled-run-registry-rearm.zh.md) 记录的 boot 顺序缺陷的修复:arm 时刻的快照曾早于填充 registry 的那次注册。
 
 ### 调度级观测
 

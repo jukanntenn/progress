@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/feature/2026-10-08-per-integration-schedule-overrides.md
-2026-10-08-per-integration-schedule-overrides.md: c7b445d22955460371b949fd38109bca6c1ebf0e
-2026-10-08-per-integration-schedule-overrides.zh.md: c79d788997a592fb4baaeaa2f9d58b5e639798ea
+2026-10-08-per-integration-schedule-overrides.md: 5925c8e6f422b82080a82b3ee86f90dc1ffe5c13
+2026-10-08-per-integration-schedule-overrides.zh.md: b59fd6424b352591bebde5378fa32108c5897882
