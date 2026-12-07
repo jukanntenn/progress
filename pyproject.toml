@@ -65,6 +65,7 @@ dev = [
     "time-machine>=3.5.1",
     "aiosmtpd>=1.4.6",
     "pytest-httpserver>=1.1.5",
+    "pyyaml>=6.0.2",
     "httpx>=0.28.1",
     "asgi-lifespan>=2.1.0",
     "faker>=40.40.0",

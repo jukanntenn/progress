@@ -1,0 +1,154 @@
+---
+# Push progress's Grafana assets (dashboards, alert rules, contact point) to the
+# platform Grafana on the observability host and prove the platform loaded
+# them. The platform itself (compose, datasources, root notification policy) is
+# owned by the devops ops repo; this playbook touches only progress's own
+# files under provisioning/ — one copy task per file, never a directory-level
+# copy over a shared directory.
+#
+# Usage (from the repo root):
+#   ansible-playbook devops/ansible/grafana.yml                          # gate + push
+#   ansible-playbook devops/ansible/grafana.yml -e grafana_restart=true   # gate + push + restart + verify
+#   ansible-playbook devops/ansible/grafana.yml --check --diff           # gate + preview, writes nothing
+#
+# Gate: Grafana's file provisioning has no dry run, and one malformed tenant
+# file stops Grafana at startup for every tenant. The play therefore runs the
+# tree through a throwaway Grafana container of the platform's own image
+# (scripts/check_grafana_provisioning.py --smoke) before it writes anything.
+#
+# Apply: Grafana rescans dashboard files every 30s, but reads provider files
+# and the whole alerting tree only at startup, and the admin reload endpoint
+# is closed to tenant credentials (it needs Grafana's server-admin role). So
+# alerting changes apply at the next restart: pass -e grafana_restart=true to
+# restart the shared Grafana now, or leave it to the platform's next restart.
+#
+# Verify: with a Grafana service-account token (Viewer role is enough) vaulted
+# as grafana_api_token in host_vars/hs1.yml, a restart is followed by proof
+# that the platform loaded exactly what the repo declares and that every rule
+# evaluates without error.
+
+- name: Push progress Grafana assets
+  hosts: observability
+  gather_facts: false
+
+  vars:
+    grafana_check: uv run python {{ playbook_dir }}/../../scripts/check_grafana_provisioning.py
+    grafana_api_base: "http://{{ ansible_host }}:{{ grafana_port }}"
+    grafana_restart: false
+
+  tasks:
+    - name: Read the image the platform Grafana runs
+      ansible.builtin.command: "docker inspect --format '{{ '{{' }}.Config.Image{{ '}}' }}' {{ grafana_container }}"
+      changed_when: false
+      check_mode: false
+      register: grafana_image
+
+    - name: Prove Grafana loads the tree before anything reaches the platform
+      ansible.builtin.command:
+        cmd: "{{ grafana_check }} --smoke --image {{ grafana_image.stdout }}"
+        chdir: "{{ playbook_dir }}"
+      changed_when: false
+      check_mode: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Push dashboard provider
+      ansible.builtin.copy:
+        src: grafana/provisioning/dashboards/progress.yml
+        dest: "{{ grafana_provisioning_path }}/dashboards/progress.yml"
+        mode: "0644"
+
+    - name: Push dashboards
+      ansible.builtin.copy:
+        src: grafana/provisioning/dashboards/json/progress/
+        dest: "{{ grafana_provisioning_path }}/dashboards/json/progress/"
+        mode: "0644"
+
+    - name: Push alert rules
+      ansible.builtin.copy:
+        src: grafana/provisioning/alerting/progress-rules.yaml
+        dest: "{{ grafana_provisioning_path }}/alerting/progress-rules.yaml"
+        mode: "0644"
+
+    - name: Push contact point
+      ansible.builtin.copy:
+        src: grafana/provisioning/alerting/progress-contact-points.yaml
+        dest: "{{ grafana_provisioning_path }}/alerting/progress-contact-points.yaml"
+        mode: "0644"
+
+    - name: Remove the retired rule file
+      ansible.builtin.file:
+        path: "{{ grafana_provisioning_path }}/alerting/rules-progress.yaml"
+        state: absent
+
+    - name: Apply now
+      when: grafana_restart | bool and not ansible_check_mode
+      block:
+        - name: Restart Grafana
+          ansible.builtin.command: docker restart {{ grafana_container }}
+
+        - name: Wait for Grafana to come back
+          ansible.builtin.uri:
+            url: "{{ grafana_api_base }}/api/health"
+            status_code: 200
+          register: grafana_health
+          until: grafana_health.json is defined and grafana_health.json.database | default('') == 'ok'
+          retries: 40
+          delay: 5
+          delegate_to: localhost
+
+      rescue:
+        - name: Show what Grafana reports
+          ansible.builtin.shell: docker logs --since 15m {{ grafana_container }} 2>&1 | grep -iE 'failed to provision|level=(error|fatal)' | tail -n 20 || true
+          changed_when: false
+
+        - name: Fail with the recovery path
+          ansible.builtin.fail:
+            msg: >-
+              Grafana did not come back after the restart. A provisioning file
+              it rejects makes it exit at startup, and the platform's restart
+              policy repeats that: Grafana stays down for every tenant until the
+              file is fixed or removed and the container is restarted again.
+
+    - name: Verify the loaded state
+      when: grafana_api_token is defined and grafana_restart | bool and not ansible_check_mode
+      block:
+        - name: Park the vaulted token in a private directory
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: progress-grafana-token-
+          delegate_to: localhost
+          register: grafana_token_dir
+
+        - name: Write the token for the check script
+          ansible.builtin.copy:
+            content: "{{ grafana_api_token }}"
+            dest: "{{ grafana_token_dir.path }}/token"
+            mode: "0600"
+          no_log: true
+          delegate_to: localhost
+
+        - name: Prove the platform loaded the tree and every rule evaluates cleanly
+          ansible.builtin.command:
+            cmd: "{{ grafana_check }} --url {{ grafana_api_base }} --token-file {{ grafana_token_dir.path }}/token --require-healthy"
+            chdir: "{{ playbook_dir }}"
+          delegate_to: localhost
+          changed_when: false
+
+      always:
+        - name: Remove the token directory
+          ansible.builtin.file:
+            path: "{{ grafana_token_dir.path | default('') }}"
+            state: absent
+          delegate_to: localhost
+          when: grafana_token_dir.path | default('') != ''
+
+    - name: Report the pending apply step
+      ansible.builtin.debug:
+        msg: >-
+          {{ 'Preview only: nothing was written.' if ansible_check_mode else 'Files pushed.' }}
+          Dashboards apply within 30s; alerting changes (including the teardown
+          of the old rules) wait for the next Grafana restart, and nothing is
+          verified until then. Re-run without --check and with
+          -e grafana_restart=true to restart the shared Grafana now.
+      when: not grafana_restart | bool or ansible_check_mode

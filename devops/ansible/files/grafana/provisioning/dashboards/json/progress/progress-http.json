@@ -1,0 +1,104 @@
+{
+  "uid": "progress-http",
+  "title": "progress HTTP",
+  "description": "Is the UI/API serving well? Per-route volume, latency, and status codes for the selected environment.",
+  "tags": ["progress"],
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "schemaVersion": 42,
+  "time": {"from": "now-24h", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "env",
+        "label": "environment",
+        "type": "query",
+        "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+        "query": {
+          "query": "label_values(process.memory.usage{service.name=\"progress\"}, deployment.environment.name)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "current": {"selected": true, "text": ["production"], "value": ["production"]}
+      }
+    ]
+  },
+  "annotations": {"list": []},
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Requests per hour by route (top 10)",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, sum by (http.route) (increase(http.server.request.duration_count{service.name=\"progress\", deployment.environment.name=~\"$env\"}[1h])))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{http.route}}"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "p95 latency by route (1h)",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, histogram_quantile(0.95, sum by (le, http.route) (increase(http.server.request.duration_bucket{service.name=\"progress\", deployment.environment.name=~\"$env\"}[1h]))))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{http.route}}"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Responses by status code (1h)",
+      "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (http.response.status_code) (increase(http.server.request.duration_count{service.name=\"progress\", deployment.environment.name=~\"$env\"}[1h]))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{http.response.status_code}}"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "5xx responses by route (1h)",
+      "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (http.route) (increase(http.server.request.duration_count{service.name=\"progress\", deployment.environment.name=~\"$env\", http.response.status_code=~\"5..\"}[1h]))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{http.route}}"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    }
+  ]
+}

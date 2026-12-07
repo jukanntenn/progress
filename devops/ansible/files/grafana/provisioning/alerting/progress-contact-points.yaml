@@ -1,0 +1,13 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: progress-alerts
+    receivers:
+      - uid: progress-email
+        type: email
+        settings:
+          # The platform routes Grafana mail through mailrise, which accepts any
+          # recipient address and relays to the Feishu channel configured for it.
+          addresses: quaking@mailrise.conf
+        disableResolveMessage: false

@@ -1,0 +1,23 @@
+---
+user: "alice"
+home: "/home/{{ user }}"
+
+# The platform Grafana's compose project follows the shared ~/docker layout.
+# The provisioning tree there is mounted read-only into the Grafana container.
+grafana_provisioning_path: "{{ home }}/docker/grafana/provisioning"
+grafana_container: "grafana"
+grafana_port: 3000
+
+# Optional. A Grafana service-account token with the Viewer role lets
+# devops/ansible/grafana.yml prove, after -e grafana_restart=true, that the
+# platform loaded exactly what the repo declares and that every rule evaluates
+# cleanly. Viewer is enough because the token only reads; the alerting reload
+# endpoint is closed to every service-account token (it needs Grafana's
+# server-admin role), which is why applying means a restart. Without the token
+# the play pushes and restarts but does not verify. To enable it:
+#   1. In Grafana, create a service account with the Viewer role and a token.
+#   2. Add `progress-observability@~/.local/bin/avpm-client` to
+#      `vault_identity_list` in ansible.cfg and devops/ansible/ansible.cfg.
+#   3. Encrypt the token into this file:
+#        ansible-vault encrypt_string --vault-id progress-observability@~/.local/bin/avpm-client \
+#          --stdin-name grafana_api_token >> devops/ansible/host_vars/hs1.yml
