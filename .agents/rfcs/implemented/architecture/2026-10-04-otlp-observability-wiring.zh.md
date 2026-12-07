@@ -18,7 +18,7 @@ Progress 此前只有文件模式可观测性：追踪/指标是本地 JSONL，�
 
 **与节奏无关的调度可观测性。** 定时运行入口导出 `progress.schedule.expected_max_gap_seconds`（布防（arm）时按 cron 算出的下一段相邻触发之间的最大间隔）与 `progress.pipeline.last_success_epoch`（每次成功时设置）。告警窗口以导出的间隔为除数，因此修改 `schedule.cron`——一个 Web UI 运行时旋钮——无需触碰预配置规则即可重调告警。同一间隔驱动 Uptime Kuma 推送心跳：每次运行后调度器把判定结果（`status=up|down`、message、`ping` 保留期 = 2× 间隔 + 30 分钟，封顶 kuma 每次推送 24 小时的上限）推送到 `PROGRESS_KUMA_PUSH_URL`；推送是尽力而为（失败仅记日志并吞掉，kuma 的静默检测是兜底），URL 为空即禁用。
 
-**部署接线。** Ansible compose 模板仅在 `progress_otlp_endpoint` 与 `progress_otlp_token` 都定义时注入 OTLP 块（任一缺失 → 文件模式，即部署层面的降级路径），另加 `PROGRESS_OBSERVABILITY__BUGSINK__DSN`（补上一处文档写了却没接的线）与 `PROGRESS_KUMA_PUSH_URL`。token 与推送 URL 是 vault secret；endpoint 是明文 group_vars。基础设施侧（collector token 准入、Grafana 预配置——一个含四块仪表盘、十一条告警规则的 `progress` 文件夹，`progress-alerts` contact point 与路由策略，kuma 组 + 三个 staging 叶子）是可观测性 NAS 上的交接材料，记录在 `docs/monitoring.md`。
+**部署接线。** Ansible compose 模板仅在 `progress_otlp_endpoint` 与 `progress_otlp_token` 都定义时注入 OTLP 块（任一缺失 → 文件模式，即部署层面的降级路径），另加 `PROGRESS_OBSERVABILITY__BUGSINK__DSN`（补上一处文档写了却没接的线）与 `PROGRESS_KUMA_PUSH_URL`。token 与推送 URL 是 vault secret；endpoint 是明文 group_vars。基础设施侧（collector token 准入、kuma 组 + 三个 staging 叶子）是可观测性 NAS 上的交接材料，记录在 `docs/monitoring.md`；Grafana 预配置则位于本仓库——一个含四块仪表盘与八条仅针对生产环境的告警规则的 `progress` 文件夹，由 [Grafana 资产由本仓库拥有、验证并推送](../process/2026-12-06-grafana-assets-in-repo.zh.md)负责。
 
 **staging 先行上线。** 在 staging 与生产对比验证期间，生产跑的是重构前构建，不能动：collector 准入一个无人使用的生产 token，生产遥测断流规则与 kuma 组推迟到晋级日（现在就预配置会对着一个永不发射数据的构建永久触发），其余都是按环境维度展开多实例的规则，对没有序列的环境保持静默。
 
@@ -38,4 +38,4 @@ Progress 此前只有文件模式可观测性：追踪/指标是本地 JSONL，�
 
 ## 后果
 
-staging 遥测以 `deployment.environment.name=staging` 出现在 Grafana（以前不可能，标签是硬编码的），日志/追踪/指标经由原生追踪上下文互相跳转，并且一条 Grafana 规则与一个 kuma 推送心跳各自独立盯守流水线——告警层继承了传输层同样的降级哲学（每条路径都假设另一条可能已倒，本地文件则假设两条都倒了）。接受的代价：有意放弃远端 DEBUG 日志（只进文件）；collector 中断期间的追踪/指标在 SDK 重试预算耗尽后丢失（应用日志文件仍是事故证据）；ERROR 日志速率规则顶着数据源瑕疵以暂停状态上线，而不是盲目绕过；基础设施侧预配置（NAS 文件、kuma 监控项）活在本仓库门禁之外，`docs/monitoring.md` 是同步点。对节奏敏感的行为（静默运行告警、心跳保留期）现在是应用导出的 gauge 与预配置规则之间的契约；未来任何调度器变更都必须继续导出预期间隔 gauge，否则告警退化为无数据静默——遥测断流规则同样盯守这种失效模式，因为各 gauge 搭的是同一条常在指标流。
+staging 遥测以 `deployment.environment.name=staging` 出现在 Grafana（以前不可能，标签是硬编码的），日志/追踪/指标经由原生追踪上下文互相跳转，并且一条 Grafana 规则与一个 kuma 推送心跳各自独立盯守流水线——告警层继承了传输层同样的降级哲学（每条路径都假设另一条可能已倒，本地文件则假设两条都倒了）。接受的代价：有意放弃远端 DEBUG 日志（只进文件）；collector 中断期间的追踪/指标在 SDK 重试预算耗尽后丢失（应用日志文件仍是事故证据）；基础设施侧的 kuma 监控项活在本仓库门禁之外，`docs/monitoring.md` 是同步点，而 Grafana 一侧由本仓库通过 [Grafana 资产由本仓库拥有、验证并推送](../process/2026-12-06-grafana-assets-in-repo.zh.md)把关，其规则仅针对生产环境告警。对节奏敏感的行为（静默运行告警、心跳保留期）现在是应用导出的 gauge 与预配置规则之间的契约；未来任何调度器变更都必须继续导出预期间隔 gauge，否则告警退化为无数据静默——遥测断流规则同样盯守这种失效模式，因为各 gauge 搭的是同一条常在指标流。

@@ -118,8 +118,8 @@ progress/
 ├── docker/                 # 2-process (Caddy + uvicorn) container (spec 14)
 │   ├── Dockerfile docker-compose.yml docker-compose.local.yml Caddyfile build.py
 │   └── s6/                 # s6-overlay service definitions
-├── devops/                 # ansible/ deployment
-├── scripts/                # migration.py + export_openapi.py + export_cli_help.py + export_db_schema.py + drift checks (check_drift.py) + agent-instruction sync
+├── devops/                 # ansible/ deployment; files/grafana/ = the Grafana provisioning tree, pushed by ansible/grafana.yml
+├── scripts/                # migration.py + export_openapi.py + export_cli_help.py + export_db_schema.py + drift checks (check_drift.py) + check_grafana_provisioning.py + agent-instruction sync
 ├── docs/                   # single docs tree (spec 01) + AGENTS.md (the documentation standard)
 ├── specs/redesign/         # authoritative redesign specs (00-17)
 ├── .agents/                # skills/ (source, mirrored to .zcode/skills) + rfcs/ (decision records) + hooks/
@@ -198,6 +198,8 @@ uv run python scripts/migration.py drift          # drift check (CI gate)
 ```
 
 Ship (commit → build & push → deploy → report): use the `shipping` skill. Deploy defaults to `staging` (`oect`); production (`fn`) only on explicit request via `-e target=prod`, after staging passes.
+
+Grafana assets (dashboards, alert rules) live in `devops/ansible/files/grafana/`: `ansible-playbook devops/ansible/grafana.yml` gates and pushes them, `-e grafana_restart=true` also restarts the shared Grafana to apply alerting — see [`docs/monitoring.md`](docs/monitoring.md#changing-grafana-assets).
 
 Generate DB migrations (low-level, prefer the wrapper above):
 
