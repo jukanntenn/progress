@@ -1,0 +1,7 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob
+# hash of each side as of the last confirmed-consistent state. Both
+# languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   hdsh pairing record .agents/rfcs/implemented/bug-fix/2026-12-07-otel-logging-duplicate-export.md
+2026-12-07-otel-logging-duplicate-export.md: 8951a61f85a38e5488cba2c9072e802219842d6a
+2026-12-07-otel-logging-duplicate-export.zh.md: ca8b806203e9a7ac754ed5270acd7cbbbc122cd2

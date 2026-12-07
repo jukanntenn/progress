@@ -91,7 +91,7 @@ For slow operations, subtract `startTimeUnixNano` from `endTimeUnixNano` (nanose
 
 ## Log correlation
 
-`opentelemetry-instrumentation-logging` injects `trace_id` / `span_id` into every structlog record, so each line in `data/logs/progress.log` carries the trace it belongs to:
+The `inject_trace_context` structlog processor injects `trace_id` / `span_id` into every log record (structlog and stdlib alike), so each line in `data/logs/progress.log` carries the trace it belongs to:
 
 ```
 {"event": "repo miniflux/v2: processing (branch=main)", "level": "info", "trace_id": "d43854b45b94ab91fee0463fe92a72c7", "span_id": "96c94a0e779ed563"}

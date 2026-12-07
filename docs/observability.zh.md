@@ -91,7 +91,7 @@ tail -n 1 data/observability/metrics.jsonl | jq '.resourceMetrics[].scopeMetrics
 
 ## 日志关联
 
-`opentelemetry-instrumentation-logging` 把 `trace_id` / `span_id` 注入每条 structlog 记录，因此 `data/logs/progress.log` 的每一行都携带它所属的追踪：
+`inject_trace_context` structlog processor 会把 `trace_id` / `span_id` 注入每条日志记录（无论是 structlog 还是标准库 logging 发出的），因此 `data/logs/progress.log` 的每一行都携带它所属的追踪：
 
 ```
 {"event": "repo miniflux/v2: processing (branch=main)", "level": "info", "trace_id": "d43854b45b94ab91fee0463fe92a72c7", "span_id": "96c94a0e779ed563"}
