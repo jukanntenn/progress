@@ -70,7 +70,6 @@
 | **opentelemetry-instrumentation-aiohttp-client** | aiohttp 插桩 | 覆盖 gidgethub + 所有 aiohttp 调用 | httpx instrumentation(httpx 停滞) |
 | **opentelemetry-instrumentation-fastapi** | FastAPI 插桩 | 标准 | — |
 | **opentelemetry-instrumentation-sqlite3** | SQLite 插桩 | 标准 | — |
-| **opentelemetry-instrumentation-logging** | 日志插桩 | trace 注入 | — |
 | **opentelemetry-exporter-otlp-proto-http** | OTLP 导出(可选) | 远端模式 | — |
 | **opentelemetry-exporter-otlp-json-file** | 本地 JSONL 导出(默认) | 替代 Console hack | Console exporter(需 _ThreadSafeLineFile hack) |
 | **structlog** | 结构化日志 | JSON 输出、ProcessorFormatter 桥接 stdlib、trace 注入 processor | stdlib logging dictConfig(手搓 trace 注入) |

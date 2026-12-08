@@ -8,7 +8,7 @@ Status: implemented
 
 在 OTLP 模式下，尽管 `OtelLogHandler` 只发送 `INFO` 及以上的记录，每条 `INFO` 及以上日志仍到达 collector 两次，每条 `DEBUG` 记录也都离开了主机。`progress.observability.logging.OtelLogHandler` 导出其中一份（`severity_text="WARNING"`，事件字符串作为 body，标量字段作为属性）；挂在 root logger 上、级别为 `NOTSET` 的 `opentelemetry.instrumentation.logging.handler.LoggingHandler` 导出另一份（`severity_text="WARN"`，整个 `event_dict` 的 repr 作为 body），并连同每条 `DEBUG` 记录一起发出。生产环境的一次查询显示：每条 `WARNING` 日志出现两次，`ERROR` 计数翻倍，远端日志存储每天多出约 95,000 行 `DEBUG`。
 
-`setup_telemetry()` 中的 `LoggingInstrumentor(inject_trace_context=True).instrument()` 一行取自 [spec 04](../../../../specs/redesign/04-observability.md) 的自动插桩（Auto-instrumentation）清单，它带有两个缺陷：
+`setup_telemetry()` 中的 `LoggingInstrumentor(inject_trace_context=True).instrument()` 一行最初取自 [spec 04](../../../../specs/redesign/04-observability.md) 的自动插桩（Auto-instrumentation）清单，它带有两个缺陷：
 
 1. `BaseInstrumentor.__new__` 忽略构造参数，因此 `inject_trace_context=True` 从未传到 `_instrument(**kwargs)`，没有任何标准库 `LogRecord` 收到过 `otelTraceID` / `otelSpanID`。`progress.log` 与控制台中的 `trace_id` / `span_id` 来自 `src/progress/observability/logging.py` 里的 structlog processor `inject_trace_context`，`ProcessorFormatter(foreign_pre_chain=...)` 把它同时应用于 structlog 记录与标准库记录。
 2. `opentelemetry-instrumentation-logging` 0.66b0 默认开启 `enable_log_auto_instrumentation`，因此 `_instrument()` 在 root logger 上、`OtelLogHandler` 旁边又挂了一个 `NOTSET` 级的 `LoggingHandler`。

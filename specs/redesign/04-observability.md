@@ -47,7 +47,6 @@ otlp_endpoint = ""          # exporter="otlp" 时配置 OTLP HTTP 端点
 FastAPIInstrumentor.instrument_app(app)  # 仅 API 入口
 AioHttpClientInstrumentor().instrument()  # 覆盖 gidgethub + 所有 aiohttp 调用
 SQLite3Instrumentor().instrument()
-LoggingInstrumentor(inject_trace_context=True).instrument()
 ```
 
 **关键时序约束(源码核实)**:`AioHttpClientInstrumentor().instrument()` 包装 `ClientSession.__init__` 注入 TraceConfig(`__init__.py:681-683`)。**必须在创建 `aiohttp.ClientSession` 之前调用 `.instrument()`**,否则该 session 无 TraceConfig,调用不被追踪。
