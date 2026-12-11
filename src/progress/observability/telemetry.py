@@ -31,7 +31,6 @@ from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExp
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.aiohttp_client import AioHttpClientInstrumentor
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
-from opentelemetry.instrumentation.logging import LoggingInstrumentor
 from opentelemetry.instrumentation.sqlite3 import SQLite3Instrumentor
 from opentelemetry.instrumentation.system_metrics import SystemMetricsInstrumentor
 from opentelemetry.sdk._logs import LoggerProvider
@@ -167,7 +166,6 @@ def setup_telemetry(observability_dir: Path, *, environment: str = ENVIRONMENT) 
     SystemMetricsInstrumentor().instrument()
     AioHttpClientInstrumentor().instrument()
     SQLite3Instrumentor().instrument()
-    LoggingInstrumentor(inject_trace_context=True).instrument()
     atexit.register(shutdown_telemetry)
 
 
