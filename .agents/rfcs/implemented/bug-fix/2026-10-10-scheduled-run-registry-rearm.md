@@ -6,7 +6,7 @@ English | [中文](2026-10-10-scheduled-run-registry-rearm.zh.md)
 
 ## Problem
 
-The per-integration schedule overrides feature ([2026-10-08](../feature/2026-10-08-per-integration-schedule-overrides.md)) moved schedule-group resolution into the `scheduled-run` row's apply, snapshotting `ctx.integrations.names` at arm time. But integration instances mount as child fibers of the `integrations` row, and the kernel settles in passes: pass 1 applies sibling rows — the `integrations` row provides an empty registry and mounts its children as PENDING — and only pass 2 loads those children, which is when instances actually join the registry. The sibling `scheduled-run` row applies in pass 1, so its snapshot is structurally empty at first boot. Deployed to staging on 2026-10-08 22:59, this armed `30 8,22 * * * -> (none)` and every subsequent scheduled run executed zero integrations for two days (issue [#36](https://github.com/jukanntenn/progress/issues/36)). The pre-override code armed `every(cron, runner.run_once)` — membership resolved at fire time — so mount order had never been load-bearing, and the shipped tests boot trees with a pre-populated static registry (no child fibers), which is why the two-pass shape was never exercised.
+The per-integration schedule overrides feature ([2026-10-08](../feature/2026-10-08-per-integration-schedule-overrides.md)) moved schedule-group resolution into the `scheduled-run` row's apply, snapshotting `ctx.integrations.names` at arm time. But integration instances mount as child fibers of the `integrations` row, and the kernel of the day settled in passes: pass 1 applied sibling rows — the `integrations` row provided an empty registry and mounted its children as PENDING — and only pass 2 loaded those children, which is when instances actually joined the registry. The sibling `scheduled-run` row applied in pass 1, so its snapshot was structurally empty at first boot. Deployed to staging on 2026-10-08 22:59, this armed `30 8,22 * * * -> (none)` and every subsequent scheduled run executed zero integrations for two days (issue [#36](https://github.com/jukanntenn/progress/issues/36)). The pre-override code armed `every(cron, runner.run_once)` — membership resolved at fire time — so mount order had never been load-bearing, and the shipped tests booted trees with a pre-populated static registry (no child fibers), which is why the two-pass shape was never exercised.
 
 The same incident exposed a second defect: a zero-integration run completes with `exit_code=0`, so `progress.pipeline.last_success_epoch` keeps refreshing and the Uptime Kuma push reports `status=up`. The "pipeline silent" alert measures success staleness, and an empty run is a success — this failure class is invisible to every shipped alert by construction.
 
@@ -14,11 +14,11 @@ The same incident exposed a second defect: a zero-integration run completes with
 
 ### Registry membership is an event
 
-The `@register` shim emits `integration/registry-changed` (an `emit`-mode catalog event carrying the post-change member names) after every instance add and remove. Membership changes were already implicit in the tree — boot pass 2, L3 plugin installs, integration fiber restarts — but nothing observed them; now the pipeline has one notification point for all three.
+The `@register` shim emits `integration/registry-changed` (an `emit`-mode catalog event carrying the post-change member names) after every instance add and remove. Membership changes were already implicit in the tree — integration child fibers mounting at boot, L3 plugin installs, integration fiber restarts — but nothing observed them; now the pipeline has one notification point for all three.
 
 ### Arming is re-entrant, not one-shot
 
-The `scheduled-run` row's apply builds its schedule groups inside `_rearm()`: dispose the current scheduler entries, re-resolve overrides from live DB sections, re-group the live registry, arm fresh entries. It runs once at apply and again on every `integration/registry-changed`, serialized by a lock (boot emits once per child fiber; each re-arm reads current state, so the sequence converges regardless of count). The observable gauges read a mutable arm-state holder instead of apply-time closures, so re-arms are visible without re-registering instruments; `last_success` survives across re-arms. A closed flag set by the fiber's teardown makes late events during tree unwind no-ops. Arming correctness no longer depends on settle-pass ordering at all.
+The `scheduled-run` row's apply builds its schedule groups inside `_rearm()`: dispose the current scheduler entries, re-resolve overrides from live DB sections, re-group the live registry, arm fresh entries. It runs once at apply and again on every `integration/registry-changed`, serialized by a lock (boot emits once per child fiber; each re-arm reads current state, so the sequence converges regardless of count). The observable gauges read a mutable arm-state holder instead of apply-time closures, so re-arms are visible without re-registering instruments; `last_success` survives across re-arms. A closed flag set by the fiber's teardown makes late events during tree unwind no-ops. Arming correctness does not depend on activation order at all.
 
 ### The coverage invariant pages instead of silently succeeding
 
@@ -26,11 +26,11 @@ Every fire checks that each mounted integration belongs to some armed group. A m
 
 ### The boot window fails loud, not silently
 
-Between the pass-1 arm and the pass-2 re-arm the armed groups may be empty while integrations mount; a cron fire landing in that window trips the coverage invariant and reports failure rather than succeeding over nothing. Fires are hours apart and the window is milliseconds; no catch-up is already the scheduler's documented semantics.
+Between the first arm and the re-arm that follows the integration child fibers mounting, the armed groups may be empty; a cron fire landing in that window trips the coverage invariant and reports failure rather than succeeding over nothing. Fires are hours apart and the window is milliseconds; no catch-up is already the scheduler's documented semantics.
 
 ## Testing
 
-`tests/component/test_scheduled_run_arming.py` boots the real shim tree — child fibers, the real two-pass settle, the real scheduler and scheduled-run rows — waits for the re-arm, fires the armed trigger directly, and asserts the mounted integrations actually run; it fails against the pre-fix source. `tests/unit/runtime/test_scheduled_run.py` adds the re-arm on an emitted event (fire runs the newly mounted integration), the drift verdict (mounted-but-unscheduled ⇒ `coverage_drift` business event, Kuma push `success=False`), and the no-drift verdict (`success=True`).
+`tests/component/test_scheduled_run_arming.py` boots the real shim tree — child fibers mounting after their parent row, the real scheduler and scheduled-run rows — waits for the re-arm, fires the armed trigger directly, and asserts the mounted integrations actually run; it fails against the pre-fix source. `tests/unit/runtime/test_scheduled_run.py` adds the re-arm on an emitted event (fire runs the newly mounted integration), the drift verdict (mounted-but-unscheduled ⇒ `coverage_drift` business event, Kuma push `success=False`), and the no-drift verdict (`success=True`).
 
 ## Alternatives considered
 

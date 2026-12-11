@@ -104,8 +104,7 @@ def inspect(
         try:
             async with boot(entries) as ctx:
                 for fiber in ctx.root_fiber.walk():
-                    if fiber.name != "root":
-                        typer.echo(fiber.diagnostics())
+                    typer.echo(fiber.diagnostics())
                 return 0
         except Exception as e:
             typer.echo(str(e), err=True)

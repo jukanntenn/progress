@@ -46,6 +46,7 @@ dependencies = [
     "pwdlib[argon2]>=0.3.1",
     "rich>=15.0.0",
     "croniter>=6.2.4",
+    "cordis-meta>=0.1.0rc1",
 ]
 
 [project.optional-dependencies]
@@ -319,11 +320,11 @@ type = "forbidden"
 source_modules = ["progress.cli"]
 forbidden_modules = ["progress.api"]
 
-# Contract 4 (PRFC 2026-08-31): the kernel is a cordis-semantics plugin kernel
-# whose only third-party dependency is pydantic (plugin Config validation).
-# Everything under progress.kernel must stay importable without any other
-# progress layer — this is what lets future third-party plugins resolve and
-# reuse the host kernel (the shared-cordis guarantee).
+# Contract 4 (PRFC 2026-08-31): progress.kernel is progress's composition layer
+# over the cordis-meta kernel (pydantic validates plugin Config, tomlkit reads
+# patch layers). Everything under progress.kernel must stay importable without
+# any other progress layer — this is what lets future third-party plugins
+# resolve and reuse the host kernel (the shared-cordis guarantee).
 [[tool.importlinter.contracts]]
 name = "Kernel must stay pure"
 type = "forbidden"
