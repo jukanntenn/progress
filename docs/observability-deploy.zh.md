@@ -91,7 +91,7 @@ ssh <nas> 'grep ^PROGRESS_OTLP_TOKEN_STAGING= ~/docker/otelcol/.env | cut -d= -f
   | uv run python scripts/vault.py set staging progress_otlp_token --stdin
 ```
 
-collector 侧（token 准入、Grafana 预配置）是可观测性 NAS 上的基础设施工作，布局与验收演练（包括证明文件回退有效的断连演练）见 [`monitoring.zh.md`](./monitoring.zh.md)。
+collector 侧（token 准入）是可观测性 NAS 上的基础设施工作。Grafana 预配置则不是：仪表盘与告警规则是本仓库中的文件，由 `devops/ansible/grafana.yml` 推送——布局、推送步骤与验收演练（包括证明文件回退有效的断连演练）见 [`monitoring.zh.md`](./monitoring.zh.md)。
 
 ### 2.3（可选）改走 Web UI / DB config
 

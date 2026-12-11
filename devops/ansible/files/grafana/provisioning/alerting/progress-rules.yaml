@@ -1,0 +1,227 @@
+apiVersion: 1
+
+# YAML anchors for the two blocks every rule shares. Provisioning only parses
+# YAML, so these resolve before Grafana sees the file; unknown top-level keys
+# are ignored.
+x-routing: &routing
+  receiver: progress-alerts
+x-above-zero: &above_zero
+  refId: B
+  datasourceUid: __expr__
+  model:
+    type: threshold
+    expression: A
+    conditions:
+      - evaluator: { type: gt, params: [0] }
+
+# Teardown of the previous rule set: provisioned rules are never pruned, so a
+# rule that is renamed or dropped must be deleted by uid. Uids reused below
+# (progress-pipeline-silent, progress-http-5xx) are updated in place instead.
+deleteRules:
+  - { orgId: 1, uid: progress-pipeline-run-failed }
+  - { orgId: 1, uid: progress-pipeline-failing-repeatedly }
+  - { orgId: 1, uid: progress-integration-failures }
+  - { orgId: 1, uid: progress-ai-failures }
+  - { orgId: 1, uid: progress-git-failures }
+  - { orgId: 1, uid: progress-notification-failures }
+  - { orgId: 1, uid: progress-telemetry-gap-staging }
+  - { orgId: 1, uid: progress-telemetry-gap-production }
+  - { orgId: 1, uid: progress-data-quality-degradation }
+  - { orgId: 1, uid: progress-error-logs }
+
+groups:
+  - orgId: 1
+    name: progress-pipeline
+    folder: progress
+    interval: 1m
+    rules:
+      - uid: progress-pipeline-silent
+        title: Pipeline silent
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoria-metrics
+            model:
+              expr: |-
+                max by (schedule, integrations) (progress.pipeline.last_success_epoch{deployment.environment.name="production"})
+                  + 1.5 * max by (schedule, integrations) (progress.schedule.expected_max_gap_seconds{deployment.environment.name="production"})
+                  + 1800
+                  < bool time()
+              instant: true
+          - *above_zero
+        noDataState: OK
+        labels: { severity: critical, service: progress }
+        annotations:
+          summary: 'Schedule "{{ $labels.schedule }}" ({{ $labels.integrations }}) has had no successful run for 1.5x its expected gap plus 30m.'
+          description: Either runs keep failing or the scheduler is not firing. The app declares the gap (progress.schedule.expected_max_gap_seconds), so changing the cron retunes this window.
+          runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
+          __dashboardUid__: progress-overview
+          __panelId__: "7"
+        notification_settings: *routing
+
+      - uid: progress-run-failed
+        title: Pipeline run failed
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: victoria-metrics
+            model:
+              expr: sum by (exit_code) (increase(progress.run.completed{deployment.environment.name="production", exit_code!="0"}[30m]))
+              instant: true
+          - *above_zero
+        noDataState: OK
+        labels: { severity: warning, service: progress }
+        annotations:
+          summary: "A pipeline run ended with exit code {{ $labels.exit_code }} in the last 30m."
+          description: exit_code 1 means one or more integrations failed; 2 means a configuration error stopped the run.
+          runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
+          __dashboardUid__: progress-overview
+          __panelId__: "2"
+        notification_settings: *routing
+
+      - uid: progress-integration-failed
+        title: Integration failed
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: victoria-metrics
+            model:
+              expr: sum by (integration) (increase(progress.integration.run{deployment.environment.name="production", status="failed"}[30m]))
+              instant: true
+          - *above_zero
+        noDataState: OK
+        labels: { severity: warning, service: progress }
+        annotations:
+          summary: 'Integration "{{ $labels.integration }}" reported a failed run in the last 30m.'
+          runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
+          __dashboardUid__: progress-pipeline
+          __panelId__: "1"
+        notification_settings: *routing
+
+      - uid: progress-silent-failures
+        title: Pipeline degraded
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: victoria-metrics
+            model:
+              expr: |-
+                sum by (event) (label_replace(increase({__name__=~"progress[.](git[.]op|ai[.]call)[.]failures|progress[.](changelog[.](strategy_failed|ai_fallback)|git[.](diff_failed|release_listing_failed|unshallow_failed)|repo[.]ai_failed|repos[.]discovery_failed|proposal[.](parse_failed|status_unknown)|feed[.]entry_unmatched|v2ex[.]post_unmatched|markpost[.](failed|batch_oversize)|report[.]section_render_failed)", deployment.environment.name="production"}[1h]) keep_metric_names, "event", "$1", "__name__", "(.+)"))
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [5] }
+        noDataState: OK
+        labels: { severity: warning, service: progress }
+        annotations:
+          summary: 'More than five "{{ $labels.event }}" events in the last hour. Reports are still produced, but degraded.'
+          runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
+          __dashboardUid__: progress-pipeline
+          __panelId__: "6"
+        notification_settings: *routing
+
+      - uid: progress-notification-failed
+        title: Report notification failed
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: victoria-metrics
+            model:
+              expr: sum by (channel) (increase(progress.notifications.failed{deployment.environment.name="production"}[1h]))
+              instant: true
+          - *above_zero
+        noDataState: OK
+        labels: { severity: warning, service: progress }
+        annotations:
+          summary: 'Report delivery through channel "{{ $labels.channel }}" failed in the last hour.'
+          runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
+          __dashboardUid__: progress-overview
+          __panelId__: "4"
+        notification_settings: *routing
+
+  - orgId: 1
+    name: progress-runtime
+    folder: progress
+    interval: 1m
+    rules:
+      - uid: progress-telemetry-gap
+        title: Telemetry gap
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoria-metrics
+            model:
+              expr: absent_over_time(process.memory.usage{service.name="progress", deployment.environment.name="production"}[10m]) or vector(0)
+              instant: true
+          - *above_zero
+        noDataState: OK
+        labels: { severity: critical, service: progress }
+        annotations:
+          summary: No runtime metrics from production for 10 minutes.
+          description: The app, the collector, or the store is down along the telemetry path.
+          runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
+          __dashboardUid__: progress-runtime
+          __panelId__: "4"
+        notification_settings: *routing
+
+      - uid: progress-http-5xx
+        title: HTTP 5xx
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoria-metrics
+            model:
+              expr: sum(increase(http.server.request.duration_count{service.name="progress", deployment.environment.name="production", http.response.status_code=~"5.."}[10m]))
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [2] }
+        noDataState: OK
+        labels: { severity: warning, service: progress }
+        annotations:
+          summary: More than two HTTP 5xx responses from production in 10m.
+          runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
+          __dashboardUid__: progress-http
+          __panelId__: "4"
+        notification_settings: *routing
+
+      - uid: progress-error-log-burst
+        title: ERROR log burst
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: victoria-logs
+            model:
+              expr: '{service.name="progress", deployment.environment.name="production"} severity_text:="ERROR" | stats count() errors'
+              queryType: stats
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [75] }
+        noDataState: OK
+        labels: { severity: warning, service: progress }
+        annotations:
+          summary: More than 75 ERROR log lines from production in 5 minutes (15 per minute).
+          runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
+          __dashboardUid__: progress-runtime
+          __panelId__: "5"
+        notification_settings: *routing

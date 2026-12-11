@@ -1,0 +1,144 @@
+{
+  "uid": "progress-runtime",
+  "title": "progress Runtime & Telemetry",
+  "description": "Is the process and the telemetry pipeline itself OK? Memory/CPU/threads, anchor-series freshness, and ERROR log pressure.",
+  "tags": ["progress"],
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "schemaVersion": 42,
+  "time": {"from": "now-24h", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "env",
+        "label": "environment",
+        "type": "query",
+        "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+        "query": {
+          "query": "label_values(process.memory.usage{service.name=\"progress\"}, deployment.environment.name)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "current": {"selected": true, "text": ["production"], "value": ["production"]}
+      }
+    ]
+  },
+  "annotations": {"list": []},
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Process memory (RSS)",
+      "gridPos": {"x": 0, "y": 0, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(process.memory.usage{service.name=\"progress\", deployment.environment.name=~\"$env\"})",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []}
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Process CPU utilization",
+      "gridPos": {"x": 8, "y": 0, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(process.cpu.utilization{service.name=\"progress\", deployment.environment.name=~\"$env\"})",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Thread count",
+      "gridPos": {"x": 16, "y": 0, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(process.runtime.cpython.thread_count{service.name=\"progress\", deployment.environment.name=~\"$env\"})",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Telemetry freshness",
+      "gridPos": {"x": 0, "y": 8, "w": 6, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - max(timestamp(process.memory.usage{service.name=\"progress\", deployment.environment.name=~\"$env\"}))",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "Age of the newest runtime-metric sample. Above 10 minutes the Telemetry gap alert fires.",
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "color": {"mode": "thresholds"}},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {"mode": "thresholds"},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "green", "value": null}, {"color": "red", "value": 600}]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "ERROR log lines (per minute)",
+      "gridPos": {"x": 6, "y": 8, "w": 18, "h": 8},
+      "datasource": {"type": "victoriametrics-logs-datasource", "uid": "victoria-logs"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service.name=\"progress\", deployment.environment.name=~\"$env\"} severity_text:=\"ERROR\" | stats by (_time:1m) count() errors",
+          "instant": false,
+          "range": true,
+          "queryType": "statsRange"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 6,
+      "type": "logs",
+      "title": "Recent ERROR logs",
+      "gridPos": {"x": 0, "y": 16, "w": 24, "h": 8},
+      "datasource": {"type": "victoriametrics-logs-datasource", "uid": "victoria-logs"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service.name=\"progress\", deployment.environment.name=~\"$env\"} severity_text:=\"ERROR\"",
+          "instant": false,
+          "range": true
+        }
+      ]
+    }
+  ]
+}

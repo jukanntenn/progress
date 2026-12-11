@@ -91,7 +91,7 @@ ssh <nas> 'grep ^PROGRESS_OTLP_TOKEN_STAGING= ~/docker/otelcol/.env | cut -d= -f
   | uv run python scripts/vault.py set staging progress_otlp_token --stdin
 ```
 
-The collector side (token admission, Grafana provisioning) is infra work on the observability NAS — see [`monitoring.md`](./monitoring.md) for the layout and the acceptance drills, including the unplug drill that proves the file fallback.
+The collector side (token admission) is infra work on the observability NAS. Grafana provisioning is not: the dashboards and the alert rules are files in this repository, pushed by `devops/ansible/grafana.yml` — see [`monitoring.md`](./monitoring.md) for the layout, the push procedure, and the acceptance drills, including the unplug drill that proves the file fallback.
 
 ### 2.3 (Optional) Go through the Web UI / DB config instead
 

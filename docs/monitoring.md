@@ -16,16 +16,16 @@ All three are fronted by one `otelcol-contrib` on the NAS (`192.168.5.57:4318`, 
 
 Environment separation is a single dashboard set with an `env` variable over the standard `deployment.environment.name` attribute — never a copy per environment. The VictoriaLogs datasource carries a derived-field link (`trace_id` → Jaeger), so logs and traces cross-navigate everywhere, dashboards included.
 
-## Dashboards (folder `progress`, file-provisioned on the NAS)
+## Dashboards (folder `progress`, provisioned from this repository)
 
 | Dashboard | Answers |
 |---|---|
-| progress Overview | Is the service healthy and delivering? Run outcomes, report/notification counts, compact HTTP RED, hours-since-last-success vs expected gap, WARN+ log stream |
-| progress HTTP | Is the UI/API serving well? Per-route QPS / p95 / status codes / 5xx — SQLite contention during runs shows up here |
-| progress Pipeline & Integrations | Did the core workload do its job? Integration outcomes and durations, AI/git dependency health, data-quality degradation counters (early warnings of silent failure) |
-| progress Runtime & Telemetry | Is the process and the telemetry pipeline itself OK? Memory/CPU/threads, anchor-series freshness, ERROR log pressure and stream |
+| progress Overview | Is the service healthy and delivering? Run outcomes, reports and notifications delivered, API health, hours since the last successful run against the expected gap, WARN and ERROR logs |
+| progress HTTP | Is the UI/API serving well? Requests, p95 latency, and status codes per route — SQLite contention during runs shows up here |
+| progress Pipeline & Integrations | Did the core workload do its job? Integration outcomes and durations, AI and git dependency health, silent failures, notifications per channel, integration ERROR logs |
+| progress Runtime & Telemetry | Is the process and the telemetry pipeline itself OK? Memory, CPU, threads, anchor-series freshness, ERROR logs |
 
-The provisioning files live on the NAS at `~/docker/grafana/provisioning/` (`dashboards/json/progress/*.json`, `progress.yml`, `alerting/rules-progress.yaml`, and the shared `contact-points.yaml` / `policies.yaml`). They are infrastructure-side handoff material, deliberately not in this repository; this runbook and the RFC are the in-repo record of what they contain.
+The dashboards, the alert rules, and their contact point are files in this repository: the tree under `devops/ansible/files/grafana/provisioning/` is the only place they are edited, and the Grafana UI is read-only for them. [Changing Grafana assets](#changing-grafana-assets) is the procedure; [Grafana assets are owned, verified, and pushed from this repository](../.agents/rfcs/implemented/process/2026-12-06-grafana-assets-in-repo.md) records the decision.
 
 ## Alert ownership
 
@@ -33,25 +33,20 @@ The provisioning files live on the NAS at `~/docker/grafana/provisioning/` (`das
 |---|---|---|
 | Edge/origin availability | **Uptime Kuma** (`192.168.5.50:3001`) | web UI probe, `/readyz` probe (DB-aware), pipeline heartbeat (push) |
 | Host resources | **Beszel** (pre-existing, out of scope here) | disk/memory/CPU/agent-down |
-| App, business, pipeline, telemetry pipeline | **Grafana-managed alerting** (folder `progress`, group `progress-app`, 1m) | rules below |
+| App, business, pipeline, telemetry pipeline | **Grafana-managed alerting** (folder `progress`, groups `progress-pipeline` and `progress-runtime`, 1m) | the alerts below |
 
-Rule inventory (`rules-progress.yaml`, labels carry `service: progress`; notification policy routes on that label to the `progress-alerts` contact point → email → mailrise → Feishu, grouped by `alertname` + `deployment.environment.name`):
+Only production has alert rules. Staging writes to the same stores and its dashboards work through the `env` variable, but nothing pages for it. Each rule names its own receiver — the `progress-alerts` contact point, email → mailrise → Feishu — and links to the panel below; the queries and the thresholds live only in [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml).
 
-| Rule | Severity | Fires when |
+| Alert | Severity | Where to look |
 |---|---|---|
-| pipeline run failed | warning | any run failure within 30m (5m debounce) |
-| pipeline failing repeatedly | critical | ≥2 failures within 6h |
-| pipeline silent | critical | no success within 1.5× the app-declared expected max gap + 30m grace — cadence-agnostic by design |
-| integration failures occurring | warning | any integration failure within 30m (per-integration instances) |
-| AI call failures occurring | warning | any AI call failure within 30m (per-model instances) |
-| git op failures occurring | warning | any git op failure within 30m (per-command instances) |
-| notification failures occurring | warning | a report notification failed within 1h |
-| HTTP 5xx occurring | warning | >2 5xx responses within 10m |
-| telemetry gap (staging / production) | critical | anchor series `process.memory.usage` unseen for 10m — the app→collector→store path is broken |
-| data-quality degradation | warning | >5 fallback/parse/diff/unmatched events within 1h — reports degraded but still produced |
-| ERROR log rate high | warning | >15 ERROR lines/min over 5m — provisioned **paused**: the victoriametrics-logs datasource emits integer frames (known upstream wart) |
-
-Both environments carry their own telemetry-gap rule; a rule for an environment that emits no telemetry would fire permanently, which is why the production rule landed together with the production deployment rather than before it.
+| Pipeline silent | critical | Overview, "Hours since last successful run vs expected gap". "Failed runs" shows runs that fail; a flat zero there is a scheduler that stopped. The rule needs one recorded success — kuma's pipeline heartbeat catches a deployment that never succeeded |
+| Pipeline run failed | warning | Overview, "Failed runs" by exit code: 1 means an integration failed, 2 means a configuration error stopped the run |
+| Integration failed | warning | Pipeline & Integrations, "Integration outcomes" and the ERROR logs of the failing integration |
+| Pipeline degraded | warning | Pipeline & Integrations, "Silent failures by event": reports are still produced, and the `event` label names what was swallowed |
+| Report notification failed | warning | Overview, "Notifications", by channel |
+| Telemetry gap | critical | Runtime & Telemetry, "Telemetry freshness": the app → collector → store path is broken. Kuma's probes tell whether the app itself is up |
+| HTTP 5xx | warning | progress HTTP, "5xx responses by route" |
+| ERROR log burst | warning | Runtime & Telemetry, "Recent ERROR logs", then follow the trace link |
 
 ## Uptime Kuma monitors
 
@@ -65,14 +60,26 @@ One group per environment (`progress · staging`, `progress · production`), lea
 
 The push URL is a vault secret (`kuma_push_url`, bare URL — the app appends its own query string). `PROGRESS_KUMA_PUSH_URL` empty disables the push entirely.
 
-Known structural risk, recorded as-is: kuma is single-instance on the oect host; if that host dies, availability monitoring is blind — the Grafana telemetry-gap rules and Beszel are the cross-check. Moving/doubling kuma is infrastructure evolution, not a progress concern.
+Known structural risk, recorded as-is: kuma is single-instance on the oect host; if that host dies, availability monitoring is blind — the Grafana telemetry-gap rule and Beszel are the cross-check. Moving/doubling kuma is infrastructure evolution, not a progress concern.
+
+<a id="changing-grafana-assets"></a>
+
+## Changing Grafana assets
+
+Dashboards, alert rules, and the contact point are Grafana file provisioning. Grafana rescans dashboard files every 30 seconds but reads the alerting tree only at startup, and a tenant cannot hot-reload it. One malformed file stops the shared Grafana for every tenant, so the repository gates the tree three times.
+
+1. Edit the tree under `devops/ansible/files/grafana/provisioning/`, then run `uv run python scripts/check_grafana_provisioning.py` for the static check: schema keys, production-only selectors, panel and runbook links. Provisioning never removes a rule, so a renamed or dropped rule stays loaded until its old uid is listed in `deleteRules`.
+2. Push with `ansible-playbook devops/ansible/grafana.yml`. The play first starts a throwaway Grafana of the platform's own image on the tree and writes nothing that image does not load exactly; the dashboards are live within 30 seconds.
+3. Apply alerting by adding `-e grafana_restart=true`, which restarts the shared Grafana in the same run, or leave the change for the platform's next restart. With a Grafana service-account token of the Viewer role vaulted as `grafana_api_token` in [`devops/ansible/host_vars/hs1.yml`](../devops/ansible/host_vars/hs1.yml), the play then proves that the platform loaded exactly the repository's tree and waits until every rule has evaluated without error.
 
 ## Degradation drills (run after wiring changes)
 
 1. **Collector outage** — on the NAS: `docker stop otelcol`. Expect: progress containers unaffected (no restart, no hang); `progress.log` keeps growing locally with SDK export failures at WARNING; `docker start otelcol` → telemetry resumes within minutes without restarting progress; the telemetry-gap alert fired and recovered.
 2. **Mode fallback** — redeploy with `progress_otlp_token` unset: the compose guard drops the OTLP block and the app writes `data/observability/*.jsonl` again (file mode is the default, not a code path change).
 3. **Heartbeat off** — deploy with an empty `kuma_push_url`: the scheduler logs once and skips pushes; no errors.
-4. **Threshold tuning** — initial thresholds (5xx >2, data-quality >5/h, ERROR >15/min) are first guesses; adjust in `rules-progress.yaml` on the NAS and record the change here.
+4. **Alert rule change** — after [changing a rule](#changing-grafana-assets), the playbook's verification step reports every rule that fails to evaluate. An alert that should have fired but did not is a query or threshold problem in [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml), not a routing one: each rule names its own receiver.
+
+<a id="triage-path"></a>
 
 ## Triage path
 

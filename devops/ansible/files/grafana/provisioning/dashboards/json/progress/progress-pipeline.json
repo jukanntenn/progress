@@ -1,0 +1,188 @@
+{
+  "uid": "progress-pipeline",
+  "title": "progress Pipeline & Integrations",
+  "description": "Did the core workload do its job? Integration outcomes, dependency health (AI / git), silent failures, and delivery.",
+  "tags": ["progress"],
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "schemaVersion": 42,
+  "time": {"from": "now-24h", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "env",
+        "label": "environment",
+        "type": "query",
+        "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+        "query": {
+          "query": "label_values(process.memory.usage{service.name=\"progress\"}, deployment.environment.name)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "current": {"selected": true, "text": ["production"], "value": ["production"]}
+      }
+    ]
+  },
+  "annotations": {"list": []},
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Integration outcomes (6h window)",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (integration, status) (increase(progress.integration.run{service.name=\"progress\", deployment.environment.name=~\"$env\"}[6h]))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{integration}} · {{status}}"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Integration duration p95",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, integration) (increase({__name__=~\"progress[.]integration[.].*[.]duration_bucket\", service.name=\"progress\", deployment.environment.name=~\"$env\"}[6h])))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{integration}}"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "AI call latency p95 by model",
+      "gridPos": {"x": 0, "y": 8, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, model) (increase(progress.ai.call.duration_bucket{service.name=\"progress\", deployment.environment.name=~\"$env\"}[6h])))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{model}}"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Git operation latency p95 by command",
+      "gridPos": {"x": 8, "y": 8, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, command) (increase(progress.git.op.duration_bucket{service.name=\"progress\", deployment.environment.name=~\"$env\"}[6h])))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{command}}"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Dependency failures (1h window)",
+      "gridPos": {"x": 16, "y": 8, "w": 8, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (command) (increase(progress.git.op.failures{service.name=\"progress\", deployment.environment.name=~\"$env\"}[1h]))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "git {{command}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (model) (increase(progress.ai.call.failures{service.name=\"progress\", deployment.environment.name=~\"$env\"}[1h]))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "ai {{model}}"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Silent failures by event (1h window)",
+      "gridPos": {"x": 0, "y": 16, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (event) (label_replace(increase({__name__=~\"progress[.](git[.]op|ai[.]call)[.]failures|progress[.](changelog[.](strategy_failed|ai_fallback)|git[.](diff_failed|release_listing_failed|unshallow_failed)|repo[.]ai_failed|repos[.]discovery_failed|proposal[.](parse_failed|status_unknown)|feed[.]entry_unmatched|v2ex[.]post_unmatched|markpost[.](failed|batch_oversize)|report[.]section_render_failed)\", service.name=\"progress\", deployment.environment.name=~\"$env\"}[1h]) keep_metric_names, \"event\", \"$1\", \"__name__\", \"(.+)\"))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{event}}"
+        }
+      ],
+      "description": "Swallowed failures and fallbacks: reports are still produced, but degraded.",
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Notifications (24h) by channel",
+      "gridPos": {"x": 12, "y": 16, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (channel) (increase(progress.notifications.sent{service.name=\"progress\", deployment.environment.name=~\"$env\"}[24h]))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{channel}} sent"
+        },
+        {
+          "refId": "B",
+          "expr": "(sum by (channel) (increase(progress.notifications.failed{service.name=\"progress\", deployment.environment.name=~\"$env\"}[24h])) or vector(0))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{channel}} failed"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 8,
+      "type": "logs",
+      "title": "Integration ERROR logs",
+      "gridPos": {"x": 0, "y": 24, "w": 24, "h": 8},
+      "datasource": {"type": "victoriametrics-logs-datasource", "uid": "victoria-logs"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service.name=\"progress\", deployment.environment.name=~\"$env\"} severity_text:=\"ERROR\"",
+          "instant": false,
+          "range": true
+        }
+      ]
+    }
+  ]
+}

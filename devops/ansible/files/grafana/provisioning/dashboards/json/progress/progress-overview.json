@@ -1,0 +1,221 @@
+{
+  "uid": "progress-overview",
+  "title": "progress Overview",
+  "description": "Is the service healthy and delivering? Pipeline outcomes, delivery, API health, and WARN+ logs for the selected environment.",
+  "tags": ["progress"],
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "schemaVersion": 42,
+  "time": {"from": "now-24h", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "env",
+        "label": "environment",
+        "type": "query",
+        "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+        "query": {
+          "query": "label_values(process.memory.usage{service.name=\"progress\"}, deployment.environment.name)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "current": {"selected": true, "text": ["production"], "value": ["production"]}
+      }
+    ]
+  },
+  "annotations": {"list": []},
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Runs (24h)",
+      "gridPos": {"x": 0, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(progress.run.started{service.name=\"progress\", deployment.environment.name=~\"$env\"}[24h]))",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "color": {"mode": "thresholds"}},
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "thresholds"}}, "overrides": []}
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Failed runs (24h)",
+      "gridPos": {"x": 4, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(progress.run.completed{service.name=\"progress\", deployment.environment.name=~\"$env\", exit_code!=\"0\"}[24h])) or vector(0)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "color": {"mode": "thresholds"}},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {"mode": "thresholds"},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Reports (24h)",
+      "gridPos": {"x": 8, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(progress.reports.generated{service.name=\"progress\", deployment.environment.name=~\"$env\"}[24h]))",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "color": {"mode": "thresholds"}},
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "thresholds"}}, "overrides": []}
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Notifications (24h)",
+      "gridPos": {"x": 12, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(progress.notifications.sent{service.name=\"progress\", deployment.environment.name=~\"$env\"}[24h]))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "sent"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(progress.notifications.failed{service.name=\"progress\", deployment.environment.name=~\"$env\"}[24h])) or vector(0)",
+          "instant": false,
+          "range": true,
+          "legendFormat": "failed"
+        }
+      ],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "color": {"mode": "thresholds"}},
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "thresholds"}}, "overrides": []}
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "API requests (24h)",
+      "gridPos": {"x": 16, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(http.server.request.duration_count{service.name=\"progress\", deployment.environment.name=~\"$env\"}[24h]))",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "color": {"mode": "thresholds"}},
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "thresholds"}}, "overrides": []}
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "API 5xx ratio (1h)",
+      "gridPos": {"x": 20, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (sum(increase(http.server.request.duration_count{service.name=\"progress\", deployment.environment.name=~\"$env\", http.response.status_code=~\"5..\"}[1h])) or vector(0)) / sum(increase(http.server.request.duration_count{service.name=\"progress\", deployment.environment.name=~\"$env\"}[1h]))",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "color": {"mode": "thresholds"}},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {"mode": "thresholds"},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Hours since last successful run vs expected gap",
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 9},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(time() - max by (schedule, integrations) (progress.pipeline.last_success_epoch{service.name=\"progress\", deployment.environment.name=~\"$env\"})) / 3600",
+          "instant": false,
+          "range": true,
+          "legendFormat": "since success · {{integrations}}"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (schedule, integrations) (progress.schedule.expected_max_gap_seconds{service.name=\"progress\", deployment.environment.name=~\"$env\"}) / 3600",
+          "instant": false,
+          "range": true,
+          "legendFormat": "expected gap · {{integrations}}"
+        }
+      ],
+      "description": "One pair of lines per schedule group. Alert fires when 'since success' exceeds 1.5x 'expected gap' plus 30m.",
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Integration outcomes (6h window)",
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 9},
+      "datasource": {"type": "prometheus", "uid": "victoria-metrics"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (integration, status) (increase(progress.integration.run{service.name=\"progress\", deployment.environment.name=~\"$env\"}[6h]))",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{integration}} · {{status}}"
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "table", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 9,
+      "type": "logs",
+      "title": "Logs (WARN and above)",
+      "gridPos": {"x": 0, "y": 13, "w": 24, "h": 8},
+      "datasource": {"type": "victoriametrics-logs-datasource", "uid": "victoria-logs"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service.name=\"progress\", deployment.environment.name=~\"$env\"} severity_text:~\"WARN.*|ERROR\"",
+          "instant": false,
+          "range": true
+        }
+      ]
+    }
+  ]
+}
