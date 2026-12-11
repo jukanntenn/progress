@@ -62,6 +62,17 @@ updates:
       - dependency-name: eslint-plugin-react-refresh
         versions: [">=0.5"]
 
+  - package-ecosystem: npm
+    directory: /web/e2e
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "deps(e2e)"
+      include: scope
+    groups:
+      e2e:
+        patterns: ["*"]
+
   - package-ecosystem: docker
     directory: /docker
     schedule:
