@@ -25,7 +25,7 @@ Environment separation is a single dashboard set with an `env` variable over the
 | progress Pipeline & Integrations | Did the core workload do its job? Integration outcomes and durations, AI and git dependency health, silent failures, notifications per channel, integration ERROR logs |
 | progress Runtime & Telemetry | Is the process and the telemetry pipeline itself OK? Memory, CPU, threads, anchor-series freshness, ERROR logs |
 
-The dashboards, the alert rules, and their contact point are files in this repository: the tree under `devops/ansible/files/grafana/provisioning/` is the only place they are edited, and the Grafana UI is read-only for them. [Changing Grafana assets](#changing-grafana-assets) is the procedure; [Grafana assets are owned, verified, and pushed from this repository](../.agents/rfcs/implemented/process/2026-12-06-grafana-assets-in-repo.md) records the decision.
+The dashboards and the alert rules are files in this repository: the tree under `devops/ansible/files/grafana/provisioning/` is the only place they are edited, and the Grafana UI is read-only for them. Where an alert goes is not in it: the contact point and the notification policy are the platform's, one of each for every project on the instance. [Changing Grafana assets](#changing-grafana-assets) is the procedure; [Grafana assets are owned, verified, and pushed from this repository](../.agents/rfcs/implemented/process/2026-12-06-grafana-assets-in-repo.md) records the decision.
 
 ## Alert ownership
 
@@ -35,7 +35,7 @@ The dashboards, the alert rules, and their contact point are files in this repos
 | Host resources | **Beszel** (pre-existing, out of scope here) | disk/memory/CPU/agent-down |
 | App, business, pipeline, telemetry pipeline | **Grafana-managed alerting** (folder `progress`, groups `progress-pipeline` and `progress-runtime`, 1m) | the alerts below |
 
-Only production has alert rules. Staging writes to the same stores and its dashboards work through the `env` variable, but nothing pages for it. Each rule names its own receiver — the `progress-alerts` contact point, email → mailrise → Feishu — and links to the panel below; the queries and the thresholds live only in [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml).
+Only production has alert rules. Staging writes to the same stores and its dashboards work through the `env` variable, but nothing pages for it. No rule names a receiver — delivery is the platform's, the same for every project — and each rule links to the panel below; the queries and the thresholds live only in [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml).
 
 | Alert | Severity | Where to look |
 |---|---|---|
@@ -66,11 +66,11 @@ Known structural risk, recorded as-is: kuma is single-instance on the oect host;
 
 ## Changing Grafana assets
 
-Dashboards, alert rules, and the contact point are Grafana file provisioning. Grafana rescans dashboard files every 30 seconds but reads the alerting tree only at startup, and a tenant cannot hot-reload it. One malformed file stops the shared Grafana for every tenant, so the repository gates the tree three times.
+Dashboards and alert rules are Grafana file provisioning. The platform rescans dashboard files every 30 seconds and reloads the alerting tree when a file in it changes. One malformed file stops the shared Grafana for every project on it, so the repository gates the tree before anything is pushed.
 
 1. Edit the tree under `devops/ansible/files/grafana/provisioning/`, then run `uv run python scripts/check_grafana_provisioning.py` for the static check: schema keys, production-only selectors, panel and runbook links. Provisioning never removes a rule, so a renamed or dropped rule stays loaded until its old uid is listed in `deleteRules`.
 2. Push with `ansible-playbook devops/ansible/grafana.yml`. The play first starts a throwaway Grafana of the platform's own image on the tree and writes nothing that image does not load exactly; the dashboards are live within 30 seconds.
-3. Apply alerting by adding `-e grafana_restart=true`, which restarts the shared Grafana in the same run, or leave the change for the platform's next restart. With a Grafana service-account token of the Viewer role vaulted as `grafana_api_token` in [`devops/ansible/host_vars/hs1.yml`](../devops/ansible/host_vars/hs1.yml), the play then proves that the platform loaded exactly the repository's tree and waits until every rule has evaluated without error.
+3. Nothing further to apply: the platform applies what was pushed — dashboards within 30 seconds, alert rules within about a minute — and its own log says what it refused. To compare the running instance with the tree by hand, run `uv run python scripts/check_grafana_provisioning.py --url http://<platform>:3000 --token-file <file> --require-healthy` with a Viewer service-account token the platform issues.
 
 ## Degradation drills (run after wiring changes)
 

@@ -2,14 +2,16 @@
 """Prove a Grafana instance loads exactly the Grafana assets this repo declares.
 
 The repo owns progress's slice of the platform Grafana: the provisioning tree
-under devops/ansible/files/grafana. Grafana's file provisioning has no dry run,
-reads every tenant's files in one pass (one malformed file stops Grafana at
-startup for everybody) and drops unknown keys without a word. The tree is
-therefore checked against the same declared state at three levels:
+under devops/ansible/files/grafana — its dashboards and its alert rules. Alert
+delivery (the contact point, the notification policy) is the platform's, one
+for every project, and is not in this tree. Grafana's file provisioning has no
+dry run, reads every tenant's files in one pass (one malformed file stops
+Grafana at startup for everybody) and drops unknown keys without a word. The
+tree is therefore checked against the same declared state at three levels:
 
   static (default)    the files alone — schema keys, tenant namespacing,
                       production-only queries, panel and runbook links. Needs
-                      no Grafana; tests/component/test_grafana_provisioning.py
+                      no Grafana; tests/component/test_check_grafana_provisioning.py
                       runs it in CI.
   --smoke --image     a throwaway Grafana container started on the tree: Grafana
                       boots on it and loaded exactly what the repo declares.
@@ -69,10 +71,11 @@ LOGS_STATS_QUERY_TYPES = frozenset({"stats", "statsRange"})
 
 # Keys of Grafana 13.2.1's provisioning schema (pkg/services/provisioning). The
 # decoder ignores unknown keys, so a typo silently drops the setting.
-TENANT_FILE_KEYS = frozenset({"apiVersion", "groups", "deleteRules", "contactPoints"})
-PLATFORM_FILE_KEYS = frozenset(
-    {"deleteContactPoints", "policies", "resetPolicies", "muteTimes", "deleteMuteTimes", "templates", "deleteTemplates"}
-)
+TENANT_FILE_KEYS = frozenset({"apiVersion", "groups", "deleteRules"})
+# Alert delivery is the platform's: every tenant's alerts leave through its one
+# contact point and its root policy.
+DELIVERY_FILE_KEYS = frozenset({"contactPoints", "deleteContactPoints", "policies", "resetPolicies"})
+PLATFORM_FILE_KEYS = DELIVERY_FILE_KEYS | frozenset({"muteTimes", "deleteMuteTimes", "templates", "deleteTemplates"})
 DELETE_RULE_KEYS = frozenset({"orgId", "uid"})
 GROUP_KEYS = frozenset({"orgId", "name", "folder", "interval", "rules"})
 RULE_KEYS = frozenset(
@@ -96,19 +99,6 @@ RULE_KEYS = frozenset(
     }
 )
 QUERY_KEYS = frozenset({"refId", "queryType", "relativeTimeRange", "datasourceUid", "model"})
-NOTIFICATION_SETTINGS_KEYS = frozenset(
-    {
-        "receiver",
-        "group_by",
-        "group_wait",
-        "group_interval",
-        "repeat_interval",
-        "mute_time_intervals",
-        "active_time_intervals",
-    }
-)
-CONTACT_POINT_KEYS = frozenset({"orgId", "name", "receivers"})
-RECEIVER_KEYS = frozenset({"uid", "type", "settings", "disableResolveMessage"})
 PROVIDER_KEYS = frozenset(
     {
         "name",
@@ -121,36 +111,6 @@ PROVIDER_KEYS = frozenset(
         "disableDeletion",
         "updateIntervalSeconds",
         "allowUiUpdates",
-    }
-)
-# receivers/schema/known_types.go of the grafana/alerting module Grafana 13.2.1
-# vendors.
-RECEIVER_TYPES = frozenset(
-    {
-        "prometheus-alertmanager",
-        "dingding",
-        "discord",
-        "email",
-        "googlechat",
-        "jira",
-        "kafka",
-        "LINE",
-        "mqtt",
-        "oncall",
-        "opsgenie",
-        "pagerduty",
-        "pushover",
-        "sensugo",
-        "slack",
-        "sns",
-        "teams",
-        "telegram",
-        "threema",
-        "victorops",
-        "webex",
-        "webhook",
-        "wechat",
-        "wecom",
     }
 )
 UID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,40}")
@@ -199,7 +159,6 @@ class Tree:
     files: dict[str, dict[str, Any]]
     rules: list[Rule]
     deleted_rule_uids: dict[str, str]
-    contact_points: dict[str, list[dict[str, Any]]]
     providers: list[Provider]
     dashboards: dict[str, Dashboard]
 
@@ -382,7 +341,6 @@ def load_tree(root: Path) -> Tree:
     files: dict[str, dict[str, Any]] = {}
     rules: list[Rule] = []
     deleted_rule_uids: dict[str, str] = {}
-    contact_points: dict[str, list[dict[str, Any]]] = {}
     for path in sorted((root / "alerting").glob("*.y*ml")):
         name = path.relative_to(root).as_posix()
         document = read_yaml(path)
@@ -402,12 +360,6 @@ def load_tree(root: Path) -> Tree:
                 )
                 for spec in group_spec.get("rules") or []
             )
-        for contact_point in document.get("contactPoints") or []:
-            if isinstance(contact_point, dict):
-                receivers = [
-                    receiver for receiver in contact_point.get("receivers") or [] if isinstance(receiver, dict)
-                ]
-                contact_points[str(contact_point.get("name"))] = receivers
     providers: list[Provider] = []
     for path in sorted((root / "dashboards").glob("*.y*ml")):
         for spec in read_yaml(path).get("providers") or []:
@@ -422,7 +374,7 @@ def load_tree(root: Path) -> Tree:
     for provider in providers:
         for path in sorted(provider.directory.glob("*.json")) if provider.directory else []:
             dashboards[path.stem] = Dashboard(path.relative_to(root).as_posix(), path.stem, read_json(path))
-    return Tree(files, rules, deleted_rule_uids, contact_points, providers, dashboards)
+    return Tree(files, rules, deleted_rule_uids, providers, dashboards)
 
 
 def key_findings(where: str, entry: Any, allowed: frozenset[str]) -> list[str]:
@@ -444,7 +396,9 @@ def file_findings(tree: Tree) -> list[str]:
         for key in sorted(set(document) - TENANT_FILE_KEYS):
             if key.startswith("x-"):
                 continue
-            if key in PLATFORM_FILE_KEYS:
+            if key in ("contactPoints", "deleteContactPoints"):
+                findings.append(f"{name}: '{key}' belongs to the platform — one contact point serves every project")
+            elif key in PLATFORM_FILE_KEYS:
                 findings.append(
                     f"{name}: '{key}' belongs to the platform — policies and resetPolicies replace the org's whole "
                     "routing tree, and the other delete lists reach other tenants' resources"
@@ -469,25 +423,6 @@ def file_findings(tree: Tree) -> list[str]:
             if group_name in group_names:
                 findings.append(f"{where}: group name is declared twice")
             group_names.add(group_name)
-        for contact_point in document.get("contactPoints") or []:
-            contact_point_name = str(mapping(contact_point).get("name"))
-            where = f"{name}: contact point {contact_point_name}"
-            findings += key_findings(where, contact_point, CONTACT_POINT_KEYS)
-            findings += namespacing_findings(contact_point_name, where)
-            if contact_point.get("orgId", 1) != 1:
-                findings.append(f"{where}: orgId must be 1")
-            receivers = [receiver for receiver in contact_point.get("receivers") or [] if isinstance(receiver, dict)]
-            if not receivers:
-                findings.append(f"{where}: has no receiver")
-            for receiver in receivers:
-                receiver_where = f"{where}: receiver {mapping(receiver).get('uid')}"
-                findings += key_findings(receiver_where, receiver, RECEIVER_KEYS)
-                findings += namespacing_findings(str(receiver.get("uid")), receiver_where)
-                if receiver.get("type") not in RECEIVER_TYPES:
-                    findings.append(f"{receiver_where}: type {receiver.get('type')!r} is not one Grafana 13.2.1 ships")
-                if not isinstance(receiver.get("settings"), dict) or not receiver["settings"]:
-                    findings.append(f"{receiver_where}: settings are required")
-                findings += dollar_findings(receiver.get("settings"), f"{receiver_where}: settings")
     return findings
 
 
@@ -519,14 +454,12 @@ def rule_findings(tree: Tree) -> list[str]:
                     valid = False
                 if not valid:
                     findings.append(f"{where}: {key} {rule.spec[key]!r} is not a positive duration")
-        settings = mapping(rule.spec.get("notification_settings"))
-        findings += key_findings(f"{where}: notification_settings", settings, NOTIFICATION_SETTINGS_KEYS)
-        receiver = str(settings.get("receiver"))
-        if receiver not in tree.contact_points:
-            findings.append(f"{where}: notification_settings.receiver {receiver!r} is not a contact point of this tree")
-        findings += dollar_findings(
-            {key: rule.spec.get(key) for key in ("title", "labels", "notification_settings")}, where
-        )
+        if "notification_settings" in rule.spec:
+            findings.append(
+                f"{where}: notification_settings gives the rule a route of its own — where an alert goes "
+                "is the platform's, one contact point and one root policy for every project"
+            )
+        findings += dollar_findings({key: rule.spec.get(key) for key in ("title", "labels")}, where)
         findings += annotation_findings(rule, tree)
         findings += query_findings(rule)
     return findings
@@ -707,10 +640,6 @@ def rule_differences(rule: Rule, live: dict[str, Any]) -> list[str]:
         declared, loaded = str(spec.get(key) or "0s"), str(live.get(key) or "0s")
         if duration_seconds(declared) != duration_seconds(loaded):
             findings.append(f"{where}: {key} loads as {loaded!r}, repo declares {declared!r}")
-    receiver = mapping(spec.get("notification_settings")).get("receiver")
-    loaded_receiver = mapping(live.get("notification_settings")).get("receiver")
-    if loaded_receiver != receiver:
-        findings.append(f"{where}: receiver loads as {loaded_receiver!r}, repo declares {receiver!r}")
     for declared, loaded in itertools.zip_longest(spec.get("data") or [], live.get("data") or []):
         if not isinstance(declared, dict) or not isinstance(loaded, dict):
             findings.append(f"{where}: query count differs from the repo")
@@ -765,24 +694,15 @@ def live_findings(grafana: Grafana, tree: Tree) -> list[str]:
         for uid in sorted(loaded.keys() - {rule.uid for rule in tree.rules})
     ]
     findings += [
-        f"rule {uid} routes to {receiver!r} instead of a contact point of this repo — an unrouted alert goes to the platform's default receiver"
+        f"rule {uid} carries notification_settings for {receiver!r} — where an alert goes is the platform's root policy"
         for uid, rule in sorted(loaded.items())
-        if (receiver := mapping(rule.get("notification_settings")).get("receiver")) not in tree.contact_points
+        if (receiver := mapping(rule.get("notification_settings")).get("receiver")) is not None
     ]
     for rule in tree.rules:
         if rule.uid in loaded:
             findings += rule_differences(rule, loaded[rule.uid])
         else:
             findings.append(f"{rule.file}: rule {rule.uid} is not loaded in folder {FOLDER!r}")
-    live_contact_points: dict[str, set[str]] = {}
-    for row in (mapping(entry) for entry in grafana.get("/api/v1/provisioning/contact-points")):
-        live_contact_points.setdefault(str(row.get("name")), set()).add(str(row.get("type")))
-    for name, receivers in sorted(tree.contact_points.items()):
-        declared = {str(receiver.get("type")) for receiver in receivers}
-        if live_contact_points.get(name) != declared:
-            findings.append(
-                f"contact point {name} loads as {sorted(live_contact_points.get(name, set()))}, repo declares {sorted(declared)}"
-            )
     dashboards = {
         str(entry.get("uid")): str(entry.get("title"))
         for entry in grafana.get(f"/api/search?type=dash-db&folderUIDs={folder_uid}")
