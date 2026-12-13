@@ -199,7 +199,7 @@ uv run python scripts/migration.py drift          # drift check (CI gate)
 
 Ship (commit → build & push → deploy → report): use the `shipping` skill. Deploy defaults to `staging` (`oect`); production (`fn`) only on explicit request via `-e target=prod`, after staging passes.
 
-Grafana assets (dashboards, alert rules) live in `devops/ansible/files/grafana/`: `ansible-playbook devops/ansible/grafana.yml` gates and pushes them, `-e grafana_restart=true` also restarts the shared Grafana to apply alerting — see [`docs/monitoring.md`](docs/monitoring.md#changing-grafana-assets).
+Grafana assets (dashboards, alert rules) live in `devops/ansible/files/grafana/`: `ansible-playbook devops/ansible/grafana.yml` gates and pushes them, and the platform applies them itself (alert delivery — contact point, notification policy — is the platform's, not this repo's) — see [`docs/monitoring.md`](docs/monitoring.md#changing-grafana-assets).
 
 Generate DB migrations (low-level, prefer the wrapper above):
 

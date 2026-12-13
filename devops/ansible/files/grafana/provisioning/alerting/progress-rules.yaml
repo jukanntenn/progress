@@ -1,10 +1,8 @@
 apiVersion: 1
 
-# YAML anchors for the two blocks every rule shares. Provisioning only parses
-# YAML, so these resolve before Grafana sees the file; unknown top-level keys
-# are ignored.
-x-routing: &routing
-  receiver: progress-alerts
+# YAML anchor for the threshold block every rule ends with. Provisioning only
+# parses YAML, so it resolves before Grafana sees the file; unknown top-level
+# keys are ignored.
 x-above-zero: &above_zero
   refId: B
   datasourceUid: __expr__
@@ -14,20 +12,13 @@ x-above-zero: &above_zero
     conditions:
       - evaluator: { type: gt, params: [0] }
 
-# Teardown of the previous rule set: provisioned rules are never pruned, so a
-# rule that is renamed or dropped must be deleted by uid. Uids reused below
-# (progress-pipeline-silent, progress-http-5xx) are updated in place instead.
-deleteRules:
-  - { orgId: 1, uid: progress-pipeline-run-failed }
-  - { orgId: 1, uid: progress-pipeline-failing-repeatedly }
-  - { orgId: 1, uid: progress-integration-failures }
-  - { orgId: 1, uid: progress-ai-failures }
-  - { orgId: 1, uid: progress-git-failures }
-  - { orgId: 1, uid: progress-notification-failures }
-  - { orgId: 1, uid: progress-telemetry-gap-staging }
-  - { orgId: 1, uid: progress-telemetry-gap-production }
-  - { orgId: 1, uid: progress-data-quality-degradation }
-  - { orgId: 1, uid: progress-error-logs }
+# Rules only. Where an alert goes is the platform's — one contact point and
+# one notification policy for every project — so this file carries no contact
+# point, no route and no notification_settings on a rule. Grafana adds and
+# updates the rules below by uid and removes none: a rule that is renamed or
+# dropped must be deleted by uid, once:
+#   deleteRules:
+#     - { orgId: 1, uid: progress-old-rule }
 
 groups:
   - orgId: 1
@@ -58,7 +49,6 @@ groups:
           runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
           __dashboardUid__: progress-overview
           __panelId__: "7"
-        notification_settings: *routing
 
       - uid: progress-run-failed
         title: Pipeline run failed
@@ -79,7 +69,6 @@ groups:
           runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
           __dashboardUid__: progress-overview
           __panelId__: "2"
-        notification_settings: *routing
 
       - uid: progress-integration-failed
         title: Integration failed
@@ -99,7 +88,6 @@ groups:
           runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
           __dashboardUid__: progress-pipeline
           __panelId__: "1"
-        notification_settings: *routing
 
       - uid: progress-silent-failures
         title: Pipeline degraded
@@ -126,7 +114,6 @@ groups:
           runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
           __dashboardUid__: progress-pipeline
           __panelId__: "6"
-        notification_settings: *routing
 
       - uid: progress-notification-failed
         title: Report notification failed
@@ -146,7 +133,6 @@ groups:
           runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
           __dashboardUid__: progress-overview
           __panelId__: "4"
-        notification_settings: *routing
 
   - orgId: 1
     name: progress-runtime
@@ -172,7 +158,6 @@ groups:
           runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
           __dashboardUid__: progress-runtime
           __panelId__: "4"
-        notification_settings: *routing
 
       - uid: progress-http-5xx
         title: HTTP 5xx
@@ -198,7 +183,6 @@ groups:
           runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
           __dashboardUid__: progress-http
           __panelId__: "4"
-        notification_settings: *routing
 
       - uid: progress-error-log-burst
         title: ERROR log burst
@@ -224,4 +208,3 @@ groups:
           runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
           __dashboardUid__: progress-runtime
           __panelId__: "5"
-        notification_settings: *routing

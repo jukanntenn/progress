@@ -28,9 +28,30 @@ DEFECTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "typo-in-a-setting",
         RULES_FILE,
-        "notification_settings: *routing",
-        "notification_setting: *routing",
-        ["unknown key 'notification_setting'", "receiver 'None' is not a contact point of this tree"],
+        "        title: Pipeline silent\n",
+        "        titre: Pipeline silent\n",
+        ["unknown key 'titre'"],
+    ),
+    (
+        "rule-with-a-route-of-its-own",
+        RULES_FILE,
+        "        title: Pipeline silent\n",
+        "        title: Pipeline silent\n        notification_settings: { receiver: progress-alerts }\n",
+        ["notification_settings gives the rule a route of its own"],
+    ),
+    (
+        "contact-point-in-a-rules-file",
+        RULES_FILE,
+        "apiVersion: 1\n",
+        "apiVersion: 1\ncontactPoints: []\n",
+        ["'contactPoints' belongs to the platform"],
+    ),
+    (
+        "rule-declared-and-retired",
+        RULES_FILE,
+        "apiVersion: 1\n",
+        "apiVersion: 1\ndeleteRules:\n  - { orgId: 1, uid: progress-pipeline-silent }\n",
+        ["uid is also listed in deleteRules"],
     ),
     (
         "missing-time-range",
@@ -115,13 +136,6 @@ DEFECTS: list[tuple[str, str, str, str, list[str]]] = [
         "              queryType: stats",
         "              queryType: instant",
         ["model.queryType must be stats"],
-    ),
-    (
-        "unknown-receiver-type",
-        "alerting/progress-contact-points.yaml",
-        "type: email",
-        "type: feishu",
-        ["is not one Grafana 13.2.1 ships"],
     ),
     (
         "ui-edits-allowed",
@@ -235,21 +249,15 @@ def loaded_state(tree: check.Tree) -> dict[str, list[dict[str, Any]]]:
             "keepFiringFor": "0s",
             "labels": rule.spec["labels"],
             "annotations": rule.spec["annotations"],
-            "notification_settings": {"receiver": "progress-alerts", "group_by": ["grafana_folder"]},
+            "notification_settings": None,
             "data": [loaded_query(query) for query in rule.spec["data"]],
             "provenance": "file",
         }
         for rule in tree.rules
     ]
-    contact_points = [
-        {"uid": receiver["uid"], "name": name, "type": receiver["type"]}
-        for name, receivers in tree.contact_points.items()
-        for receiver in receivers
-    ]
     dashboards = [{"uid": uid, "title": dashboard.spec["title"]} for uid, dashboard in tree.dashboards.items()]
     return {
         "/api/v1/provisioning/alert-rules": rules,
-        "/api/v1/provisioning/contact-points": contact_points,
         "/api/folders": [{"uid": FOLDER_UID, "title": "progress"}],
         "/api/search": dashboards,
     }
@@ -263,7 +271,7 @@ def serve(httpserver: HTTPServer, state: dict[str, list[dict[str, Any]]]) -> che
 
 def test_committed_tree_is_consistent() -> None:
     tree = check.load_tree(check.PROVISIONING_DIR)
-    assert tree.rules and tree.dashboards and tree.contact_points
+    assert tree.rules and tree.dashboards
     assert static_findings(check.PROVISIONING_DIR) == []
 
 
@@ -326,27 +334,30 @@ def test_live_state_equal_to_the_tree_is_clean(httpserver: HTTPServer) -> None:
     assert check.live_findings(serve(httpserver, loaded_state(tree)), tree) == []
 
 
-def test_live_state_reports_every_way_it_can_drift(httpserver: HTTPServer) -> None:
-    tree = check.load_tree(check.PROVISIONING_DIR)
+def test_live_state_reports_every_way_it_can_drift(tree_root: Path, httpserver: HTTPServer) -> None:
+    rewrite(
+        tree_root,
+        RULES_FILE,
+        "apiVersion: 1\n",
+        "apiVersion: 1\ndeleteRules:\n  - { orgId: 1, uid: progress-old-rule }\n",
+    )
+    tree = check.load_tree(tree_root)
     state = loaded_state(tree)
     rules = state["/api/v1/provisioning/alert-rules"]
-    rules[0]["notification_settings"] = None
+    rules[0]["notification_settings"] = {"receiver": "progress-alerts"}
     rules[1]["annotations"] = {**rules[1]["annotations"], "summary": "A setting Grafana never saw"}
     rules[2]["data"][0]["model"]["expr"] = "up"
-    rules.append({**rules[0], "uid": "progress-telemetry-gap-production", "notification_settings": {"receiver": "x"}})
-    rules.append({**rules[0], "uid": "progress-someone-elses-rule", "folderUID": "another-folder"})
-    state["/api/v1/provisioning/contact-points"].append(
-        {"uid": "progress-webhook", "name": "progress-alerts", "type": "webhook"}
-    )
+    rules.append({**rules[1], "uid": "progress-old-rule"})
+    rules.append({**rules[1], "uid": "progress-someone-elses-rule", "folderUID": "another-folder"})
     state["/api/search"][0]["title"] = "Renamed in the UI"
     state["/api/search"].pop()
 
     findings = check.live_findings(serve(httpserver, state), tree)
 
-    assert "rule progress-telemetry-gap-production is retired in deleteRules but still loaded" in findings
+    assert "rule progress-old-rule is retired in deleteRules but still loaded" in findings
     assert (
         sum(
-            "rule progress-pipeline-silent routes to None instead of a contact point of this repo" in finding
+            "rule progress-pipeline-silent carries notification_settings for 'progress-alerts'" in finding
             for finding in findings
         )
         == 1
@@ -354,7 +365,6 @@ def test_live_state_reports_every_way_it_can_drift(httpserver: HTTPServer) -> No
     assert sum("summary" in finding for finding in findings) == 1
     assert sum("model.expr loads as 'up'" in finding for finding in findings) == 1
     assert sum("is not loaded in folder 'progress'" in finding for finding in findings) == 1
-    assert "contact point progress-alerts loads as ['email', 'webhook'], repo declares ['email']" in findings
     assert sum("title loads as 'Renamed in the UI'" in finding for finding in findings) == 1
     assert not any("progress-someone-elses-rule" in finding for finding in findings)
 

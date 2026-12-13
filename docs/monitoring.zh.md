@@ -25,7 +25,7 @@
 | progress Pipeline & Integrations | 核心工作负载干完活了吗？各集成的结果与耗时、AI（人工智能）/git 依赖健康度、静默失败、按渠道的通知、集成 ERROR 日志 |
 | progress Runtime & Telemetry | 进程与遥测管线本身还好吗？内存、CPU、线程、锚点序列新鲜度、ERROR 日志 |
 
-仪表盘、告警规则及其联系点都是本仓库中的文件：只能在 `devops/ansible/files/grafana/provisioning/` 下编辑，Grafana UI 对它们只读。操作步骤见[修改 Grafana 资产](#changing-grafana-assets)；决策记录见 [Grafana 资产由本仓库拥有、验证并推送](../.agents/rfcs/implemented/process/2026-12-06-grafana-assets-in-repo.zh.md)。
+仪表盘与告警规则都是本仓库中的文件：只能在 `devops/ansible/files/grafana/provisioning/` 下编辑，Grafana UI 对它们只读。告警发往何处则不在其中：contact point 与通知策略归平台所有，实例上的每个项目共用同一份。操作步骤见[修改 Grafana 资产](#changing-grafana-assets)；决策记录见 [Grafana 资产由本仓库拥有、验证并推送](../.agents/rfcs/implemented/process/2026-12-06-grafana-assets-in-repo.zh.md)。
 
 ## 告警归属
 
@@ -35,7 +35,7 @@
 | 主机资源 | **Beszel**（既有设施，不在本文范围） | 磁盘/内存/CPU/agent 掉线 |
 | 应用、业务、流水线、遥测管线 | **Grafana 托管告警**（`progress` 文件夹，`progress-pipeline` 与 `progress-runtime` 组，1m） | 下表告警 |
 
-只有生产环境有告警规则。Staging 写入同一组存储，其仪表盘通过 `env` 变量可用，但不会有任何告警发送。每条规则自带接收器——`progress-alerts` contact point，邮件 → mailrise → 飞书——并链接到下表的面板；查询与阈值只存在于 [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml)。
+只有生产环境有告警规则。Staging 写入同一组存储，其仪表盘通过 `env` 变量可用，但不会有任何告警发送。没有哪条规则自带接收器——投递归平台所有、对所有项目一致；每条规则链接到下表的面板；查询与阈值只存在于 [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml)。
 
 | 告警 | 级别 | 去哪里看 |
 |---|---|---|
@@ -66,11 +66,11 @@
 
 ## 修改 Grafana 资产
 
-仪表盘、告警规则和联系点都是 Grafana 的文件供给。Grafana 每 30 秒重新扫描仪表盘文件，但只在启动时读取告警树，租户无法热重载。一个格式错误的文件就会让共享的 Grafana 对所有租户停止服务，因此本仓库对供给树设了三道关卡。
+仪表盘与告警规则都是 Grafana 的文件供给。平台每 30 秒重新扫描仪表盘文件，并在告警树中的文件变化时重载它。一个格式错误的文件就会让共享的 Grafana 对其上的每个项目停止服务，因此本仓库在推送之前对供给树设关卡。
 
 1. 在 `devops/ansible/files/grafana/provisioning/` 下编辑供给树，然后运行 `uv run python scripts/check_grafana_provisioning.py` 做静态检查：schema 键、仅限生产环境的选择器、面板与 runbook 链接。供给从不删除规则，改名或删除的规则会一直加载着，直到其旧 uid 被列入 `deleteRules`。
 2. 用 `ansible-playbook devops/ansible/grafana.yml` 推送。play 先用平台自身的镜像在供给树上启动一个一次性 Grafana，镜像没有恰好加载的内容一律不写入；仪表盘在 30 秒内生效。
-3. 加上 `-e grafana_restart=true` 即可在同一次运行中重启共享的 Grafana 来应用告警，否则留待平台下次重启。若在 [`devops/ansible/host_vars/hs1.yml`](../devops/ansible/host_vars/hs1.yml) 中以 `grafana_api_token` 入库了一个 Viewer 角色的 Grafana 服务账号令牌，play 随后会验证平台加载的内容与本仓库的供给树完全一致，并等待每条规则都无错误地完成一次求值。
+3. 这里无需再应用：平台会自行应用推送的内容——仪表盘 30 秒内生效，告警规则约一分钟内生效——它自己的日志记录拒绝了什么。要人工比对运行实例与供给树，用平台签发的 Viewer 服务账号令牌运行 `uv run python scripts/check_grafana_provisioning.py --url http://<平台>:3000 --token-file <文件> --require-healthy`。
 
 ## 降级演练（接线变更后执行）
 
