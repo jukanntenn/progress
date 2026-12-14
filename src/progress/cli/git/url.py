@@ -75,8 +75,9 @@ def build_authenticated_clone_url(owner: str, name: str, token: str) -> str:
     """Return an HTTPS clone URL with the token embedded for non-interactive auth.
 
     Per spec 07 the token is only embedded in the URL when one is provided; an
-    empty ``token`` returns the unauthenticated URL. We never log the token
-    (spec 07 security fix).
+    empty ``token`` returns the unauthenticated URL. Because the token rides
+    in the URL, every log line and error message that quotes it goes through
+    ``scrub_secrets`` (spec 07 security fix).
     """
     base = build_clone_url(owner, name)
     if not token:

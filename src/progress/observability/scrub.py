@@ -1,104 +1,55 @@
-"""Unified secret scrubbing (spec 04).
+"""Secret redaction shared by every telemetry sink (spec 04).
 
-A single ``scrub_secrets`` helper covers three sinks that previously each had
-their own (inconsistent) redaction:
-
-* Sentry ``before_send`` hook
-* structlog event dict processor
-* OTel span attributes
-
-Recursive over dicts/lists; replaces known secret keys' values with
-``[REDACTED]``. Also collapses anything that looks like a credential in a
-URL (``https://user:token@host``) so embedded gh tokens don't leak.
+One helper serves the Sentry ``before_send`` hook, the structlog event dict
+processor, the OTel log bridge and business-event attributes. It is recursive
+over dicts, lists and tuples: the value of a secret-named key becomes
+``[REDACTED]`` and ``user:password@`` credentials are stripped from URLs
+wherever they appear in a string, as a whole value or inside a longer message.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import re
-from typing import Any
-from urllib.parse import urlparse, urlunparse
+from typing import TYPE_CHECKING, Any
 
-_SECRET_KEYS: frozenset[str] = frozenset(
-    {
-        "gh_token",
-        "token",
-        "password",
-        "secret",
-        "authorization",
-        "webhook_url",
-        "dsn",
-        "api_key",
-        "apikey",
-        "api_secret",
-        "access_token",
-        "refresh_token",
-        "client_secret",
-        "private_key",
-        "session_token",
-    }
-)
+from sentry_sdk.scrubber import DEFAULT_DENYLIST
 
-_REDACTED: str = "[REDACTED]"
+if TYPE_CHECKING:
+    from sentry_sdk.types import Event, Hint
 
-_CREDENTIAL_IN_URL: re.Pattern[str] = re.compile(r"^[^/@]+@[^/@]+")
-
-
-def scrub_value(value: Any) -> Any:
-    """Recursively scrub a value (dict / list / scalar)."""
-    if isinstance(value, dict):
-        return {k: (_REDACTED if _is_secret_key(k) else scrub_value(v)) for k, v in value.items()}
-    if isinstance(value, list):
-        return [scrub_value(item) for item in value]
-    if isinstance(value, tuple):
-        return tuple(scrub_value(item) for item in value)
-    if isinstance(value, str):
-        return _scrub_url(value)
-    return value
+_SECRET_MARKERS = ("token", "secret", "password", "api_key", "apikey")
+_SECRET_KEYS = frozenset(DEFAULT_DENYLIST) | {"webhook_url", "dsn"}
+_REDACTED = "[REDACTED]"
+_URL_CREDENTIALS = re.compile(r"(?<=://)[^/\s]*@")
 
 
 def scrub_secrets(value: Any) -> Any:
-    """Public entry point; alias for :func:`scrub_value` (spec 04 naming)."""
-    return scrub_value(value)
+    """Recursively redact a value (dict / list / tuple / scalar). Never raises on malformed input."""
+    if isinstance(value, dict):
+        return {k: _REDACTED if _is_secret_key(k) else scrub_secrets(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [scrub_secrets(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(scrub_secrets(item) for item in value)
+    if isinstance(value, str):
+        return _URL_CREDENTIALS.sub("", value)
+    return value
 
 
 def scrub_secrets_processor(_logger: Any, _method_name: str, event_dict: dict[str, Any]) -> dict[str, Any]:
-    """structlog processor form of :func:`scrub_secrets`.
-
-    structlog processors receive ``(logger, method_name, event_dict)`` and
-    must return the (possibly mutated) event dict. ``scrub_secrets`` itself
-    only takes the value, so we adapt the signature here.
-    """
-    return scrub_value(event_dict)
+    """structlog processor form of :func:`scrub_secrets`."""
+    return scrub_secrets(event_dict)
 
 
-def _is_secret_key(key: str) -> bool:
-    lowered = key.lower()
-    if lowered in _SECRET_KEYS:
-        return True
-    return any(secret in lowered for secret in ("token", "secret", "password", "api_key", "apikey"))
-
-
-def _scrub_url(value: str) -> str:
-    """Strip embedded ``user:password`` from URLs that look like credentials."""
-    if "://" not in value or " " in value or "\n" in value:
-        return value
-    try:
-        parsed = urlparse(value)
-    except ValueError:
-        return value
-    if not parsed.scheme or not parsed.netloc:
-        return value
-    if not _CREDENTIAL_IN_URL.match(parsed.netloc):
-        return value
-    cleaned_netloc = parsed.hostname or ""
-    if parsed.port:
-        cleaned_netloc = f"{cleaned_netloc}:{parsed.port}"
-    return urlunparse(parsed._replace(netloc=cleaned_netloc))
-
-
-def scrub_event(event: dict[str, Any], _hint: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Sentry ``before_send`` compatible hook (mutates + returns event)."""
+def scrub_event(event: Mapping[str, Any], _hint: Hint) -> Event:
+    """Sentry ``before_send`` hook: return a redacted copy of the event."""
     return scrub_secrets(event)
 
 
-__all__ = ["scrub_event", "scrub_secrets", "scrub_secrets_processor", "scrub_value"]
+def _is_secret_key(key: object) -> bool:
+    lowered = key.lower() if isinstance(key, str) else ""
+    return lowered in _SECRET_KEYS or any(marker in lowered for marker in _SECRET_MARKERS)
+
+
+__all__ = ["scrub_event", "scrub_secrets", "scrub_secrets_processor"]

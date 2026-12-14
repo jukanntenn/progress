@@ -73,7 +73,7 @@ def setup_observability(
                 traces_sample_rate=0,
                 auto_session_tracking=False,
                 send_default_pii=False,
-                before_send=scrub_event,  # ty:ignore[invalid-argument-type]
+                before_send=scrub_event,
             )
             sentry_sdk.set_tag("component", component)
         except Exception as e:
