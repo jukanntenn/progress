@@ -2,7 +2,7 @@
 
 [English](observability-deploy.md) | 中文
 
-本手册指导如何在生产环境上线本次可观测性功能：OpenTelemetry traces/metrics 输出到容器内 `/app/data/observability/*.jsonl`（映射到宿主机 `./data/observability/`），错误/崩溃通过 `sentry-sdk` 上报到 Bugsink（`http://192.168.5.50:8770/`）。
+本手册指导如何在生产环境上线本次可观测性功能：OpenTelemetry traces/metrics/logs 输出到容器内 `/app/data/observability/*.jsonl`（映射到宿主机 `./data/observability/`），错误/崩溃通过 `sentry-sdk` 上报到 Bugsink（`http://192.168.5.50:8770/`）。
 
 - **回滚成本：低**。OTel traces/metrics 始终开启（代码常量，无开关）；Bugsink 由 DSN 控制，清空即下线。
 - **影响面**：仅新增 2 个遥测文件与到 Bugsink 的出站错误上报；不改变任何业务逻辑。
@@ -145,7 +145,7 @@ docker compose logs app 2>&1 | grep -iE "Bugsink error reporting enabled|telemet
 ```bash
 docker exec progress ls -la /app/data/observability/
 ```
-文件模式下期望出现 `traces.jsonl`、`metrics.jsonl`（可在宿主机查看 `./data/observability/`）。OTLP 模式下这些文件按设计不会出现，应改为在远端验证：
+文件模式下期望出现 `traces.jsonl`、`metrics.jsonl`、`logs.jsonl`（可在宿主机查看 `./data/observability/`）。OTLP 模式下这些文件按设计不会出现，应改为在远端验证：
 
 ```bash
 # On the observability NAS: progress series present and fresh, environment label correct
@@ -204,7 +204,7 @@ docker exec progress tail -n 20 /app/data/logs/progress.log
 （把路径替换为生产机上的实际 `data/observability` 绝对路径。）日常按 100M 或每日切割，保留 14 份压缩归档。
 
 ### 6.2 文件位置
-- 容器内：`/app/data/observability/{traces,metrics}.jsonl`
+- 容器内：`/app/data/observability/{traces,metrics,logs}.jsonl`
 - 宿主机：`<app_path>/data/observability/`（即 `./data/observability/`）
 - 人工/AI 检索：见 [`observability.zh.md`](./observability.zh.md) 的 jq 示例。
 

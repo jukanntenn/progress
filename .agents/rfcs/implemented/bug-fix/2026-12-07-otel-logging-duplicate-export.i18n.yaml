@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/bug-fix/2026-12-07-otel-logging-duplicate-export.md
-2026-12-07-otel-logging-duplicate-export.md: 9e3b698413b13e13a0a870a733a45a11301ec251
-2026-12-07-otel-logging-duplicate-export.zh.md: b87542db5b49560b91f0b7525f24ed7ac48ed297
+2026-12-07-otel-logging-duplicate-export.md: 1707c8cbdf9354ad255248eebbe7a561a096584e
+2026-12-07-otel-logging-duplicate-export.zh.md: 6ab366f31f8fadd93b6196f21c08234250f23238

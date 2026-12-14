@@ -12,7 +12,7 @@ Progress 此前只有文件模式可观测性：追踪/指标是本地 JSONL，�
 
 **生产者侧（本仓库）。** 双模式 exporter 设计保留并扩展到全部三个信号：设置了 `OTEL_EXPORTER_OTLP_ENDPOINT` → OTLP HTTP（SDK 原生读取 `OTEL_EXPORTER_OTLP_HEADERS` / `OTEL_EXPORTER_OTLP_COMPRESSION`，因此鉴权与 gzip 都是部署环境变量，零代码）；未设置 → 文件 exporter，维持原样。日志经新的 `OtelLogHandler` 送出：root logger 上的一个标准库 handler（handler 语义保证每条记录恰好转发一次，无论后面有多少个 ProcessorFormatter sink 再格式化它），把 level 映射为 severity、事件名映射为 body、其余标量字段映射为属性，并通过 `emit(context=get_current())` 附带实时追踪上下文。INFO 及以上外发；DEBUG 只进文件；轮转的 `progress.log` 在每种模式下都双写，作为崩溃通道（crash channel）。此前排除 logs 信号的决定就此修订：锁定的 opentelemetry-sdk 1.44 与追踪/指标在同一批包里提供 logs（零新增依赖）。
 
-**环境标识。** `effective_environment()` 先从标准 `OTEL_RESOURCE_ATTRIBUTES` 解析 `deployment.environment.name`，其次用配置默认值；`_build_resource` 对 `OTEL_SERVICE_NAME` 采用同一优先级。解析结果由一次调用同时供给 OTel resource 与 Bugsink 的 `environment` 标签，两个后端绝不会把同一次部署标成不同环境。（天真的 `Resource.create({}).merge(...)` 写法是错的：环境变量未设置时 env detector 会捏造 `service.name="unknown_service"`，盖掉显式常量——解析器因此改为直接解析这两个环境变量。）
+**环境标识。** `effective_environment()` 先从标准 `OTEL_RESOURCE_ATTRIBUTES` 解析 `deployment.environment.name`，其次用配置默认值；`build_resource` 对 `OTEL_SERVICE_NAME` 采用同一优先级。解析结果由一次调用同时供给 OTel resource 与 Bugsink 的 `environment` 标签，并且两者都经 SDK 自身的 `OTELResourceDetector` 读取这些变量，两个后端绝不会把同一次部署标成不同环境。（天真的 `Resource.create({}).merge(...)` 写法是错的：环境变量未设置时 env detector 会捏造 `service.name="unknown_service"`，盖掉显式常量——因此单独读取 detector，不经过 `Resource.create` 的默认值。）
 
 **常在运行时指标。** `opentelemetry-instrumentation-system-metrics`（带 psutil）在初始化时对进程插桩；`process.memory.usage` 一族即遥测断流告警盯守的锚点序列，也是 Runtime 仪表盘的面板数据。
 
@@ -38,4 +38,4 @@ Progress 此前只有文件模式可观测性：追踪/指标是本地 JSONL，�
 
 ## 后果
 
-staging 遥测以 `deployment.environment.name=staging` 出现在 Grafana（以前不可能，标签是硬编码的），日志/追踪/指标经由原生追踪上下文互相跳转，并且一条 Grafana 规则与一个 kuma 推送心跳各自独立盯守流水线——告警层继承了传输层同样的降级哲学（每条路径都假设另一条可能已倒，本地文件则假设两条都倒了）。接受的代价：有意放弃远端 DEBUG 日志（只进文件）；collector 中断期间的追踪/指标在 SDK 重试预算耗尽后丢失（应用日志文件仍是事故证据）；基础设施侧的 kuma 监控项活在本仓库门禁之外，`docs/monitoring.md` 是同步点，而 Grafana 一侧由本仓库通过 [Grafana 资产由本仓库拥有、验证并推送](../process/2026-12-06-grafana-assets-in-repo.zh.md)把关，其规则仅针对生产环境告警。对节奏敏感的行为（静默运行告警、心跳保留期）现在是应用导出的 gauge 与预配置规则之间的契约；未来任何调度器变更都必须继续导出预期间隔 gauge，否则告警退化为无数据静默——遥测断流规则同样盯守这种失效模式，因为各 gauge 搭的是同一条常在指标流。
+staging 遥测以 `deployment.environment.name=staging` 出现在 Grafana（以前不可能，标签是硬编码的），日志/追踪/指标经由原生追踪上下文互相跳转，并且一条 Grafana 规则与一个 kuma 推送心跳各自独立盯守流水线——告警层继承了传输层同样的降级哲学（每条路径都假设另一条可能已倒，本地文件则假设两条都倒了）。接受的代价：有意放弃远端 DEBUG 日志（只进文件）；collector 中断期间的追踪/指标在 SDK 重试预算耗尽后丢失（应用日志文件仍是事故证据）；基础设施侧的 kuma 监控项活在本仓库门禁之外，`docs/monitoring.md` 是同步点，而 Grafana 一侧由本仓库通过 [Grafana 资产由本仓库拥有、验证并推送](../process/2026-12-06-grafana-assets-in-repo.zh.md)把关，其规则仅针对生产环境告警。对节奏敏感的行为（静默运行告警、心跳保留期）现在是应用导出的 gauge 与预配置规则之间的契约；未来任何调度器变更都必须继续导出预期间隔 gauge，否则告警退化为无数据静默——遥测断流规则同样盯守这种失效模式，因为各 gauge 搭的是同一条常在指标流。文件模式下日志信号由 `FileLogExporter` 写出，severity 使用 OTel 的展示名称；两者归[可观测性是一个由遥测行接线的调用点 API](2026-12-14-observability-single-wiring-point.zh.md)负责。

@@ -128,7 +128,7 @@ Playwright 浏览器 e2e 是住在 `web/e2e/` 下的**独立 Node/pnpm 套件**�
 | `workspace` | function | 存放 git 仓库与文件 IO 的临时目录。 |
 | `git_helper` | function | 带 `make_repo(...)` 与 `add_commit(...)` 助手的 `_GitHelper` 实例（两者都接受 `commit_date=` 以获得确定的时间戳）。 |
 | `patch_clone_local` | function | 返回一个可调用对象，把跟踪器绑定的 `clone_or_fetch` 名替换为使用本地裸远程。 |
-| `_stub_observability`（autouse） | function | 把每个调用点（CLI lifespan、API lifespan、直接调用）上的 `setup_observability` / `shutdown_observability` 桩成空操作，使任何测试都不污染全局 observability 状态。 |
+| `_stub_observability`（autouse） | function | 把遥测后端函数（`setup_telemetry`、`flush_telemetry`、`configure_structlog`、`init_bugsink`、`instrument_fastapi_app`）在运行时各行的绑定处桩成空操作，使任何测试都不污染全局 OTel/structlog/Bugsink 状态。`tests/component/test_observability_wiring.py` 则在子进程里启动真实的行。 |
 | `_disable_real_model_requests`（autouse） | function | 作为安全开关全局禁用真实 AI 调用；用例经 `agent.override(model=TestModel())` 显式选用模拟 AI。 |
 | `pytest_collection_modifyitems` | — | 按目录为每个测试自动打上 `unit` / `component` / `e2e` 标记（spec 15 §1.3）。 |
 

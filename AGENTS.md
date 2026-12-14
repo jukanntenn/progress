@@ -53,11 +53,13 @@ progress/
 │   │   └── v2ex/           # v2ex integration (same self-contained layout)
 │   │
 │   ├── observability/      # Shared: OTel + structlog + Bugsink (spec 04)
-│   │   ├── __init__.py     # setup_observability / shutdown_observability
-│   │   ├── logging.py      # structlog + TimedRotatingFileHandler
-│   │   ├── telemetry.py    # OTel provider/sampler/exporter + auto-instrument
+│   │   ├── __init__.py     # facade: report_severe / observe_span / record_business_event / scrub_secrets
+│   │   ├── bugsink.py      # sentry-sdk init + report_severe
+│   │   ├── config.py       # ObservabilityConfig / BugsinkConfig (Web-class)
+│   │   ├── logging.py      # structlog sinks + OtelLogHandler bridge
+│   │   ├── metrics.py      # observe_span / record_business_event / observe_gauge
 │   │   ├── scrub.py        # unified secret redaction
-│   │   ├── metrics.py      # @observed decorator + record_business_event
+│   │   └── telemetry.py    # OTel provider/exporter + auto-instrument
 │   │   └── config.py       # BugsinkConfig (Web-class)
 │   │
 │   ├── kernel/             # Shared: composition layer on the cordis-meta kernel

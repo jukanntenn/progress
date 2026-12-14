@@ -17,7 +17,7 @@ progress is a GitHub project tracking tool: it traces multi-repo code changes, r
 | `src/progress/integrations/` | Business plugins, one package each (repo, changelog, proposal, feed, v2ex) | `@register("<name>")` |
 | `src/progress/kernel/` | Composition layer over the `cordis-meta` kernel (typed service keys, event catalog, entries, patches) | `boot` / `Entry` / `root_context` |
 | `src/progress/runtime/` | The app's own plugins + composition | `compose_serve` / `compose_base` |
-| `src/progress/observability/` | OTel + structlog + Bugsink wiring | `setup_observability` |
+| `src/progress/observability/` | OTel + structlog + Bugsink sinks and the call-site API above them | `report_severe` / `observe_span` / `record_business_event` |
 | `src/progress/utils/` | Pure helpers (http, templating, markdown, i18n) | — |
 | `src/progress/cli/` | Typer entry: run/serve/users/plugin + reports, notifications, AI | [`progress` command](cli-help.md) |
 | `src/progress/api/` | FastAPI entry package (routes, deps, middleware) | `create_app` |

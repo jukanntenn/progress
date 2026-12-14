@@ -1,0 +1,7 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob
+# hash of each side as of the last confirmed-consistent state. Both
+# languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   hdsh pairing record .agents/rfcs/implemented/architecture/2026-12-14-observability-single-wiring-point.md
+2026-12-14-observability-single-wiring-point.md: 7ed12ae12cba8e8ca7bee7249d024070cd59bb4f
+2026-12-14-observability-single-wiring-point.zh.md: aa7e71fe9f38849110e1422a5fb96f54305f57e4
