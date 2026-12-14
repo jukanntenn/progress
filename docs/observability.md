@@ -4,7 +4,7 @@ English | [中文](observability.zh.md)
 
 Progress ships three complementary observability channels:
 
-- **OpenTelemetry** owns **traces**, **metrics**, and **logs**. Default mode writes traces/metrics as JSON-Lines files to `<state_home>/observability/` (`traces.jsonl` / `metrics.jsonl`) while logs go to the rotating `<state_home>/logs/progress.log`. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to ship all three signals to an OTLP collector instead (see `docs/observability-deploy.md`); in that mode logs are dual-written — INFO+ also go remote, the file stays as the crash channel.
+- **OpenTelemetry** owns **traces**, **metrics**, and **logs**. Default mode writes all three signals as JSON-Lines files to `<state_home>/observability/` (`traces.jsonl` / `metrics.jsonl` / `logs.jsonl`). Set `OTEL_EXPORTER_OTLP_ENDPOINT` to ship all three signals to an OTLP collector instead (see `docs/observability-deploy.md`). In every mode INFO and above also go to the OTel logs signal, while the rotating `<state_home>/logs/progress.log` keeps every level as the crash channel.
 - **Bugsink** (a self-hosted, Sentry-compatible server) receives **errors and crashes** only, via `sentry-sdk`. It does not ingest traces/metrics/sessions.
 - **Availability monitoring** (Uptime Kuma probes + a run-outcome push heartbeat) is a separate layer, documented in `docs/monitoring.md`.
 
@@ -29,7 +29,7 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=staging
 With the endpoint set:
 
 - **Traces/metrics** export over OTLP HTTP (60-second metric cadence, batched spans). No local JSONL is written.
-- **Logs** are bridged by `OtelLogHandler`: a stdlib handler that forwards each record exactly once — severity from the level, the event name as body, remaining scalar fields as attributes, live trace context attached natively (VictoriaLogs exposes `trace_id` as the Jaeger link field). DEBUG stays file-only; the rotating file keeps everything, collector outage or not.
+- **Logs** are bridged by `OtelLogHandler`: a stdlib handler that forwards each record exactly once — severity from the level under its OTel name (`WARNING` → `WARN`, `CRITICAL` → `FATAL`), the event name as body, remaining scalar fields as attributes, live trace context attached natively (VictoriaLogs exposes `trace_id` as the Jaeger link field). DEBUG stays in `progress.log`; the rotating file keeps everything, collector outage or not.
 - **Runtime metrics** from `opentelemetry-instrumentation-system-metrics` (process memory/CPU/threads, system gauges) provide an always-on anchor series — the "telemetry gap" alert watches it to catch a broken app→collector→store path.
 - **Scheduler gauges** export the run cadence per schedule group (attributes: the group's cron and its member integrations): `progress.schedule.expected_max_gap_seconds` (computed from each group's cron at arm time) and `progress.pipeline.last_success_epoch`. Alert windows divide by the exported gap, so changing `schedule.cron` — or an integration's `schedule_cron` override — retunes alerting automatically; query by the group attributes instead of assuming a single pipeline cadence.
 - `PROGRESS_KUMA_PUSH_URL` (optional) makes the in-process scheduler push each run's verdict to an Uptime Kuma push monitor, with a per-push retention derived from the expected gap. Empty → no push; a failed push is logged and swallowed (kuma's silence detection is the backstop).
@@ -53,10 +53,10 @@ PROGRESS_OBSERVABILITY__BUGSINK__ENVIRONMENT=production
 
 ## Where telemetry comes from
 
-`setup_observability()` is called once per process — from the CLI `run` command (`component="cli"`) and from the FastAPI app (`component="api"`).
+The telemetry rows in `src/progress/runtime/telemetry.py` (`telemetry`, `telemetry-logfile`, `telemetry-otel`, `telemetry-bugsink`) are part of `compose_base()`: the CLI `run` command and the API server boot them through the composition tree. Logging is configured first, so a backend's startup warning — an empty Bugsink DSN, a failed init — lands in the log sinks.
 
-- **Auto-instrumented:** FastAPI requests (API only), SQLite (covers tortoise), outbound `aiohttp` HTTP calls (covers gidgethub), and stdlib `logging` (trace ids injected into records).
-- **Manual spans:** `progress.run` / `progress.check` (the run root), `progress.integration.<name>` (per integration), `progress.git.op` (each git subprocess), `progress.ai.call` (AI extraction), `progress.changelog.parse`.
+- **Auto-instrumented:** FastAPI requests (API only), SQLite (covers tortoise), outbound `aiohttp` HTTP calls (covers gidgethub).
+- **Manual spans** (`observe_span`): `progress.run` (the run root), `progress.integration.<name>` (per integration), `progress.git.op` (each git subprocess), `progress.ai.call` (AI extraction), `progress.changelog.parse`, `v2ex.classify`, `v2ex.summarize`. Each also records a `<name>.duration` histogram and a `<name>.failures` counter.
 - **Business events** (`record_business_event`): `progress.run.started`, `progress.run.completed`, `progress.integration.run`, `progress.repos.checked`, `progress.git.diff_decided`, `progress.git.diff_failed`, `progress.releases.truncated`, `progress.changelog.sync`, `progress.markpost.published`, and more.
 
 Cross-signal correlation relies on the OTel `trace_id` (no explicit run_id): every span in one `core.run()` shares the same trace, and `structlog` injects `trace_id`/`span_id` into each log record so logs join traces seamlessly.
@@ -65,11 +65,15 @@ Cross-signal correlation relies on the OTel `trace_id` (no explicit run_id): eve
 
 ### `traces.jsonl`
 
-Standard OTLP JSON-file format — one resource-spans object per export flush. Each `scopeSpans[].spans[]` entry is a span with `name`, `traceId`, `spanId`, `parentSpanId`, `startTimeUnixNano`, `endTimeUnixNano`, `attributes`, and `status`. A span with no `parentSpanId` is a trace root.
+Standard OTLP JSON-file format — one resource-spans object per export flush. Each `scopeSpans[].spans[]` entry is a span with `name`, `kind`, `traceId`, `spanId`, `parentSpanId`, `startTimeUnixNano`, `endTimeUnixNano`, `attributes`, and `status` (`code` `2` is an error). A span with no `parentSpanId` is a trace root.
 
 ### `metrics.jsonl`
 
 Standard OTLP JSON-file format — `resourceMetrics[].scopeMetrics[].metrics[]`, each metric with `name` and `sum`/`histogram` data points carrying values and attributes (e.g. `{"status":"success"}`, `{"repo":"foo/bar"}`). Exported every 60 seconds by the periodic metric reader, plus a final flush on shutdown.
+
+### `logs.jsonl`
+
+Standard OTLP JSON-file format — `resourceLogs[].scopeLogs[].logRecords[]`, each record with `severityText`, `severityNumber`, `body`, `attributes`, and the `traceId`/`spanId` of the span it was emitted in, when there was one.
 
 ## Querying with jq
 
@@ -81,7 +85,7 @@ jq -c '.resourceSpans[].scopeSpans[].spans[] | {name, trace: .traceId, span: .sp
 jq -c '.resourceSpans[].scopeSpans[].spans[] | select(.traceId=="d43854b45b94ab91fee0463fe92a72c7")' data/observability/traces.jsonl
 
 # Failed git ops
-jq -c '.resourceSpans[].scopeSpans[].spans[] | select(.name=="progress.git.op" and .status.statusCode=="ERROR")' data/observability/traces.jsonl
+jq -c '.resourceSpans[].scopeSpans[].spans[] | select(.name=="progress.git.op" and .status.code==2)' data/observability/traces.jsonl
 
 # Latest metrics frame, business events only
 tail -n 1 data/observability/metrics.jsonl | jq '.resourceMetrics[].scopeMetrics[].metrics[] | select(.name | startswith("progress."))'
@@ -94,18 +98,31 @@ For slow operations, subtract `startTimeUnixNano` from `endTimeUnixNano` (nanose
 The `inject_trace_context` structlog processor injects `trace_id` / `span_id` into every log record (structlog and stdlib alike), so each line in `data/logs/progress.log` carries the trace it belongs to:
 
 ```
-{"event": "repo miniflux/v2: processing (branch=main)", "level": "info", "trace_id": "d43854b45b94ab91fee0463fe92a72c7", "span_id": "96c94a0e779ed563"}
+{"event": "repo miniflux/v2: processing (branch=main)", "level": "info", "timestamp": "2026-12-14 07:31:53", "trace_id": "c8f3830dec80b6ab228909b1ff3a7089", "span_id": "a4ecbacccb611328"}
 ```
 
 Grab the `trace_id` from a log line and reconstruct the full trace from `traces.jsonl` with the jq snippet above.
+
+<a id="secret-redaction"></a>
+## Secret redaction
+
+Every sink redacts secrets before data leaves the process. The value of a field whose name is a secret key becomes `[REDACTED]`: the sentry-sdk denylist plus `webhook_url` and `dsn`, and any name containing `token`, `secret`, `password`, `api_key` or `apikey`. Credentials (`user:password@`) are stripped from URLs wherever they appear in a string, including inside a longer message. One set of rules covers the file and console log sinks, the OTel logs signal, the attributes passed to `observe_span` and `record_business_event`, and Bugsink events.
+
+The authenticated clone URL relies on this: its token is stripped from every error message that quotes it, and the clone itself logs only the destination.
+
+```
+{"event": "clone attempt 1/3 failed for acme/app: git clone https://github.com/acme/app.git failed (exit=128); retrying in 3.0s", "level": "warning", "timestamp": "2026-12-14 07:31:53", "trace_id": "c8f3830dec80b6ab228909b1ff3a7089", "span_id": "a4ecbacccb611328"}
+```
+
+A span records the exception it escapes with verbatim, so an exception message is not redacted on that path: code that builds a message from a credential-bearing value redacts it where the message is built, as `_run_git` does for git errors.
 
 ## Bugsink setup
 
 1. Create a project in your Bugsink instance and copy its DSN (`http://<key>@<host>:<port>/<project-id>`).
 2. Set `core.observability.bugsink.dsn` via the Web UI, or `PROGRESS_OBSERVABILITY__BUGSINK__DSN` in the container environment.
-3. Errors and unhandled exceptions now flow to Bugsink, tagged with `environment`, `release` (`progress@<version>`), and `component` (`cli` / `api`). Known secret fields (`gh_token`, `authorization`, `dsn`, …) are redacted by a `before_send` hook before events leave the process.
+3. Errors and unhandled exceptions now flow to Bugsink, tagged with `environment`, `release` (`progress@<version>`), and `component` (`cli` / `api`). A `before_send` hook redacts each event before it leaves the process ([Secret redaction](#secret-redaction)).
 
-Note: Bugsink only ingests Sentry `event` items. Performance transactions, sessions, and client reports are disabled (`traces_sample_rate=0`, `auto_session_tracking=False`, `send_default_pii=False`) — traces and metrics stay local in the JSON-Lines files.
+Note: Bugsink only ingests Sentry `event` items. Performance transactions, sessions, and client reports are disabled (`traces_sample_rate=0`, `auto_session_tracking=False`, `send_default_pii=False`) — traces, metrics and logs stay with OpenTelemetry.
 
 ## Notes and follow-ups
 

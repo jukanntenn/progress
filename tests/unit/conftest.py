@@ -8,12 +8,35 @@ an autouse fixture).
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+import logging
 import os
 
 import pytest
 from tortoise import Tortoise
 
 from progress.db.tortoise_config import build_tortoise_config
+
+
+@pytest.fixture
+def clean_root_logger() -> Iterator[None]:
+    """Restore the root logger's handlers and level after a test reconfigures logging.
+
+    ``configure_structlog`` installs its sinks on the root logger for the
+    rest of the process; without this fixture one such test would redirect
+    every later test's log output into its temporary directory.
+    """
+    root = logging.getLogger()
+    handlers, level = list(root.handlers), root.level
+    yield
+    for handler in list(root.handlers):
+        if handler not in handlers:
+            root.removeHandler(handler)
+            handler.close()
+    for handler in handlers:
+        if handler not in root.handlers:
+            root.addHandler(handler)
+    root.setLevel(level)
 
 
 @pytest.fixture

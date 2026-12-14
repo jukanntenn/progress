@@ -16,12 +16,12 @@ from progress.observability import report_severe
 class TestReportSevere:
     def test_captures_exception_via_sentry(self) -> None:
         exc = ValueError("boom")
-        with patch("progress.observability.sentry_sdk.capture_exception") as capture:
+        with patch("sentry_sdk.capture_exception") as capture:
             report_severe(exc)
         capture.assert_called_once_with(exc)
 
     def test_swallows_capture_failure(self) -> None:
-        with patch("progress.observability.sentry_sdk.capture_exception", side_effect=RuntimeError("sdk broken")):
+        with patch("sentry_sdk.capture_exception", side_effect=RuntimeError("sdk broken")):
             report_severe(ValueError("boom"))
 
     def test_noop_when_sdk_uninitialized(self) -> None:

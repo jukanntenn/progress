@@ -128,7 +128,7 @@ Shared fixtures are lifted to the root so they apply everywhere; sub-directory c
 | `workspace` | function | Scratch directory for git repos and file IO. |
 | `git_helper` | function | `_GitHelper` instance with `make_repo(...)` and `add_commit(...)` helpers (both accept `commit_date=` for deterministic timestamps). |
 | `patch_clone_local` | function | Returns a callable that patches the tracker's bound `clone_or_fetch` name to use local bare remotes. |
-| `_stub_observability` (autouse) | function | Stubs `setup_observability` / `shutdown_observability` on every call site (CLI lifespan, API lifespan, direct calls) to no-ops so no test pollutes global observability state. |
+| `_stub_observability` (autouse) | function | Stubs the telemetry backends (`setup_telemetry`, `flush_telemetry`, `configure_structlog`, `init_bugsink`, `instrument_fastapi_app`) where the runtime rows bind them, so no test pollutes global OTel/structlog/Bugsink state. `tests/component/test_observability_wiring.py` boots the real rows in a subprocess instead. |
 | `_disable_real_model_requests` (autouse) | function | Globally disables real AI calls as a safety switch; cases opt into mocked AI via `agent.override(model=TestModel())`. |
 | `pytest_collection_modifyitems` | — | Auto-tags each test with `unit` / `component` / `e2e` based on its directory (spec 15 §1.3). |
 

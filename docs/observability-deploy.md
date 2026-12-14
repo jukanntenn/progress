@@ -2,7 +2,7 @@
 
 English | [中文](observability-deploy.zh.md)
 
-This runbook covers bringing the observability feature to production: OpenTelemetry traces/metrics are written to `/app/data/observability/*.jsonl` inside the container (mapped to `./data/observability/` on the host), and errors/crashes are reported to Bugsink (`http://192.168.5.50:8770/`) via `sentry-sdk`.
+This runbook covers bringing the observability feature to production: OpenTelemetry traces/metrics/logs are written to `/app/data/observability/*.jsonl` inside the container (mapped to `./data/observability/` on the host), and errors/crashes are reported to Bugsink (`http://192.168.5.50:8770/`) via `sentry-sdk`.
 
 - **Rollback cost: low.** OTel traces/metrics are always on (a code constant, no switch); Bugsink is driven by its DSN — clear it and reporting stops.
 - **Blast radius**: two new telemetry files plus outbound error reporting to Bugsink; no business logic changes.
@@ -145,7 +145,7 @@ Expect to see `Bugsink error reporting enabled (environment=prod)`. No errors me
 ```bash
 docker exec progress ls -la /app/data/observability/
 ```
-In file mode expect `traces.jsonl` and `metrics.jsonl` to appear (inspect `./data/observability/` on the host). In OTLP mode these stay absent by design — verify remotely instead:
+In file mode expect `traces.jsonl`, `metrics.jsonl` and `logs.jsonl` to appear (inspect `./data/observability/` on the host). In OTLP mode these stay absent by design — verify remotely instead:
 
 ```bash
 # On the observability NAS: progress series present and fresh, environment label correct
@@ -204,7 +204,7 @@ Create `/etc/logrotate.d/progress-observability`:
 (Replace the path with the actual absolute `data/observability` path on the production host.) Rotate at 100M or daily, keeping 14 compressed archives.
 
 ### 6.2 File locations
-- Inside the container: `/app/data/observability/{traces,metrics}.jsonl`
+- Inside the container: `/app/data/observability/{traces,metrics,logs}.jsonl`
 - On the host: `<app_path>/data/observability/` (that is, `./data/observability/`)
 - Human/AI inspection: see the jq examples in [`observability.md`](./observability.md).
 

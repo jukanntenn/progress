@@ -20,7 +20,7 @@ from pathlib import Path
 import shutil
 
 from progress.errors import CommandException
-from progress.observability import observe_span, report_severe
+from progress.observability import observe_span, report_severe, scrub_secrets
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +53,9 @@ async def _run_git(
 
     Raises :class:`CommandException` on non-zero exit, timeout, or missing git.
     stderr is captured and included in the exception message (never logged at
-    info level since git writes progress to stderr).
+    info level since git writes progress to stderr). A clone URL may carry the
+    GitHub token as credentials, and exception messages travel to spans, logs
+    and reports, so the message is redacted before it is raised.
     """
     binary = shutil.which(GIT_BINARY)
     if binary is None:
@@ -84,13 +86,15 @@ async def _run_git(
         except TimeoutError as e:
             with contextlib.suppress(ProcessLookupError):
                 proc.kill()
-            raise CommandException(f"git {' '.join(args)} timed out after {timeout}s") from e
+            raise CommandException(f"git {scrub_secrets(' '.join(args))} timed out after {timeout}s") from e
 
         stdout = stdout_bytes.decode("utf-8", errors="replace")
         stderr = stderr_bytes.decode("utf-8", errors="replace")
 
         if proc.returncode != 0:
-            raise CommandException(f"git {' '.join(args)} failed (exit={proc.returncode}): {stderr.strip()}")
+            raise CommandException(
+                scrub_secrets(f"git {' '.join(args)} failed (exit={proc.returncode}): {stderr.strip()}")
+            )
 
     return stdout
 
@@ -114,7 +118,8 @@ async def clone(
 
     If ``dest`` exists it is removed first (an existing repo would block the
     clone). This is safe because we only ever clone into per-repo directories
-    under ``<state_home>/repos/``.
+    under ``<state_home>/repos/``. ``url`` may carry credentials, so it is
+    never logged.
     """
     if dest.exists():
         await _rmtree(dest)
@@ -130,7 +135,7 @@ async def clone(
         args += ["--branch", branch]
     args += [url, str(dest)]
 
-    logger.debug("git clone %s -> %s", url, dest)
+    logger.debug("git clone -> %s", dest)
     await _run_git(args, timeout=timeout if timeout is not None else GIT_TIMEOUT)
 
 

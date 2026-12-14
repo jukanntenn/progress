@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/architecture/2026-10-04-otlp-observability-wiring.md
-2026-10-04-otlp-observability-wiring.md: f41455c164dd05348b5c260808dfc7fb1b6ebc62
-2026-10-04-otlp-observability-wiring.zh.md: d2f4f84e67284f1824de83c11d4000ee5a50dd7a
+2026-10-04-otlp-observability-wiring.md: cf9331ca3c14b489c31e2eacf66ee239e8d6661b
+2026-10-04-otlp-observability-wiring.zh.md: a2d25a2a726a9b522f4a13b8a0266960fd597fdd

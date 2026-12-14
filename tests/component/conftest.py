@@ -42,10 +42,11 @@ def recording_channel() -> RecordingChannel:
 
 
 @pytest.fixture
-async def app_client(tmp_state_home: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+async def app_client(tmp_state_home: str, tmp_path: Path):
     """Yield ``(app, client)`` with lifespan wired up + DB initialized.
 
-    Observability setup is stubbed out (spec 15: no disk IO in tests, no
+    The telemetry backends are stubbed by the autouse
+    ``_stub_observability`` fixture (spec 15: no disk IO in tests, no
     global state pollution across tests).
 
     Auth is **disabled** for this fixture so the existing report/config/integration
@@ -54,12 +55,6 @@ async def app_client(tmp_state_home: str, tmp_path: Path, monkeypatch: pytest.Mo
     that a ``POST /config/reload`` (which re-merges the DB core section) does
     not flip ``auth.enabled`` back on.
     """
-    monkeypatch.setattr("progress.runtime.telemetry.setup_telemetry", lambda *a, **kw: None)
-    monkeypatch.setattr("progress.runtime.telemetry.flush_telemetry", lambda: None)
-    monkeypatch.setattr("progress.runtime.telemetry.configure_structlog", lambda *a, **kw: None)
-    monkeypatch.setattr("progress.runtime.telemetry.init_bugsink", lambda *a, **kw: None)
-    monkeypatch.setattr("progress.runtime.webserver.instrument_fastapi_app", lambda app: None)
-
     config_path = tmp_path / "config.toml"
     config_path.write_text(f'state_home = "{tmp_state_home}"\n', encoding="utf-8")
 
@@ -79,7 +74,7 @@ async def app_client(tmp_state_home: str, tmp_path: Path, monkeypatch: pytest.Mo
 
 
 @pytest.fixture
-async def auth_client(tmp_state_home: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+async def auth_client(tmp_state_home: str, tmp_path: Path):
     """Yield ``(app, client)`` with auth **enabled** + a seeded admin user.
 
     Use for tests that verify authentication/authorization behaviour. The
@@ -87,12 +82,6 @@ async def auth_client(tmp_state_home: str, tmp_path: Path, monkeypatch: pytest.M
     ``_login(client)`` to get a token, or use the ``authed_client`` fixture
     which is already logged in.
     """
-    monkeypatch.setattr("progress.runtime.telemetry.setup_telemetry", lambda *a, **kw: None)
-    monkeypatch.setattr("progress.runtime.telemetry.flush_telemetry", lambda: None)
-    monkeypatch.setattr("progress.runtime.telemetry.configure_structlog", lambda *a, **kw: None)
-    monkeypatch.setattr("progress.runtime.telemetry.init_bugsink", lambda *a, **kw: None)
-    monkeypatch.setattr("progress.runtime.webserver.instrument_fastapi_app", lambda app: None)
-
     config_path = tmp_path / "config.toml"
     config_path.write_text(f'state_home = "{tmp_state_home}"\n', encoding="utf-8")
 

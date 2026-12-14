@@ -22,7 +22,6 @@ import re
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
-from opentelemetry import trace
 from pydantic import BaseModel
 
 from progress.cli.ai import build_model_string, get_agent, run_extraction
@@ -47,7 +46,7 @@ from progress.integrations.changelog.parsers import (
     apply_rule,
 )
 from progress.integrations.registry import register
-from progress.observability import record_business_event, report_severe
+from progress.observability import observe_span, record_business_event, report_severe
 from progress.utils.http import retry_async
 from progress.utils.timezone import now_utc
 
@@ -102,12 +101,14 @@ class UniversalChangelogParser:
         self._cfg = cfg
 
     async def parse(self, text: str, url: str, tracker: ChangelogTracker) -> list[ChangelogVersion]:
-        tracer = trace.get_tracer("progress")
-        with tracer.start_as_current_span("progress.changelog.parse") as span:
-            span.set_attribute("changelog.url", url)
-            span.set_attribute("changelog.tracker", tracker.name or url)
-            span.set_attribute("changelog.has_learned_rule", tracker.learned_rule is not None)
-
+        async with observe_span(
+            "progress.changelog.parse",
+            attributes={
+                "changelog.url": url,
+                "changelog.tracker": tracker.name or url,
+                "changelog.has_learned_rule": tracker.learned_rule is not None,
+            },
+        ) as span:
             # 1. learned rule
             if tracker.learned_rule:
                 try:

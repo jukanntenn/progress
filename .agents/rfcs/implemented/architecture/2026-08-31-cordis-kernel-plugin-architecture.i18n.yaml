@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/architecture/2026-08-31-cordis-kernel-plugin-architecture.md
-2026-08-31-cordis-kernel-plugin-architecture.md: b0af671a6bd1f756906c37ce43030716056c7590
-2026-08-31-cordis-kernel-plugin-architecture.zh.md: 2137d45abc593b2dacad102172832e9996622803
+2026-08-31-cordis-kernel-plugin-architecture.md: b7a705cdebcb949b663358da9f5c6f7c5c960fe8
+2026-08-31-cordis-kernel-plugin-architecture.zh.md: 0d476a77ecd36206160f6202148fbf45fccb7ef7

@@ -15,20 +15,21 @@ The line `LoggingInstrumentor(inject_trace_context=True).instrument()` in `setup
 
 ## Decision
 
-`setup_telemetry()` installs no logging instrumentor, and `opentelemetry-instrumentation-logging` is not a dependency. `OtelLogHandler` is the only OTLP log bridge on the root logger: `INFO` and above, with the live trace context attached through `emit(..., context=get_current())`. The structlog processor `inject_trace_context` is the only source of `trace_id` / `span_id` on the file and console sinks. The log correlation section of [docs/observability.md](../../../../docs/observability.md) names that processor, and the [OTLP observability wiring](../architecture/2026-10-04-otlp-observability-wiring.md) RFC owns the bridge design.
+`setup_telemetry()` installs no logging instrumentor, and `opentelemetry-instrumentation-logging` is not a dependency. `OtelLogHandler` is the only bridge to the OTel logs signal on the root logger: `INFO` and above, with the live trace context attached through `emit(..., context=get_current())`. The structlog processor `inject_trace_context` is the only source of `trace_id` / `span_id` on the file and console sinks. The log correlation section of [docs/observability.md](../../../../docs/observability.md) names that processor, and the [OTLP observability wiring](../architecture/2026-10-04-otlp-observability-wiring.md) RFC owns the bridge design.
 
 ## Testing
 
-`tests/component/test_observability_otlp.py::test_otlp_log_export_is_single_path_and_filters_debug` runs the real `setup_observability()` in OTLP mode inside a fresh interpreter, which the autouse stub in the root `conftest.py` does not reach, with `InMemoryLogRecordExporter` behind the OTLP log exporter. It asserts that `OtelLogHandler(level=INFO)` is the only OTel log handler on the root logger; that each structlog and stdlib `INFO` / `WARNING` / `ERROR` record is exported once with the active span's `trace_id` / `span_id`; that no `DEBUG` or `WARN` record is exported; and that `progress.log` keeps the `DEBUG` line with the same correlation ids.
+`tests/component/test_observability_wiring.py::test_otlp_mode_exports_each_signal_once` boots the production composition tree in OTLP mode inside a fresh interpreter, which the autouse stub in the root `conftest.py` does not reach, with an in-memory exporter behind each OTLP exporter. It asserts that `OtelLogHandler(level=INFO)` is the only OTel log handler on the root logger; that each structlog and stdlib `INFO` / `WARNING` / `ERROR` record is exported once with the active span's `trace_id` / `span_id`; that no `DEBUG` record is exported; and that `progress.log` keeps the `DEBUG` line with the same correlation ids.
 
 ## Alternatives considered
 
 **Keep the instrumentor and pass the arguments to `instrument()`: `LoggingInstrumentor().instrument(inject_trace_context=True, enable_log_auto_instrumentation=False)`.** It lost: no code reads `otelTraceID`, `otelSpanID`, `otelTraceSampled`, or `otelServiceName` from stdlib `LogRecord`s, so the record factory the package installs serves no reader, and its default handler is one omitted argument away from duplicating the stream again.
 
-**Export through the SDK's `LoggingHandler` instead of `OtelLogHandler`.** It lost: structlog passes the processed `event_dict` as `record.msg`, which the SDK handler stringifies into the whole body, where `OtelLogHandler` maps the event to the body, scalar fields to attributes, and levels to structlog's names (`WARNING`, not `WARN`).
+**Export through the SDK's `LoggingHandler` instead of `OtelLogHandler`.** It lost: structlog passes the processed `event_dict` as `record.msg`, which the SDK handler stringifies into the whole body, where `OtelLogHandler` maps the event to the body and scalar fields to attributes.
 
 ## Consequences
 
-- Each `INFO` / `WARNING` / `ERROR` record reaches the collector once under structlog's severity names, and no `DEBUG` record is exported.
+- Each `INFO` / `WARNING` / `ERROR` record reaches the collector once under its OTel severity name (`WARN`, `FATAL`), and no `DEBUG` record is exported.
+- [Observability is one call-site API wired by the telemetry rows](../architecture/2026-12-14-observability-single-wiring-point.md) owns the severity names and the bridge running in file mode; [Telemetry secrets are redacted at every sink and at the git error source](2026-12-14-telemetry-secret-redaction.md) owns the redaction the handler applies.
 - The process installs no global `LogRecord` factory and carries one fewer runtime dependency.
 - Given up: `otelTraceID` / `otelSpanID` attributes on stdlib `LogRecord`s, which no code reads. Trace ids on the file and console sinks come from `trace_id` / `span_id` in the structlog event dict, in every exporter mode.

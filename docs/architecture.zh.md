@@ -17,7 +17,7 @@ progress 是一个 GitHub 项目跟踪工具：追踪多仓库代码变更、对
 | `src/progress/integrations/` | 业务插件，一包一集成（repo、changelog、proposal、feed、v2ex） | `@register("<name>")` |
 | `src/progress/kernel/` | `cordis-meta` 内核之上的组合层（类型化服务键、事件 catalog、条目、补丁） | `boot` / `Entry` / `root_context` |
 | `src/progress/runtime/` | 应用自身的插件与组装 | `compose_serve` / `compose_base` |
-| `src/progress/observability/` | OTel + structlog + Bugsink 接线 | `setup_observability` |
+| `src/progress/observability/` | OTel + structlog + Bugsink 各 sink，及其上的调用点 API | `report_severe` / `observe_span` / `record_business_event` |
 | `src/progress/utils/` | 纯工具函数（http、模板、markdown、i18n） | — |
 | `src/progress/cli/` | Typer 入口：run/serve/users/plugin 及报告、通知、AI | [`progress` 命令](cli-help.zh.md) |
 | `src/progress/api/` | FastAPI 入口包（路由、依赖、中间件） | `create_app` |

@@ -4,7 +4,7 @@
 
 Progress 内置三条互补的可观测性通道：
 
-- **OpenTelemetry** 负责**追踪**（traces）、**指标**（metrics）与**日志**（logs）。默认模式把追踪/指标以 JSON-Lines 文件写入 `<state_home>/observability/`（`traces.jsonl` / `metrics.jsonl`），日志则进入轮转的 `<state_home>/logs/progress.log`。设置 `OTEL_EXPORTER_OTLP_ENDPOINT` 可改为把三个信号全部送往 OTLP collector（见 `docs/observability-deploy.md`）；该模式下日志双写：INFO 及以上同时发往远端，文件保留为崩溃通道（crash channel）。
+- **OpenTelemetry** 负责**追踪**（traces）、**指标**（metrics）与**日志**（logs）。默认模式把三个信号全部以 JSON-Lines 文件写入 `<state_home>/observability/`（`traces.jsonl` / `metrics.jsonl` / `logs.jsonl`）。设置 `OTEL_EXPORTER_OTLP_ENDPOINT` 可改为把三个信号全部送往 OTLP collector（见 `docs/observability-deploy.md`）。无论哪种模式，INFO 及以上都会进入 OTel 日志信号，而轮转的 `<state_home>/logs/progress.log` 保留所有级别，作为崩溃通道（crash channel）。
 - **Bugsink**（自托管、与 Sentry 兼容的服务器）只接收**错误与崩溃**，数据经 `sentry-sdk` 发送。它不摄入追踪/指标/会话。
 - **可用性监控**（Uptime Kuma 探针 + 运行结果推送心跳）是独立的一层，记录在 `docs/monitoring.md`。
 
@@ -29,7 +29,7 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=staging
 endpoint 设置后：
 
 - **追踪/指标**经 OTLP HTTP 导出（指标每 60 秒一次，span 批量发送）。本地不再写 JSONL。
-- **日志**由 `OtelLogHandler` 桥接：一个标准库 handler，把每条记录恰好转发一次——level 映射 severity，事件名作 body，其余标量字段作属性，并原生附带实时追踪上下文（VictoriaLogs 把 `trace_id` 暴露为 Jaeger 链接字段）。DEBUG 只进文件；无论 collector 是否中断，轮转文件保留全部内容。
+- **日志**由 `OtelLogHandler` 桥接：一个标准库 handler，把每条记录恰好转发一次——level 按其 OTel 名称映射为 severity（`WARNING` → `WARN`，`CRITICAL` → `FATAL`），事件名作 body，其余标量字段作属性，并原生附带实时追踪上下文（VictoriaLogs 把 `trace_id` 暴露为 Jaeger 链接字段）。DEBUG 只进 `progress.log`；无论 collector 是否中断，轮转文件保留全部内容。
 - **运行时指标**来自 `opentelemetry-instrumentation-system-metrics`（进程内存/CPU/线程、系统 gauge），提供常在的锚点序列（anchor series），「遥测断流」告警盯住它，用于捕捉应用→collector→存储链路的断裂。
 - **调度器 gauge** 按调度组导出运行节奏（属性：组的 cron 与成员集成）：`progress.schedule.expected_max_gap_seconds`（布防（arm）时由各组 cron 算出）与 `progress.pipeline.last_success_epoch`。告警窗口以导出的间隔为除数，因此修改 `schedule.cron`——或某个集成的 `schedule_cron` 覆盖——会自动重调告警；请按组属性查询，不要假设单一管道节奏。
 - `PROGRESS_KUMA_PUSH_URL`（可选）让进程内调度器把每次运行的判定结果推送到一个 Uptime Kuma push monitor，每次推送的保留期由预期间隔推导。留空即不推送；推送失败只记日志并吞掉（kuma 的静默检测是兜底）。
@@ -53,10 +53,10 @@ PROGRESS_OBSERVABILITY__BUGSINK__ENVIRONMENT=production
 
 ## 遥测来源
 
-`setup_observability()` 在每个进程中调用一次：由 CLI（命令行界面）的 `run` 命令（`component="cli"`）和 FastAPI 应用（`component="api"`）分别调用。
+`src/progress/runtime/telemetry.py` 中的遥测行（row）（`telemetry`、`telemetry-logfile`、`telemetry-otel`、`telemetry-bugsink`）是 `compose_base()` 的一部分：CLI（命令行界面）的 `run` 命令与 API 服务器都通过组合树启动它们。日志最先配置，因此后端的启动告警——Bugsink DSN 为空、初始化失败——会进入日志 sink。
 
-- **自动插桩**：FastAPI 请求（仅 API）、SQLite（覆盖 tortoise）、出站 `aiohttp` HTTP 调用（覆盖 gidgethub）、标准库 `logging`（trace id 注入日志记录）。
-- **手动 span**：`progress.run` / `progress.check`（运行根）、`progress.integration.<name>`（每个集成）、`progress.git.op`（每个 git 子进程）、`progress.ai.call`（AI（人工智能）提取）、`progress.changelog.parse`。
+- **自动插桩**：FastAPI 请求（仅 API）、SQLite（覆盖 tortoise）、出站 `aiohttp` HTTP 调用（覆盖 gidgethub）。
+- **手动 span**（`observe_span`）：`progress.run`（运行根）、`progress.integration.<name>`（每个集成）、`progress.git.op`（每个 git 子进程）、`progress.ai.call`（AI（人工智能）提取）、`progress.changelog.parse`、`v2ex.classify`、`v2ex.summarize`。每个 span 同时记录一个 `<name>.duration` 直方图和一个 `<name>.failures` 计数器。
 - **业务事件**（`record_business_event`）：`progress.run.started`、`progress.run.completed`、`progress.integration.run`、`progress.repos.checked`、`progress.git.diff_decided`、`progress.git.diff_failed`、`progress.releases.truncated`、`progress.changelog.sync`、`progress.markpost.published` 等。
 
 跨信号关联依赖 OTel 的 `trace_id`（没有显式 run_id）：一次 `core.run()` 里的每个 span 共享同一条追踪，`structlog` 把 `trace_id`/`span_id` 注入每条日志记录，让日志与追踪无缝衔接。
@@ -65,11 +65,15 @@ PROGRESS_OBSERVABILITY__BUGSINK__ENVIRONMENT=production
 
 ### `traces.jsonl`
 
-标准 OTLP JSON 文件格式：每次导出刷新写一个 resource-spans 对象。每个 `scopeSpans[].spans[]` 条目是一个 span，带 `name`、`traceId`、`spanId`、`parentSpanId`、`startTimeUnixNano`、`endTimeUnixNano`、`attributes`、`status`。没有 `parentSpanId` 的 span 是一条追踪的根。
+标准 OTLP JSON 文件格式：每次导出刷新写一个 resource-spans 对象。每个 `scopeSpans[].spans[]` 条目是一个 span，带 `name`、`kind`、`traceId`、`spanId`、`parentSpanId`、`startTimeUnixNano`、`endTimeUnixNano`、`attributes`、`status`（`code` 为 `2` 表示错误）。没有 `parentSpanId` 的 span 是一条追踪的根。
 
 ### `metrics.jsonl`
 
 标准 OTLP JSON 文件格式：`resourceMetrics[].scopeMetrics[].metrics[]`，每个指标带 `name`，以及承载数值和属性的 `sum`/`histogram` 数据点（例如 `{"status":"success"}`、`{"repo":"foo/bar"}`）。由周期性指标读取器每 60 秒导出一次，并在关闭时做最终刷新。
+
+### `logs.jsonl`
+
+标准 OTLP JSON 文件格式：`resourceLogs[].scopeLogs[].logRecords[]`，每条记录带 `severityText`、`severityNumber`、`body`、`attributes`；若记录是在某个 span 内发出的，还带该 span 的 `traceId`/`spanId`。
 
 ## 用 jq 查询
 
@@ -81,7 +85,7 @@ jq -c '.resourceSpans[].scopeSpans[].spans[] | {name, trace: .traceId, span: .sp
 jq -c '.resourceSpans[].scopeSpans[].spans[] | select(.traceId=="d43854b45b94ab91fee0463fe92a72c7")' data/observability/traces.jsonl
 
 # Failed git ops
-jq -c '.resourceSpans[].scopeSpans[].spans[] | select(.name=="progress.git.op" and .status.statusCode=="ERROR")' data/observability/traces.jsonl
+jq -c '.resourceSpans[].scopeSpans[].spans[] | select(.name=="progress.git.op" and .status.code==2)' data/observability/traces.jsonl
 
 # Latest metrics frame, business events only
 tail -n 1 data/observability/metrics.jsonl | jq '.resourceMetrics[].scopeMetrics[].metrics[] | select(.name | startswith("progress."))'
@@ -94,18 +98,31 @@ tail -n 1 data/observability/metrics.jsonl | jq '.resourceMetrics[].scopeMetrics
 `inject_trace_context` structlog processor 会把 `trace_id` / `span_id` 注入每条日志记录（无论是 structlog 还是标准库 logging 发出的），因此 `data/logs/progress.log` 的每一行都携带它所属的追踪：
 
 ```
-{"event": "repo miniflux/v2: processing (branch=main)", "level": "info", "trace_id": "d43854b45b94ab91fee0463fe92a72c7", "span_id": "96c94a0e779ed563"}
+{"event": "repo miniflux/v2: processing (branch=main)", "level": "info", "timestamp": "2026-12-14 07:31:53", "trace_id": "c8f3830dec80b6ab228909b1ff3a7089", "span_id": "a4ecbacccb611328"}
 ```
 
 从日志行取出 `trace_id`，用上面的 jq 片段从 `traces.jsonl` 重建完整追踪。
+
+<a id="secret-redaction"></a>
+## 密钥脱敏
+
+每个 sink 都在数据离开进程前脱敏。名称属于密钥键的字段，其值变为 `[REDACTED]`：sentry-sdk 的拒绝名单（denylist）加上 `webhook_url` 与 `dsn`，以及任何包含 `token`、`secret`、`password`、`api_key` 或 `apikey` 的名称。URL 中的凭据（`user:password@`）在字符串里出现的位置一律剥离，包括嵌在较长消息里的情况。同一套规则覆盖文件与控制台日志 sink、OTel 日志信号、传给 `observe_span` 与 `record_business_event` 的属性，以及 Bugsink 事件。
+
+带鉴权的克隆 URL 依赖这一点：引用它的每一条错误消息都会剥离其中的 token，克隆本身只记录目标目录。
+
+```
+{"event": "clone attempt 1/3 failed for acme/app: git clone https://github.com/acme/app.git failed (exit=128); retrying in 3.0s", "level": "warning", "timestamp": "2026-12-14 07:31:53", "trace_id": "c8f3830dec80b6ab228909b1ff3a7089", "span_id": "a4ecbacccb611328"}
+```
+
+span 会逐字记录逃逸出它的异常，因此异常消息在这条路径上不做脱敏：凡是用可能带凭据的值拼消息的代码，必须在拼消息处自行脱敏，`_run_git` 对 git 错误就是这样做的。
 
 ## Bugsink 设置
 
 1. 在你的 Bugsink 实例里创建一个项目，复制它的 DSN（`http://<key>@<host>:<port>/<project-id>`）。
 2. 通过 Web UI 设置 `core.observability.bugsink.dsn`，或在容器环境里设置 `PROGRESS_OBSERVABILITY__BUGSINK__DSN`。
-3. 此后错误与未处理异常会流入 Bugsink，并带上 `environment`、`release`（`progress@<version>`）、`component`（`cli` / `api`）标签。已知机密字段（`gh_token`、`authorization`、`dsn`、……）在事件离开进程前由 `before_send` 钩子脱敏。
+3. 此后错误与未处理异常会流入 Bugsink，并带上 `environment`、`release`（`progress@<version>`）、`component`（`cli` / `api`）标签。`before_send` 钩子在事件离开进程前对其脱敏（见[密钥脱敏](#secret-redaction)）。
 
-注：Bugsink 只摄入 Sentry 的 `event` 条目。性能事务、会话与客户端报告均已禁用（`traces_sample_rate=0`、`auto_session_tracking=False`、`send_default_pii=False`），追踪与指标保留在本地 JSON-Lines 文件里。
+注：Bugsink 只摄入 Sentry 的 `event` 条目。性能事务、会话与客户端报告均已禁用（`traces_sample_rate=0`、`auto_session_tracking=False`、`send_default_pii=False`），追踪、指标与日志全部交给 OpenTelemetry。
 
 ## 备注与后续事项
 
