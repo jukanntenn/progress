@@ -51,14 +51,14 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 @pytest.fixture(autouse=True)
 def _stub_observability(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Stub every observability binding site to a no-op (spec 15 §2.4.1).
+    """Stub the telemetry backends to no-ops (spec 15 §2.4.1).
 
-    The runtime telemetry entry (``progress.runtime.telemetry``) and the
-    webserver entry (``progress.runtime.webserver``) bind the names via
-    ``from progress.observability import ...`` into their own module
-    namespaces, so each binding site must be patched individually. The
-    canonical ``progress.observability.*`` targets are patched too as
-    belt-and-suspenders for any lazy import.
+    The telemetry rows and the webserver row bind the backend functions
+    into their own module namespaces through
+    ``from progress.observability... import``, so each binding site is
+    patched individually. The call-site helpers (``record_business_event``,
+    ``observe_span``, ``report_severe``) stay real: with no provider
+    registered they are no-ops.
     """
 
     def _noop(*_args: Any, **_kwargs: Any) -> None:
@@ -70,8 +70,6 @@ def _stub_observability(monkeypatch: pytest.MonkeyPatch) -> None:
         "progress.runtime.telemetry.configure_structlog",
         "progress.runtime.telemetry.init_bugsink",
         "progress.runtime.webserver.instrument_fastapi_app",
-        "progress.observability.setup_observability",
-        "progress.observability.shutdown_observability",
     ]
     for target in targets:
         with contextlib.suppress(AttributeError):

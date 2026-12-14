@@ -54,7 +54,7 @@ from urllib.parse import urlencode
 from croniter import croniter
 
 from progress.kernel import Entry
-from progress.observability import record_business_event
+from progress.observability import observe_gauge, record_business_event
 from progress.utils.cron import is_valid_cron_expression
 
 if TYPE_CHECKING:
@@ -214,9 +214,6 @@ async def push_run_verdict(base_url: str, *, success: bool, message: str, retent
 
 def make_scheduled_run_entry() -> Entry:
     async def _apply(ctx: Any, config: Any) -> None:
-        from opentelemetry import metrics  # noqa: PLC0415
-        from opentelemetry.metrics import CallbackOptions, Observation  # noqa: PLC0415
-
         state = _ArmState()
         last_success: dict[str, float] = {}
         rearm_lock = asyncio.Lock()
@@ -283,33 +280,19 @@ def make_scheduled_run_entry() -> Entry:
 
             return _trigger
 
-        # Observable (callback) gauges, not sync ones: a sync gauge emits a
-        # point only on .set(), so a once-per-boot set would go stale in the
-        # stores and the telemetry-gap anchor would flap. Callbacks run on
-        # every collection, so the series is continuously present while the
-        # process lives. They read the mutable arm state so re-arms are
-        # visible without re-registering the instruments.
-        meter = metrics.get_meter("progress.scheduler")
-
-        def _observe_gap(_options: CallbackOptions) -> list[Observation]:
-            return [Observation(state.max_gaps[g.expression], attributes=g.attributes()) for g in state.groups]
-
-        def _observe_last_success(_options: CallbackOptions) -> list[Observation]:
-            return [
-                Observation(last_success[g.expression], attributes=g.attributes())
-                for g in state.groups
-                if g.expression in last_success
-            ]
-
-        meter.create_observable_gauge(
+        # The gauges read the mutable arm state, so re-arms are visible
+        # without re-registering the instruments.
+        observe_gauge(
             "progress.schedule.expected_max_gap_seconds",
-            callbacks=[_observe_gap],
+            lambda: [(state.max_gaps[g.expression], g.attributes()) for g in state.groups],
             unit="s",
             description="Largest gap between consecutive cron fires per schedule group (alert windows divide by this)",
         )
-        meter.create_observable_gauge(
+        observe_gauge(
             "progress.pipeline.last_success_epoch",
-            callbacks=[_observe_last_success],
+            lambda: [
+                (last_success[g.expression], g.attributes()) for g in state.groups if g.expression in last_success
+            ],
             unit="s",
             description="Unix epoch of the last successful scheduled run per schedule group",
         )
