@@ -16,7 +16,7 @@ GitHub token 随带鉴权的克隆 URL（`https://x-access-token:<token>@github.
 
 **每个 sink 都在 sink 侧脱敏。** structlog processor 链覆盖文件与控制台 sink；`OtelLogHandler` 对每条记录的 body 与属性脱敏，不管记录由哪个生产者构造；Sentry 的 `before_send` 钩子对每个事件脱敏；交给 `observe_span` 与 `record_business_event` 的属性在记录之前脱敏。
 
-**异常消息在构造处脱敏。** `_run_git` 在抛出前对命令行与 git 的 stderr 脱敏，`clone()` 记录的是脱敏后的 URL。span 会逐字记录逃逸出它的异常，任何 sink 侧规则都触不到这段文本；span 这条路径只能在这里堵住。
+**异常消息在构造处脱敏。** `_run_git` 在抛出前对命令行与 git 的 stderr 脱敏，`clone()` 的日志行不引用这个 URL。span 会逐字记录逃逸出它的异常，任何 sink 侧规则都触不到这段文本；span 这条路径只能在这里堵住。
 
 **`OtelLogHandler` 跳过 OTel SDK 自身的 logger**（`opentelemetry.*`），使导出失败无法回流进它所汇报的信号。
 

@@ -62,9 +62,10 @@ async def test_timeout_message_is_redacted() -> None:
     assert f"git clone {CLEAN_URL} /tmp/repo timed out after 1s" in str(caught.value)
 
 
-async def test_clone_log_line_is_redacted(tmp_path, caplog: pytest.LogCaptureFixture) -> None:
+async def test_clone_log_line_does_not_carry_the_url(tmp_path, caplog: pytest.LogCaptureFixture) -> None:
     with _git(_Process(returncode=0)), caplog.at_level(logging.DEBUG):
         await clone(AUTHENTICATED_URL, tmp_path / "repo")
 
+    assert f"git clone -> {tmp_path / 'repo'}" in caplog.text
+    assert AUTHENTICATED_URL not in caplog.text
     assert "ghp_TOPSECRET" not in caplog.text
-    assert f"git clone {CLEAN_URL} ->" in caplog.text

@@ -108,7 +108,7 @@ Grab the `trace_id` from a log line and reconstruct the full trace from `traces.
 
 Every sink redacts secrets before data leaves the process. The value of a field whose name is a secret key becomes `[REDACTED]`: the sentry-sdk denylist plus `webhook_url` and `dsn`, and any name containing `token`, `secret`, `password`, `api_key` or `apikey`. Credentials (`user:password@`) are stripped from URLs wherever they appear in a string, including inside a longer message. One set of rules covers the file and console log sinks, the OTel logs signal, the attributes passed to `observe_span` and `record_business_event`, and Bugsink events.
 
-The authenticated clone URL relies on this: its token is stripped from every log line that quotes it.
+The authenticated clone URL relies on this: its token is stripped from every error message that quotes it, and the clone itself logs only the destination.
 
 ```
 {"event": "clone attempt 1/3 failed for acme/app: git clone https://github.com/acme/app.git failed (exit=128); retrying in 3.0s", "level": "warning", "timestamp": "2026-12-14 07:31:53", "trace_id": "c8f3830dec80b6ab228909b1ff3a7089", "span_id": "a4ecbacccb611328"}

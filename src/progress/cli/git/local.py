@@ -118,7 +118,8 @@ async def clone(
 
     If ``dest`` exists it is removed first (an existing repo would block the
     clone). This is safe because we only ever clone into per-repo directories
-    under ``<state_home>/repos/``.
+    under ``<state_home>/repos/``. ``url`` may carry credentials, so it is
+    never logged.
     """
     if dest.exists():
         await _rmtree(dest)
@@ -134,7 +135,7 @@ async def clone(
         args += ["--branch", branch]
     args += [url, str(dest)]
 
-    logger.debug("git clone %s -> %s", scrub_secrets(url), dest)
+    logger.debug("git clone -> %s", dest)
     await _run_git(args, timeout=timeout if timeout is not None else GIT_TIMEOUT)
 
 

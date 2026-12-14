@@ -16,7 +16,7 @@ The GitHub token travels in the authenticated clone URL (`https://x-access-token
 
 **Every sink redacts at the sink.** The structlog processor chain covers the file and console sinks, `OtelLogHandler` redacts the body and the attributes of each record regardless of which producer built it, the Sentry `before_send` hook redacts each event, and the attributes handed to `observe_span` and `record_business_event` are redacted before they are recorded.
 
-**Exception messages are redacted where they are built.** `_run_git` redacts the command line and git's stderr before it raises, and `clone()` logs a redacted URL. A span records the exception it escapes with verbatim, so no sink-side rule reaches that text; this is the only point where the span path closes.
+**Exception messages are redacted where they are built.** `_run_git` redacts the command line and git's stderr before it raises, and `clone()` keeps the URL out of its log line. A span records the exception it escapes with verbatim, so no sink-side rule reaches that text; this is the only point where the span path closes.
 
 **`OtelLogHandler` skips the OTel SDK's own loggers** (`opentelemetry.*`), so an export failure cannot feed back into the signal it reports on.
 
