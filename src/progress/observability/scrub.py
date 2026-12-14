@@ -21,7 +21,38 @@ if TYPE_CHECKING:
 _SECRET_MARKERS = ("token", "secret", "password", "api_key", "apikey")
 _SECRET_KEYS = frozenset(DEFAULT_DENYLIST) | {"webhook_url", "dsn"}
 _REDACTED = "[REDACTED]"
-_URL_CREDENTIALS = re.compile(r"(?<=://)[^/\s]*@")
+_SCHEME = "://"
+_AUTHORITY_END = re.compile(r"[/\s]")
+
+
+def _strip_url_credentials(text: str) -> str:
+    r"""Strip ``user:password@`` credentials from every ``://`` URL in ``text``.
+
+    The credentials of one URL run from after ``://`` to the last ``@`` before
+    the first ``/`` or whitespace, wherever the URL sits in the string. The
+    strip is a scan — ``str.find`` locates each ``://``, the ``[/\s]`` search
+    ends the run, ``str.rfind`` takes the last ``@`` — and every step walks a
+    disjoint span once, so the pass stays linear however the string is shaped
+    and cannot raise on malformed input. A lookbehind regular expression does
+    the same in one line, but its linearity rests on an argument a reader must
+    reconstruct and a static analyzer cannot make.
+    """
+    if _SCHEME not in text:
+        return text
+    kept: list[str] = []
+    cursor = 0
+    scheme_at = text.find(_SCHEME)
+    while scheme_at != -1:
+        authority = scheme_at + len(_SCHEME)
+        boundary = _AUTHORITY_END.search(text, authority)
+        authority_end = boundary.start() if boundary else len(text)
+        last_at = text.rfind("@", authority, authority_end)
+        if last_at != -1:
+            kept.append(text[cursor:authority])
+            cursor = last_at + 1
+        scheme_at = text.find(_SCHEME, scheme_at + len(_SCHEME))
+    kept.append(text[cursor:])
+    return "".join(kept)
 
 
 def scrub_secrets(value: Any) -> Any:
@@ -33,7 +64,7 @@ def scrub_secrets(value: Any) -> Any:
     if isinstance(value, tuple):
         return tuple(scrub_secrets(item) for item in value)
     if isinstance(value, str):
-        return _URL_CREDENTIALS.sub("", value)
+        return _strip_url_credentials(value)
     return value
 
 

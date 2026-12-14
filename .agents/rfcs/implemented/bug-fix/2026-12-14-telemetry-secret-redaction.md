@@ -12,7 +12,7 @@ The GitHub token travels in the authenticated clone URL (`https://x-access-token
 
 ## Decision
 
-**One redaction rule, `scrub_secrets`.** The value of a secret-named key becomes `[REDACTED]`: the sentry-sdk denylist (`DEFAULT_DENYLIST`), `webhook_url`, `dsn`, and any name containing `token`, `secret`, `password`, `api_key` or `apikey`. Credentials (`user:password@`) are stripped from every `://` URL in a string, wherever the URL sits in that string. The check is a regular expression and cannot raise on malformed input.
+**One redaction rule, `scrub_secrets`.** The value of a secret-named key becomes `[REDACTED]`: the sentry-sdk denylist (`DEFAULT_DENYLIST`), `webhook_url`, `dsn`, and any name containing `token`, `secret`, `password`, `api_key` or `apikey`. Credentials (`user:password@`) are stripped from every `://` URL in a string, wherever the URL sits in that string. The strip is a scan rather than a regular expression — `str.find` locates each `://`, the run ends at the first `/` or whitespace, `str.rfind` takes the last `@` — so each step walks a disjoint span once, and it cannot raise on malformed input.
 
 **Every sink redacts at the sink.** The structlog processor chain covers the file and console sinks, `OtelLogHandler` redacts the body and the attributes of each record regardless of which producer built it, the Sentry `before_send` hook redacts each event, and the attributes handed to `observe_span` and `record_business_event` are redacted before they are recorded.
 
@@ -22,13 +22,15 @@ The GitHub token travels in the authenticated clone URL (`https://x-access-token
 
 ## Testing
 
-`tests/component/test_observability_wiring.py` replays the leak through the real `clone()` on the production composition tree, in a fresh interpreter, in OTLP mode and in file mode, and asserts zero token occurrences in `progress.log`, the exported log records, the spans and the three JSON-Lines files. `tests/unit/test_scrub.py` pins the rule: a URL inside a message, an IPv6 host, a non-numeric port, an `@` in a path, the denylist names. `tests/unit/test_git_run_redaction.py` pins the three `_run_git` messages and the `clone()` log line, and `tests/unit/test_observability_wiring.py` a stdlib dict and a stdlib message scrubbed at the handler.
+`tests/component/test_observability_wiring.py` replays the leak through the real `clone()` on the production composition tree, in a fresh interpreter, in OTLP mode and in file mode, and asserts zero token occurrences in `progress.log`, the exported log records, the spans and the three JSON-Lines files. `tests/unit/test_scrub.py` pins the rule: a URL inside a message, an IPv6 host, a non-numeric port, an `@` in a path, two URLs in one string, the denylist names. `tests/unit/test_git_run_redaction.py` pins the three `_run_git` messages and the `clone()` log line, and `tests/unit/test_observability_wiring.py` a stdlib dict and a stdlib message scrubbed at the handler.
 
 ## Alternatives considered
 
 **A span exporter that redacts a copy of each finished span.** It lost: it constructs `ReadableSpan` objects by hand, which the SDK documents as not meant for users, and the recorded leak is closed at its source; exception text is the only span content a sink-side rule cannot reach.
 
 **Exact key names only, the rule sentry-sdk's own scrubber applies.** It lost: an unlisted compound name (`my_token_field`) would pass. No call site passes an observability key that contains a marker, so over-redaction is hypothetical and under-redaction is not.
+
+**One lookbehind regular expression, `(?<=://)[^/\s]*@`.** It lost: one line, but its worst case is linear only because the lookbehind pins every match start right after `://` — an argument a reader must reconstruct and a static analyzer cannot make, so CodeQL flags the shape on uncontrolled data (`py/polynomial-redos`). The scan keeps the behavior and states the bound structurally: `str.find`, `str.rfind` and one single-character `[/\s]` search each walk a disjoint span once.
 
 **The redaction already in the structlog chain, left as the only one.** It lost: it runs at the producer, so a stdlib record reaching `OtelLogHandler` and an exception crossing a span bypass it — the two paths the leak used.
 

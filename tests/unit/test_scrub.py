@@ -89,6 +89,16 @@ class TestScrubUrl:
         message = f"clone attempt 1/3 failed for acme/app: git clone {TOKEN_URL} /tmp/repo failed (exit=128): fatal"
         assert scrub_secrets(message) == message.replace(TOKEN_URL, CLEAN_URL)
 
+    def test_two_urls_in_one_message(self) -> None:
+        message = f"clone {TOKEN_URL} then push {TOKEN_URL}"
+        assert scrub_secrets(message) == f"clone {CLEAN_URL} then push {CLEAN_URL}"
+
+    def test_multiple_at_signs_strip_through_the_last(self) -> None:
+        assert scrub_secrets("https://user:p@a@host/path") == "https://host/path"
+
+    def test_credentials_at_end_of_string(self) -> None:
+        assert scrub_secrets("retrying https://user:pass@host") == "retrying https://host"
+
     def test_ipv6_host_survives(self) -> None:
         assert scrub_secrets("https://user:pass@[::1]:8080/path") == "https://[::1]:8080/path"
 
