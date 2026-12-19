@@ -66,8 +66,8 @@ class TestResolveRegistry:
         assert needs_owner is True
 
     def test_flat_host_with_port(self):
-        host, needs_owner = _resolve_registry("192.168.5.50:5000")
-        assert host == "192.168.5.50:5000"
+        host, needs_owner = _resolve_registry("192.168.5.200:5001")
+        assert host == "192.168.5.200:5001"
         assert needs_owner is False
 
     def test_flat_host_with_dot(self):
@@ -151,9 +151,9 @@ class TestResolvePlatforms:
 
 class TestImageNaming:
     def test_private_registry_prefix(self):
-        registry, needs_owner = _resolve_registry("192.168.5.50:5000")
+        registry, needs_owner = _resolve_registry("192.168.5.200:5001")
         prefix = registry if not needs_owner else f"{registry}/owner"
-        assert prefix == "192.168.5.50:5000"
+        assert prefix == "192.168.5.200:5001"
 
     def test_ghcr_alias_with_owner(self):
         registry, needs_owner = _resolve_registry("ghcr")

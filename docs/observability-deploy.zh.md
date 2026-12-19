@@ -18,7 +18,7 @@
 | Bugsink 项目 + DSN | 已在 Bugsink 创建项目并取得 DSN | 见 §1 |
 | 生产主机 → Bugsink 网络 | 容器可直连 `192.168.5.50:8770`（同局域网，无需走 `192.168.5.101:7890` 代理） | 在**生产主机**上执行上面那条 curl |
 | 镜像依赖 | 新镜像已包含 OTel/sentry-sdk 依赖 | 见 §3 构建步骤（Dockerfile 在构建时从 `uv.lock` 重新生成 requirements） |
-| Ansible Vault | 持有 `~/.ansible-vault/progress.pwd` | 见 §2 |
+| Ansible Vault | 本会话已解锁 avpm keyring（`avpm unlock`）；vault-id 为 `progress-test` / `progress-prod` | 见 §2 |
 
 > 提示：验收阶段已用 DSN `http://98f360b91ad9474d9144c44327913cf0@192.168.5.50:8770/2`（project_id=2）验证过端到端投递（HTTP 200）。生产可直接复用该项目，或新建独立项目。
 
@@ -44,7 +44,7 @@
 
 ### 2.1 把 DSN 写入 Vault
 
-每个环境的 secret 以**单变量加密**存于 `devops/ansible/group_vars/<env>/vault.yml`（group 自动加载），vault 密码按环境分两个 vault-id——`progress-prod` 对应 `prod` 组（fn）、`progress-test` 对应 `staging` 组（oect）——由 avpm keyring 提供（见 `ansible.cfg` 的 `vault_identity_list`）。向某个环境新增变量（与现有 `gh_token`、`feishu_webhook_url` 等并列）用 `scripts/vault.py`（单变量块的解析/upsert/严格单身份解密，写盘前自校验）：
+每个环境的 secret 以**单变量加密**存于 `devops/ansible/group_vars/<env>/vault.yml`（group 自动加载），vault 密码按环境分两个 vault-id——`progress-prod` 对应 `prod` 组（fn）、`progress-test` 对应 `staging` 组（hs1）——由 avpm keyring 提供（见 `ansible.cfg` 的 `vault_identity_list`）。向某个环境新增变量（与现有 `gh_token`、`feishu_webhook_url` 等并列）用 `scripts/vault.py`（单变量块的解析/upsert/严格单身份解密，写盘前自校验）：
 
 ```bash
 # 明文从 stdin 读入（剥掉一个尾部换行；--exact 保留字节原样），加密后 upsert
@@ -112,19 +112,18 @@ environment = "production"
 ## 3. 构建并推送镜像
 
 ```bash
-# 多架构构建并推送到 192.168.5.50:5000（生产 tag 为 :main）
+# 多架构构建并推送到 192.168.5.200:5001（生产 tag 为 :main）
 uv run python docker/build.py --push --tags main
 ```
 
-确认推送成功（镜像 `192.168.5.50:5000/progress:main` 已更新）。Dockerfile 会在构建阶段执行 `uv export …`，新依赖（opentelemetry-*、sentry-sdk）随之固化进镜像。
+确认推送成功（镜像 `192.168.5.200:5001/progress:main` 已更新）。Dockerfile 会在构建阶段执行 `uv export …`，新依赖（opentelemetry-*、sentry-sdk）随之固化进镜像。
 
 ---
 
 ## 4. 部署到生产
 
 ```bash
-ansible-playbook -i devops/ansible/hosts.yml devops/ansible/main.yml \
-  --vault-password-file ~/.ansible-vault/progress.pwd
+ansible-playbook devops/ansible/main.yml -e target=prod
 ```
 
 playbook 会：渲染 compose → `pull: always` 拉取新镜像 → 重建容器。容器内 s6-overlay 拉起 Caddy 与 FastAPI 服务；调度由进程内调度器执行（`schedule.cron` / `PROGRESS_SCHEDULE_CRON`，当前为 `30 8,22 * * *`）。

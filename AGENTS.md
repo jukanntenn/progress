@@ -199,7 +199,7 @@ uv run python scripts/migration.py down <app>     # rollback
 uv run python scripts/migration.py drift          # drift check (CI gate)
 ```
 
-Ship (commit → build & push → deploy → report): use the `shipping` skill. Deploy defaults to `staging` (`oect`); production (`fn`) only on explicit request via `-e target=prod`, after staging passes.
+Ship (commit → build & push → deploy → report): use the `shipping` skill. Deploy defaults to `staging` (`hs1`); production (`fn`) only on explicit request via `-e target=prod`, after staging passes.
 
 Grafana assets (dashboards, alert rules) live in `devops/ansible/files/grafana/`: `ansible-playbook devops/ansible/grafana.yml` gates and pushes them, and the platform applies them itself (alert delivery — contact point, notification policy — is the platform's, not this repo's) — see [`docs/monitoring.md`](docs/monitoring.md#changing-grafana-assets).
 

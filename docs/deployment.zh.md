@@ -219,7 +219,7 @@ uv run python docker/build.py --no-cache                            # full rebui
 
 `devops/ansible/` 下有一套自动部署 playbook：从模板渲染 `config.toml` 与 `docker-compose.yml`，拉取镜像、启动容器，再从控制机验证健康。它在项目根目录**和** `devops/ansible/` 下都能运行：根 `ansible.cfg` 与目录内那份指向同一组文件。
 
-secret 以单个 `!vault` 变量加密，按环境分存在 `devops/ansible/group_vars/<env>/vault.yml`（按 group 自动加载）。每个环境在 **avpm keyring** 中有自己的 vault 密码：`progress-prod` 守护 `prod` 组（`fn`），`progress-test` 守护 `staging` 组（`oect`），经 `ansible.cfg` 中的 `vault_identity_list = progress-test@~/.local/bin/avpm-client, progress-prod@~/.local/bin/avpm-client` 接入（ansible 以 `avpm --vault-id <label>` 调用 avpm 客户端脚本；先尝试匹配的密码，再按序尝试其余密码）。加密一个值：
+secret 以单个 `!vault` 变量加密，按环境分存在 `devops/ansible/group_vars/<env>/vault.yml`（按 group 自动加载）。每个环境在 **avpm keyring** 中有自己的 vault 密码：`progress-prod` 守护 `prod` 组（`fn`），`progress-test` 守护 `staging` 组（`hs1`），经 `ansible.cfg` 中的 `vault_identity_list = progress-test@~/.local/bin/avpm-client, progress-prod@~/.local/bin/avpm-client` 接入（ansible 以 `avpm --vault-id <label>` 调用 avpm 客户端脚本；先尝试匹配的密码，再按序尝试其余密码）。加密一个值：
 
 ```bash
 ansible-vault encrypt_string --vault-id progress-test@~/.local/bin/avpm-client \
@@ -229,22 +229,22 @@ ansible-vault encrypt_string --vault-id progress-test@~/.local/bin/avpm-client \
 每个会话运行一次 `avpm unlock`；若缺失，执行部署的 agent 会提示你。用 `uv run python scripts/vault.py`（`set` / `get` / `list` / `check` / `remove`）管理按变量的 vault 块；`check` 会在各自 vault-id 下对每个环境的每个变量做解密验证，且不打印值。
 
 ```bash
-ansible-playbook devops/ansible/main.yml                             # deploy staging (oect) — default
+ansible-playbook devops/ansible/main.yml                             # deploy staging (hs1) — default
 ansible-playbook devops/ansible/main.yml -e target=prod              # deploy production (fn)
 ansible-playbook devops/ansible/main.yml -e verify_sha=no            # deploy without the git_sha gate
 ```
 
 **部署后验证**（在控制机上运行 `scripts/check_deploy.py`）：先等待 `/readyz`（应用已起 + 数据库可达），再将 `/api/v1/version` 报告的已部署 `git_sha` 与本地 HEAD 比对。不一致则 playbook 失败：容器在跑并不能证明新镜像已上线。
 
-staging（`oect`，arm64）从内网 registry `192.168.5.50:5000`（就托管在 oect 机器上）拉取滚动 `:main` tag。它的调度器交付时为空转状态（`cron: ""`，手动触发运行）；只要还有 `__FILL_ME__` 占位符未填（`group_vars/staging/env.yml` 的 `host_port`/`health_url`、`host_vars/oect.yml` 的 `home`），playbook 就拒绝部署。为 staging 验证发一个新构建：
+staging（`hs1`，amd64）从内网 registry `192.168.5.200:5001`（就托管在 fn 机器上）拉取滚动 `:main` tag。它的调度器交付时为空转状态（`cron: ""`，手动触发运行）；只要还有 `__FILL_ME__` 占位符未填（`group_vars/staging/env.yml` 的 `host_port`/`health_url`、`host_vars/hs1.yml` 的 `home`），playbook 就拒绝部署。为 staging 验证发一个新构建：
 
 ```bash
 uv run python docker/build.py --push --all-platforms   # 1. build + push :main (amd64 + arm64)
-ansible-playbook devops/ansible/main.yml               # 2. deploy + verify on oect
+ansible-playbook devops/ansible/main.yml               # 2. deploy + verify on hs1
 ```
 
 生产（`fn`）用同样两条命令加 `-e target=prod` 执行：这是刻意保留的一步，仅在构建通过 staging 验收之后进行。为下一轮 staging 验证发布更新的 `:main` 不会动正在运行的 `fn` 容器；它只在下一次显式生产部署时才变化。
 
-Inventory（主机清单）：`staging` 组 = `oect`（验证，arm64）；`prod` 组 = `fn`（生产）。外部用户需将 `group_vars/` 与 `host_vars/`（含各环境的 `vault.yml`）替换为自己的值。
+Inventory（主机清单）：`staging` 组 = `hs1`（验证，amd64；它同时承载 observability 平台，见 `devops/ansible/hosts.yml`）；`prod` 组 = `fn`（生产）。外部用户需将 `group_vars/` 与 `host_vars/`（含各环境的 `vault.yml`）替换为自己的值。
 
 每次升级后，确认数据库自动迁移成功：启动迁移从不因模式错误崩溃（只记录 `migration_failed` 指标并降级），所以要检查 `data/observability/metrics.jsonl` 与 `data/logs/progress.log`，而不是只看容器是否在运行。
