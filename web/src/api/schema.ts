@@ -59,9 +59,11 @@ export interface paths {
          * Version
          * @description Runtime version info (spec 12).
          *
-         *     ``git_sha`` is injected at image build time via the ``GIT_SHA`` build arg
-         *     (``unknown`` outside a container). Deploy automation compares it against
-         *     the expected commit to confirm the new image is actually live.
+         *     ``build`` is injected at image build time via the ``VERSION`` build arg —
+         *     the verbatim ``git describe --tags --always`` output of the built commit
+         *     (``undefined`` outside a container). Deploy automation compares it against
+         *     the same command on the deploying checkout to confirm the new image is
+         *     actually live.
          */
         get: operations["version_api_v1_version_get"];
         put?: never;
@@ -732,10 +734,10 @@ export interface components {
              */
             version: string;
             /**
-             * Git Sha
-             * @default unknown
+             * Build
+             * @default undefined
              */
-            git_sha: string;
+            build: string;
         };
     };
     responses: never;

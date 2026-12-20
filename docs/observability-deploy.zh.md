@@ -112,8 +112,8 @@ environment = "production"
 ## 3. 构建并推送镜像
 
 ```bash
-# 多架构构建并推送到 192.168.5.200:5001（生产 tag 为 :main）
-uv run python docker/build.py --push --tags main
+# build + push to 192.168.5.200:5001 (the production tag is :main)
+uv run python docker/build.py --push
 ```
 
 确认推送成功（镜像 `192.168.5.200:5001/progress:main` 已更新）。Dockerfile 会在构建阶段执行 `uv export …`，新依赖（opentelemetry-*、sentry-sdk）随之固化进镜像。

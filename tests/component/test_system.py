@@ -30,6 +30,16 @@ class TestVersion:
         assert body["name"] == "progress"
         assert body["version"] == __version__
 
+    async def test_reports_undefined_build_outside_an_image(self, client, monkeypatch) -> None:
+        monkeypatch.delenv("VERSION", raising=False)
+        resp = await client.get("/api/v1/version")
+        assert resp.json()["build"] == "undefined"
+
+    async def test_reports_the_build_injected_at_image_build_time(self, client, monkeypatch) -> None:
+        monkeypatch.setenv("VERSION", "v0.0.1-387-g419073d")
+        resp = await client.get("/api/v1/version")
+        assert resp.json()["build"] == "v0.0.1-387-g419073d"
+
 
 class TestMiddleware:
     async def test_gzip_compression(self, client) -> None:

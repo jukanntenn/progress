@@ -112,8 +112,8 @@ Commit the code and template changes, then move on to the build.
 ## 3. Build and push the image
 
 ```bash
-# 多架构构建并推送到 192.168.5.200:5001（生产 tag 为 :main）
-uv run python docker/build.py --push --tags main
+# build + push to 192.168.5.200:5001 (the production tag is :main)
+uv run python docker/build.py --push
 ```
 
 Confirm the push succeeded (the `192.168.5.200:5001/progress:main` image is updated). The Dockerfile runs `uv export …` during the build stage, so the new dependencies (opentelemetry-*, sentry-sdk) are baked into the image.

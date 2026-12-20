@@ -61,7 +61,10 @@ RUN pnpm build
 FROM ${PYTHON_IMAGE} AS runtime
 
 ARG TARGETARCH
-ARG GIT_SHA=unknown
+# VERSION is the build string /api/v1/version reports: passed by
+# docker/build.py (git describe --tags --always) or release.yml (the pushed
+# tag); a build that passes none reports "undefined".
+ARG VERSION=undefined
 ARG S6_OVERLAY_VERSION=3.2.0.2
 ARG CADDY_VERSION=v2.9.1
 ARG CADDY_SHA512=""
@@ -159,7 +162,7 @@ ENV PYTHONUNBUFFERED=1 \
     TZ=UTC \
     S6_KEEP_ENV=1 \
     CONFIG_FILE=/app/config.toml \
-    GIT_SHA=${GIT_SHA}
+    VERSION=${VERSION}
 
 # HEALTHCHECK (spec 14): hit the unauthenticated liveness endpoint via the
 # public Caddy port. Caddy reverse-proxies /healthz to FastAPI; a 200 means

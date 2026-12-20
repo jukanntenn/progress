@@ -7,13 +7,14 @@
 # must fill (group_vars/staging/env.yml, host_vars/hs1.yml) — the playbook
 # refuses to deploy until then.
 # Post-deploy health verification runs scripts/check_deploy.py from the
-# controller machine: waits for /readyz, then compares the deployed git_sha
-# against the local HEAD (skip with -e verify_sha=no).
+# controller machine: waits for /readyz, then compares the deployed build
+# against the deploying checkout's git describe --tags --always output (skip
+# with -e verify_build=no).
 #
 # Usage:
 #   ansible-playbook devops/ansible/main.yml                # deploy staging (hs1)
 #   ansible-playbook devops/ansible/main.yml -e target=prod # deploy production (fn)
-#   ansible-playbook devops/ansible/main.yml -e verify_sha=no
+#   ansible-playbook devops/ansible/main.yml -e verify_build=no
 
 - name: Deploy progress
   hosts: "{{ target | default('staging') }}"
@@ -82,21 +83,24 @@
         pull: always
         state: present
 
-    - name: Record expected git sha from local HEAD
-      ansible.builtin.command: git rev-parse HEAD
+    # The expected build is the same command docker/build.py baked into the
+    # image at build time. It names the commit, not the working tree, so local
+    # edits made after the build do not disturb the check.
+    - name: Record expected build from the deploying checkout
+      ansible.builtin.command: git describe --tags --always
       changed_when: false
       delegate_to: localhost
       run_once: true
-      register: local_head
-      when: verify_sha | default(true) | bool
+      register: local_build
+      when: verify_build | default(true) | bool
 
-    - name: Verify deployment health and image
+    - name: Verify deployment health and build
       ansible.builtin.command:
-        cmd: "python3 {{ check_deploy_script }} --url {{ health_url }} --sha {{ local_head.stdout }}"
+        cmd: "python3 {{ check_deploy_script }} --url {{ health_url }} --build {{ local_build.stdout }}"
       changed_when: false
       delegate_to: localhost
       run_once: true
-      when: verify_sha | default(true) | bool
+      when: verify_build | default(true) | bool
 
     - name: Verify deployment health
       ansible.builtin.command:
@@ -104,4 +108,4 @@
       changed_when: false
       delegate_to: localhost
       run_once: true
-      when: not (verify_sha | default(true) | bool)
+      when: not (verify_build | default(true) | bool)

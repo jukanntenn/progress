@@ -62,11 +62,13 @@ async def readyz(response: Response) -> ReadyResponse:
 async def version() -> VersionResponse:
     """Runtime version info (spec 12).
 
-    ``git_sha`` is injected at image build time via the ``GIT_SHA`` build arg
-    (``unknown`` outside a container). Deploy automation compares it against
-    the expected commit to confirm the new image is actually live.
+    ``build`` is injected at image build time via the ``VERSION`` build arg —
+    the verbatim ``git describe --tags --always`` output of the built commit
+    (``undefined`` outside a container). Deploy automation compares it against
+    the same command on the deploying checkout to confirm the new image is
+    actually live.
     """
-    return VersionResponse(name="progress", version=__version__, git_sha=os.environ.get("GIT_SHA", "unknown"))
+    return VersionResponse(name="progress", version=__version__, build=os.environ.get("VERSION", "undefined"))
 
 
 __all__ = ["router"]
