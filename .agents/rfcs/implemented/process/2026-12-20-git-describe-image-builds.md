@@ -26,11 +26,11 @@ The script runs the native `docker build`; buildx, builder inspection, QEMU chec
 
 ### Deploy verification runs the same command
 
-`devops/ansible/main.yml` records `git describe --tags --always` on the controller and passes it to `scripts/check_deploy.py --build`, which compares it with the `build` field of `/api/v1/version` (`-e verify_build=no` skips the comparison). `/api/v1/version` reports the build arg as `build`; `version` stays the package version, and `build` reads `undefined` outside an image.
+`devops/ansible/main.yml` calls the playbook-adjacent `verify_build` module on the host: it compares the `build` field of `/api/v1/version` with the output of `git describe --tags --always` on the deploying checkout, which the `ansible.builtin.pipe` lookup runs with the playbook directory as its working directory (`-e verify_build=no` skips the comparison). `/api/v1/version` reports the build arg as `build`; `version` stays the package version, and `build` reads `undefined` outside an image.
 
 ## Testing
 
-`tests/unit/test_build.py` drives `main()` through a fake `subprocess.run`: the build command's shape, the version build arg, tag naming in both modes, gate ordering, and push sequencing, with an autouse guard that fails any unpatched subprocess call. `tests/component/test_build_gates.py` runs the two gates against real repositories — tagged, untagged, zero-commit, non-repository, modified, untracked, and ignored files. `tests/component/test_check_deploy.py` feeds the live `/api/v1/version` response to the check, and `TestDockerfileContract` pins the `VERSION` build-arg name shared by the script and the Dockerfile.
+`tests/unit/test_build.py` drives `main()` through a fake `subprocess.run`: the build command's shape, the version build arg, tag naming in both modes, gate ordering, and push sequencing, with an autouse guard that fails any unpatched subprocess call. `tests/component/test_build_gates.py` runs the two gates against real repositories — tagged, untagged, zero-commit, non-repository, modified, untracked, and ignored files. `tests/component/test_verify_build.py` feeds the live `/api/v1/version` response to the `verify_build` module, and `TestDockerfileContract` pins the `VERSION` build-arg name shared by the script and the Dockerfile.
 
 ## Alternatives considered
 
@@ -50,6 +50,6 @@ The script runs the native `docker build`; buildx, builder inspection, QEMU chec
 
 - A build requires a committed checkout: work in progress cannot ship as `:main`, and the version string names the commit it was built from.
 - Verification names the commit, not the tree: local edits on the deploying checkout after the build change nothing. The controller must sit on the built commit with its tags fetched — without tags, `--always` prints the abbreviated sha and the comparison fails loudly.
-- `/api/v1/version` no longer carries `git_sha`; a consumer that read it reads `build`. In this repository that is `scripts/check_deploy.py` alone.
+- `/api/v1/version` no longer carries `git_sha`; a consumer that read it reads `build`. In this repository that is the `verify_build` module alone.
 - Images built locally are amd64. [Two-tier deployments](../architecture/2026-10-03-two-tier-deployments-staging-oect-production-fn.md) keep pulling the rolling `:main` tag from the internal registry, and `release.yml` stays the only producer of published multi-arch images.
 - The local tool no longer pushes to GHCR or Docker Hub; release publishing lives in CI.

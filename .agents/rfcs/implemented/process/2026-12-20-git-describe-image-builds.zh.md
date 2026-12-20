@@ -26,11 +26,11 @@ Status: implemented
 
 ### 部署校验运行同一条命令
 
-`devops/ansible/main.yml` 在控制机上记录 `git describe --tags --always` 的输出，传给 `scripts/check_deploy.py --build`，由它与 `/api/v1/version` 的 `build` 字段比对（`-e verify_build=no` 跳过比对）。`/api/v1/version` 把该构建参数作为 `build` 上报；`version` 仍是包版本，`build` 在镜像之外读作 `undefined`。
+`devops/ansible/main.yml` 在主机上调用 playbook 同级的 `verify_build` 模块：它把 `/api/v1/version` 的 `build` 字段与部署检出区上 `git describe --tags --always` 的输出比对，该命令由 `ansible.builtin.pipe` lookup 以 playbook 所在目录为工作目录运行（`-e verify_build=no` 跳过比对）。`/api/v1/version` 把该构建参数作为 `build` 上报；`version` 仍是包版本，`build` 在镜像之外读作 `undefined`。
 
 ## Testing
 
-`tests/unit/test_build.py` 通过一个伪造的 `subprocess.run` 驱动 `main()`：构建命令的形状、版本构建参数、两种模式下的 tag 命名、门禁顺序与推送顺序，并带一道 autouse 防线，让任何未打桩的 subprocess 调用直接失败。`tests/component/test_build_gates.py` 对真实仓库运行这两道门禁——打了 tag、未打 tag、零 commit、非仓库、已修改、未跟踪与被忽略的文件。`tests/component/test_check_deploy.py` 把真实的 `/api/v1/version` 响应喂给校验脚本，`TestDockerfileContract` 则钉住脚本与 Dockerfile 共用的 `VERSION` 构建参数名。
+`tests/unit/test_build.py` 通过一个伪造的 `subprocess.run` 驱动 `main()`：构建命令的形状、版本构建参数、两种模式下的 tag 命名、门禁顺序与推送顺序，并带一道 autouse 防线，让任何未打桩的 subprocess 调用直接失败。`tests/component/test_build_gates.py` 对真实仓库运行这两道门禁——打了 tag、未打 tag、零 commit、非仓库、已修改、未跟踪与被忽略的文件。`tests/component/test_verify_build.py` 把真实的 `/api/v1/version` 响应喂给 `verify_build` 模块，`TestDockerfileContract` 则钉住脚本与 Dockerfile 共用的 `VERSION` 构建参数名。
 
 ## Alternatives considered
 
@@ -50,6 +50,6 @@ Status: implemented
 
 - 构建要求已提交的检出区：进行中的工作无法以 `:main` 发布，版本串指明镜像构建自哪个 commit。
 - 校验指明的是 commit 而不是工作树：构建之后在部署检出区所做的本地改动不影响任何东西。控制机必须停在所构建的 commit 上并已拉取 tag——缺少 tag 时 `--always` 输出缩写 sha，比对会响亮地失败。
-- `/api/v1/version` 不再携带 `git_sha`；原本读它的使用者改读 `build`。在本仓库中，这样的使用者只有 `scripts/check_deploy.py`。
+- `/api/v1/version` 不再携带 `git_sha`；原本读它的使用者改读 `build`。在本仓库中，这样的使用者只有 `verify_build` 模块。
 - 本地构建的镜像为 amd64。[两级部署](../architecture/2026-10-03-two-tier-deployments-staging-oect-production-fn.zh.md) 继续从内网 registry 拉取滚动 `:main` tag，`release.yml` 仍是公开发布多架构镜像的唯一产出方。
 - 本地工具不再向 GHCR 或 Docker Hub 推送；发布留在 CI。

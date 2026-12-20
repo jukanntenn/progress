@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/process/2026-12-20-git-describe-image-builds.md
-2026-12-20-git-describe-image-builds.md: 67776b38db1d822ee84169a0d15353a697b51c23
-2026-12-20-git-describe-image-builds.zh.md: 227344cdb5121cbd263ee99017322f68f9b0d427
+2026-12-20-git-describe-image-builds.md: 233542f16164b45bb09fb7b93c516d0e5d5e6799
+2026-12-20-git-describe-image-builds.zh.md: 0343afda00027d11e025872c922af6768abe66ef
