@@ -2,6 +2,10 @@
 user: "alice"
 home: "/home/{{ user }}"
 
+# hs1 carries two roles: the staging progress deployment (devops/ansible/
+# main.yml — app at {{ home }}/docker/progress) and the observability
+# platform below. Connection vars live in hosts.yml only, once per group
+# entry; keep both entries identical.
 # The platform Grafana's compose project follows the shared ~/docker layout.
 # Its provisioning tree is mounted read-only into the Grafana container and
 # belongs to the login user, so devops/ansible/grafana.yml writes into it

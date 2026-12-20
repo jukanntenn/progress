@@ -10,7 +10,7 @@ inventory 里 `fn` 所在组名为 `test`（dogfooding），而 `prod` 组是为
 
 ## Decision
 
-**两个命名层级：`staging` = `oect`，用于快速迭代与新镜像验收；`prod` = `fn`，承载稳定服务，仅在变更于 staging 验收通过后才更新。** 晋级只发生在命名与默认值上，绝不触碰正在运行的部署。
+**两个命名层级：`staging`（`hs1`）用于快速迭代与新镜像验收；`prod` = `fn`，承载稳定服务，仅在变更于 staging 验收通过后才更新。** 晋级只发生在命名与默认值上，绝不触碰正在运行的部署。
 
 **`fn` 原地晋级，逐字保留。** 其 host_vars 与环境变量原封不动地移入 `prod` 组，因此渲染出的 `docker-compose.yml` 与 `config.toml` 与 `fn` 当前运行的版本逐字节等价；这次重命名既不需要、也没有执行任何重新部署。
 
@@ -28,4 +28,4 @@ inventory 里 `fn` 所在组名为 `test`（dogfooding），而 `prod` 组是为
 
 ## Consequences
 
-`ansible-playbook devops/ansible/main.yml` 默认部署到 `oect`；`fn` 仅在 staging 验收后通过显式 `-e target=prod` 更新——这道闸门是流程性的，不是技术性的。两个层级都拉取滚动 `:main` 标签，因此构建必须保持多平台发布（`oect` 是 arm64，`fn` 拉 amd64 变体；用 `docker/build.py --push --all-platforms`）；为下一轮 staging 验证推送更新的 `:main` 不会影响正在运行的 `fn` 容器，直到再次显式部署 prod。staging 携带 `__FILL_ME__` 占位符（`group_vars/staging/env.yml` 的 `host_port`、`health_url`；`host_vars/oect.yml` 的 `home`），首次部署前必须填写。playbook 会把 data 目录交给容器用户（uid/gid 100:101），`init_db` 在数据库无法打开时以 `DBUnavailableException` 响亮失败：tortoise 的 sqlite `ConnectionWrapper` 在 `__aenter__` 内打开失败会泄漏连接锁，而迁移层"降级不崩溃"的默认吞错会让启动死锁而非失败——这是 oect 首次部署时发现的。各环境 vault 的单变量块由 `scripts/vault.py` 管理（`set`/`get`/`list`/`check`/`remove`），其内置 env→vault-id 映射并在解密前清空 `ANSIBLE_VAULT_IDENTITY_LIST`——`check` 只以各环境自身的身份验证全部变量，错放的 secret 会响亮失败，而不是借身份列表回退蒙混解密。`docs/deployment.md`、`docs/observability-deploy.md`、`AGENTS.md` 与 shipping skill 均已写明新的默认目标。
+`ansible-playbook devops/ansible/main.yml` 默认部署到 `hs1`；`fn` 仅在 staging 验收后通过显式 `-e target=prod` 更新——这道闸门是流程性的，不是技术性的。两个层级都从内网 registry（`fn` 上的 `192.168.5.200:5001`；两台主机均为 amd64）拉取滚动 `:main` 标签；为下一轮 staging 验证推送更新的 `:main` 不会影响正在运行的 `fn` 容器，直到再次显式部署 prod。staging 携带 `__FILL_ME__` 占位符（`group_vars/staging/env.yml` 的 `host_port`、`health_url`；`host_vars/hs1.yml` 的 `home`），首次部署前必须填写。playbook 会把 data 目录交给容器用户（uid/gid 100:101），`init_db` 在数据库无法打开时以 `DBUnavailableException` 响亮失败：tortoise 的 sqlite `ConnectionWrapper` 在 `__aenter__` 内打开失败会泄漏连接锁，而迁移层"降级不崩溃"的默认吞错会让启动死锁而非失败——这是 oect 首次部署时发现的。各环境 vault 的单变量块由 `scripts/vault.py` 管理（`set`/`get`/`list`/`check`/`remove`），其内置 env→vault-id 映射并在解密前清空 `ANSIBLE_VAULT_IDENTITY_LIST`——`check` 只以各环境自身的身份验证全部变量，错放的 secret 会响亮失败，而不是借身份列表回退蒙混解密。`docs/deployment.md`、`docs/observability-deploy.md`、`AGENTS.md` 与 shipping skill 均已写明新的默认目标。

@@ -29,7 +29,7 @@ import re as _re
 import subprocess
 import sys
 
-DEFAULT_REGISTRY = "192.168.5.50:5000"
+DEFAULT_REGISTRY = "192.168.5.200:5001"
 DEFAULT_TAG = "main"
 ALL_PLATFORMS = ("linux/amd64", "linux/arm64")
 

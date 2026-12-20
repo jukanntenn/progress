@@ -18,7 +18,7 @@ This runbook covers bringing the observability feature to production: OpenTeleme
 | Bugsink project + DSN | Project created in Bugsink, DSN in hand | See §1 |
 | Production host → Bugsink network | The container can reach `192.168.5.50:8770` directly (same LAN; the `192.168.5.101:7890` proxy is not involved) | Run the curl above **on the production host** |
 | Image dependencies | The new image ships the OTel/sentry-sdk dependencies | See the build steps in §3 (the Dockerfile regenerates requirements from `uv.lock` at build time) |
-| Ansible Vault | Holds `~/.ansible-vault/progress.pwd` | See §2 |
+| Ansible Vault | avpm keyring unlocked for the session (`avpm unlock`); vault-ids `progress-test` / `progress-prod` | See §2 |
 
 > Tip: acceptance already verified end-to-end delivery (HTTP 200) with the DSN `http://98f360b91ad9474d9144c44327913cf0@192.168.5.50:8770/2` (project_id=2). Production can reuse that project as-is or create a dedicated one.
 
@@ -44,7 +44,7 @@ Production configuration is rendered by Ansible. The DSN is a secret; by this pr
 
 ### 2.1 Write the DSN into the vault
 
-Each environment's secrets live in `devops/ansible/group_vars/<env>/vault.yml` as **individually encrypted single variables** (auto-loaded by group). The vault passwords are split per environment into two vault-ids — `progress-prod` for the `prod` group (`fn`), `progress-test` for the `staging` group (`oect`) — provided by the avpm keyring (see `vault_identity_list` in `ansible.cfg`). Add a variable to an environment (alongside the existing `gh_token`, `feishu_webhook_url`, and friends) with `scripts/vault.py` (parse/upsert of single-variable blocks, strict single-identity decryption, self-check before writing to disk):
+Each environment's secrets live in `devops/ansible/group_vars/<env>/vault.yml` as **individually encrypted single variables** (auto-loaded by group). The vault passwords are split per environment into two vault-ids — `progress-prod` for the `prod` group (`fn`), `progress-test` for the `staging` group (`hs1`) — provided by the avpm keyring (see `vault_identity_list` in `ansible.cfg`). Add a variable to an environment (alongside the existing `gh_token`, `feishu_webhook_url`, and friends) with `scripts/vault.py` (parse/upsert of single-variable blocks, strict single-identity decryption, self-check before writing to disk):
 
 ```bash
 # 明文从 stdin 读入（剥掉一个尾部换行；--exact 保留字节原样），加密后 upsert
@@ -112,19 +112,18 @@ Commit the code and template changes, then move on to the build.
 ## 3. Build and push the image
 
 ```bash
-# 多架构构建并推送到 192.168.5.50:5000（生产 tag 为 :main）
+# 多架构构建并推送到 192.168.5.200:5001（生产 tag 为 :main）
 uv run python docker/build.py --push --tags main
 ```
 
-Confirm the push succeeded (the `192.168.5.50:5000/progress:main` image is updated). The Dockerfile runs `uv export …` during the build stage, so the new dependencies (opentelemetry-*, sentry-sdk) are baked into the image.
+Confirm the push succeeded (the `192.168.5.200:5001/progress:main` image is updated). The Dockerfile runs `uv export …` during the build stage, so the new dependencies (opentelemetry-*, sentry-sdk) are baked into the image.
 
 ---
 
 ## 4. Deploy to production
 
 ```bash
-ansible-playbook -i devops/ansible/hosts.yml devops/ansible/main.yml \
-  --vault-password-file ~/.ansible-vault/progress.pwd
+ansible-playbook devops/ansible/main.yml -e target=prod
 ```
 
 The playbook renders the compose file → pulls the new image with `pull: always` → recreates the container. Inside the container, s6-overlay brings up Caddy and the FastAPI service; the schedule runs in-process on the scheduler (`schedule.cron` / `PROGRESS_SCHEDULE_CRON`, currently `30 8,22 * * *`).
