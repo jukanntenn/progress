@@ -200,19 +200,20 @@ progress.example.com {
 ## 构建镜像
 
 ```bash
-uv run python docker/build.py                                        # build for the local platform (load), tag :main
-uv run python docker/build.py --push --all-platforms                # build + push multi-platform (default registry)
-uv run python docker/build.py --push --registry ghcr                # build + push (alias)
-uv run python docker/build.py --platform amd64                      # build a specific platform
-uv run python docker/build.py --tags v1.0.0 20260813                # additional tags (main always included, deduplicated)
+uv run python docker/build.py                                        # build for the build host's platform, load as progress:main
+uv run python docker/build.py --push                                 # build + push as 192.168.5.200:5001/progress:main
+uv run python docker/build.py --push --registry registry.local:5000  # build + push to another registry (a namespace may follow the host)
+uv run python docker/build.py --tags v1.0.0 20260813                # additional tags (main always included, duplicates removed)
 uv run python docker/build.py --no-cache                            # full rebuild, no layer reuse
 ```
 
-- **标签**：始终包含 `main`（内部滚动 tag）；`--tags` 追加更多标签并去重。
-- **git_sha 注入**：每次构建都把当前 `git rev-parse HEAD` 作为 `GIT_SHA` 构建参数传入；运行时经 `/api/v1/version` 暴露该值，部署自动化用它与发布的 commit 比对，确认新镜像确实已上线。
-- registry 目标：别名 `ghcr` → `ghcr.io`，`dockerhub`/`docker` → `docker.io`；也可以是任意主机，如 `registry.local:5000`（使用别名时 owner 从 git remote 自动推导）。
-- CI **不**使用此脚本：GitHub Actions 用官方的 `docker/login-action` + `docker/metadata-action` + `docker/build-push-action` 构建（见 `release.yml`）。本脚本是本地构建工具：注册 QEMU binfmt 后由 buildx 完成跨平台构建。
-- 第三方二进制（Caddy、s6-overlay、supercronic）下载时强制校验 SHA checksum。
+- **仅宿主平台**：脚本执行原生 `docker build`，镜像与构建主机的架构一致——请在 amd64 主机上运行，两台部署主机都是这个架构。公开发布的多架构镜像由 `release.yml` 在自己的 runner 上构建。
+- **标签**：始终包含 `main`（内部滚动 tag）；`--tags` 追加更多标签并去重。不带 `--push` 时镜像名不带 registry 前缀。
+- **版本串**：每次构建都把仓库根目录上 `git describe --tags --always` 的输出原样作为 `VERSION` 构建参数传入，运行时经 `/api/v1/version` 以 `build` 字段上报。不是仓库或没有任何 commit 的目录会让构建失败，而不是烘入占位值。
+- **只允许干净工作树**：`git status --porcelain=v1 --untracked-files=all` 有任何输出时构建即拒绝，并在拒绝信息里点名这些文件；提交或 stash 后重试。
+- `--push` 先把镜像以带 registry 前缀的 tag 载入本地 daemon，再逐个推送。推送失败即停止，已构建的镜像留在 daemon 中，重跑时只补推缺失的 tag，无需重新构建。
+- CI **不**使用此脚本：GitHub Actions 用官方的 `docker/login-action` + `docker/metadata-action` + `docker/build-push-action` 构建（见 `release.yml`）。
+- 第三方二进制（Caddy、s6-overlay）下载时强制校验 SHA checksum。
 - 运行 `uv run python docker/build.py --help` 查看全部选项。
 
 ## Ansible 自动化
@@ -231,15 +232,15 @@ ansible-vault encrypt_string --vault-id progress-test@~/.local/bin/avpm-client \
 ```bash
 ansible-playbook devops/ansible/main.yml                             # deploy staging (hs1) — default
 ansible-playbook devops/ansible/main.yml -e target=prod              # deploy production (fn)
-ansible-playbook devops/ansible/main.yml -e verify_sha=no            # deploy without the git_sha gate
+ansible-playbook devops/ansible/main.yml -e verify_build=no          # deploy without the build gate
 ```
 
-**部署后验证**（在控制机上运行 `scripts/check_deploy.py`）：先等待 `/readyz`（应用已起 + 数据库可达），再将 `/api/v1/version` 报告的已部署 `git_sha` 与本地 HEAD 比对。不一致则 playbook 失败：容器在跑并不能证明新镜像已上线。
+**部署后验证**（在控制机上运行 `scripts/check_deploy.py`）：先等待 `/readyz`（应用已起 + 数据库可达），再将 `/api/v1/version` 报告的已部署 `build` 与部署所用检出上 `git describe --tags --always` 的输出（即构建该镜像时用的命令）比对。不一致则 playbook 失败：容器在跑并不能证明新镜像已上线。
 
 staging（`hs1`，amd64）从内网 registry `192.168.5.200:5001`（就托管在 fn 机器上）拉取滚动 `:main` tag。它的调度器交付时为空转状态（`cron: ""`，手动触发运行）；只要还有 `__FILL_ME__` 占位符未填（`group_vars/staging/env.yml` 的 `host_port`/`health_url`、`host_vars/hs1.yml` 的 `home`），playbook 就拒绝部署。为 staging 验证发一个新构建：
 
 ```bash
-uv run python docker/build.py --push --all-platforms   # 1. build + push :main (amd64 + arm64)
+uv run python docker/build.py --push                   # 1. build + push :main
 ansible-playbook devops/ansible/main.yml               # 2. deploy + verify on hs1
 ```
 

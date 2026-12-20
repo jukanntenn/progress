@@ -198,19 +198,20 @@ If you serve Progress under a public URL, set `core.web.base_url` (via the Web U
 ## Building the Image
 
 ```bash
-uv run python docker/build.py                                        # build for the local platform (load), tag :main
-uv run python docker/build.py --push --all-platforms                # build + push multi-platform (default registry)
-uv run python docker/build.py --push --registry ghcr                # build + push (alias)
-uv run python docker/build.py --platform amd64                      # build a specific platform
-uv run python docker/build.py --tags v1.0.0 20260813                # additional tags (main always included, deduplicated)
+uv run python docker/build.py                                        # build for the build host's platform, load as progress:main
+uv run python docker/build.py --push                                 # build + push as 192.168.5.200:5001/progress:main
+uv run python docker/build.py --push --registry registry.local:5000  # build + push to another registry (a namespace may follow the host)
+uv run python docker/build.py --tags v1.0.0 20260813                # additional tags (main always included, duplicates removed)
 uv run python docker/build.py --no-cache                            # full rebuild, no layer reuse
 ```
 
-- **Tags**: `main` is always included (the rolling internal tag); `--tags` appends more, duplicates removed.
-- **git_sha injection**: every build passes the current `git rev-parse HEAD` as the `GIT_SHA` build arg; the runtime exposes it via `/api/v1/version`, which the deploy automation compares against the shipped commit to confirm the deployed image is actually live.
-- Registry targets: aliases `ghcr` → `ghcr.io`, `dockerhub`/`docker` → `docker.io`; or any host like `registry.local:5000` (owner auto-derived from git remote for aliases).
-- CI does **not** use this script — GitHub Actions builds with the official `docker/login-action` + `docker/metadata-action` + `docker/build-push-action` (see `release.yml`). This script is the local build tool: buildx with QEMU binfmt registered for cross-platform builds.
-- Third-party binaries (Caddy, s6-overlay, supercronic) are downloaded with mandatory SHA checksum verification.
+- **Host platform only**: the script runs the native `docker build`, so the image matches the build host's architecture — run it on an amd64 host, the architecture both deployment hosts use. `release.yml` builds the published multi-arch images on its own runners.
+- **Tags**: `main` is always included (the rolling internal tag); `--tags` appends more, duplicates removed. Without `--push` the names carry no registry prefix.
+- **Version string**: every build passes the output of `git describe --tags --always` at the repository root, verbatim, as the `VERSION` build arg, and the runtime reports it as `build` at `/api/v1/version`. A checkout that is not a repository or has no commits fails the build instead of baking a placeholder.
+- **Clean trees only**: the build refuses when `git status --porcelain=v1 --untracked-files=all` prints anything and names the files in the refusal; commit or stash, then rerun.
+- `--push` first loads the image into the local daemon under registry-prefixed tags and then pushes each tag. A failed push stops there and leaves the built image in the daemon, so rerunning pushes the missing tags without rebuilding.
+- CI does **not** use this script — GitHub Actions builds with the official `docker/login-action` + `docker/metadata-action` + `docker/build-push-action` (see `release.yml`).
+- Third-party binaries (Caddy, s6-overlay) are downloaded with mandatory SHA checksum verification.
 - Run `uv run python docker/build.py --help` for the full list of options.
 
 ## Ansible Automation
@@ -229,15 +230,15 @@ Run `avpm unlock` once per session; the agent doing the deploy will tell you if 
 ```bash
 ansible-playbook devops/ansible/main.yml                             # deploy staging (hs1) — default
 ansible-playbook devops/ansible/main.yml -e target=prod              # deploy production (fn)
-ansible-playbook devops/ansible/main.yml -e verify_sha=no            # deploy without the git_sha gate
+ansible-playbook devops/ansible/main.yml -e verify_build=no          # deploy without the build gate
 ```
 
-**Post-deploy verification** (runs `scripts/check_deploy.py` on the controller): waits for `/readyz` (app up + DB reachable), then compares the deployed `git_sha` — reported by `/api/v1/version` — against the local HEAD. A mismatch fails the playbook: a running container is not proof the new image is live.
+**Post-deploy verification** (runs `scripts/check_deploy.py` on the controller): waits for `/readyz` (app up + DB reachable), then compares the deployed `build` — reported by `/api/v1/version` — with the output of `git describe --tags --always` on the deploying checkout, the command the image was built with. A mismatch fails the playbook: a running container is not proof the new image is live.
 
 Staging (`hs1`, amd64) pulls the rolling `:main` tag from the in-network registry at `192.168.5.200:5001` (hosted on the fn machine itself). Its scheduler ships idle (`cron: ""` — trigger runs manually) and the playbook refuses to deploy while any `__FILL_ME__` placeholder remains (`host_port`/`health_url` in `group_vars/staging/env.yml`, `home` in `host_vars/hs1.yml`). Shipping a new build for staging validation:
 
 ```bash
-uv run python docker/build.py --push --all-platforms   # 1. build + push :main (amd64 + arm64)
+uv run python docker/build.py --push                   # 1. build + push :main
 ansible-playbook devops/ansible/main.yml               # 2. deploy + verify on hs1
 ```
 

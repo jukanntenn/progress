@@ -8,6 +8,8 @@ name: Release
 #   v0.2.3rc1-> 0.2.3rc1            (prerelease: version tag only, no latest)
 # The `main` rolling tag is NOT pushed here — it lives on the internal
 # registry only (local docker/build.py, see docs/deployment.md).
+# VERSION is the pushed git tag, which is what `git describe --tags --always`
+# prints at that commit, so /api/v1/version reports the release.
 #
 # Multi-arch is built natively (no QEMU): amd64 on ubuntu-latest, arm64 on the
 # GitHub arm runner. Each platform pushes a temporary `build-<arch>` tag, a
@@ -87,6 +89,8 @@ jobs:
           tags: |
             ghcr.io/jukanntenn/progress:build-${{ matrix.arch }}
             jukanntenn/progress:build-${{ matrix.arch }}
+          build-args: |
+            VERSION=${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
