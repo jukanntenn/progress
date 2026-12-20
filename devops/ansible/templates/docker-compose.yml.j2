@@ -1,12 +1,12 @@
 services:
-  progress:
+  {{ app_name }}:
     image: {{ registry_url }}/{{ image_name }}:{{ image_tag }}
-    container_name: progress
+    container_name: {{ app_name }}
     ports:
       - "{{ host_port }}:5000"
     volumes:
       - ./config.toml:/app/config.toml:ro
-      - ./data:/app/data
+      - ./data:{{ container_state_home }}
     environment:
       - TZ=Asia/Shanghai
       - PYTHONUNBUFFERED=1
@@ -27,7 +27,7 @@ services:
       - PROGRESS_KUMA_PUSH_URL={{ kuma_push_url }}
 {% endif %}
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:5000/healthz"]
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/readyz"]
       interval: 30s
       timeout: 5s
       retries: 3

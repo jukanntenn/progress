@@ -116,6 +116,14 @@ unresolved-attribute = "ignore"
 invalid-assignment = "ignore"
 invalid-argument-type = "ignore"
 
+# The playbook-adjacent Ansible module imports ansible.module_utils, which Ansible
+# ships to the target per task; ansible-core is deliberately not a project dependency.
+[[tool.ty.overrides]]
+include = ["devops/**"]
+
+[tool.ty.overrides.rules]
+unresolved-import = "ignore"
+
 [tool.ty.rules]
 all = "error"
 
@@ -197,6 +205,9 @@ split-on-trailing-comma = true
 # tortoise-orm generates these; class-level mutable defaults are inherent to
 # the migration format and the files are append-only history (never hand-edited).
 "**/migrations/**/*.py" = ["RUF012", "SLF001"]
+# The playbook-adjacent Ansible module is a standalone file by design: Ansible
+# ships it to the target per task, so it is never imported as a package.
+"devops/ansible/library/*.py" = ["INP001"]
 
 [tool.coverage.run]
 source = ["src/progress"]
@@ -219,6 +230,10 @@ skip_covered = true
 # scripts/ helpers imported flat by the other scripts via the script directory
 # on sys.path. All are our code, not third-party deps.
 known_first_party = ["progress", "_core", "agentlib", "doclib", "vault"]
+# The playbook-adjacent Ansible module imports ansible.module_utils, which the
+# controller's ansible-core ships to the target per task; ansible is deliberately
+# not a dependency of the project environment.
+extend_exclude = ["devops/"]
 
 # Distributions whose import name differs from their PyPI name, or that back a
 # single import shared across multiple distributions (e.g. the opentelemetry-*
