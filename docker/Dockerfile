@@ -148,9 +148,11 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY src/ ./src/
 
-# Non-root user + writable /app/data only (spec 14: 非 root 运行).
-RUN addgroup -S progress && \
-    adduser -S -G progress -h /home/progress -s /bin/sh progress && \
+# Non-root user + writable /app/data only (spec 14: 非 root 运行). The ids are
+# pinned, not left to busybox's allocation: the self-hoster quick start tells
+# operators to hand their data directory to exactly 100:101.
+RUN addgroup -S -g 101 progress && \
+    adduser -S -u 100 -G progress -h /home/progress -s /bin/sh progress && \
     mkdir -p /app/data /home/progress/.ssh && \
     chown -R progress:progress /app /home/progress && \
     chmod 700 /home/progress/.ssh

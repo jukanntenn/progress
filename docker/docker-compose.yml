@@ -3,7 +3,7 @@
 # Quick start:
 #   1. Copy this file and config.example.db.toml to your server
 #   2. Rename config.example.db.toml to config.toml and edit as needed
-#   3. mkdir -p data && sudo chown 100:1001 data
+#   3. mkdir -p data && sudo chown 100:101 data
 #   4. docker compose up -d
 #
 # Docs: https://github.com/jukanntenn/progress/blob/main/docs/deployment.md
