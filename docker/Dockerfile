@@ -148,22 +148,25 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY src/ ./src/
 
-# Non-root user + writable /app/data only (spec 14: 非 root 运行). The ids are
-# pinned, not left to busybox's allocation: the self-hoster quick start tells
-# operators to hand their data directory to exactly 100:101.
-RUN addgroup -S -g 101 progress && \
-    adduser -S -u 100 -G progress -h /home/progress -s /bin/sh progress && \
-    mkdir -p /app/data /home/progress/.ssh && \
+# Non-root user + writable /app/data only (spec 14: 非 root 运行). The image
+# runs as whichever uid the deployment maps with `user:` — the owner of the
+# bind-mounted data directory — and never changes what it mounts, so HOME is
+# writable by any uid instead of owned by this one.
+RUN addgroup -S progress && \
+    adduser -S -G progress -h /home/progress -s /bin/sh progress && \
+    mkdir -p /app/data && \
     chown -R progress:progress /app /home/progress && \
-    chmod 700 /home/progress/.ssh
+    chmod 0777 /home/progress
 
 USER progress
 
+# HOME is declared explicitly: a uid without a passwd entry would get `/`.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src \
     TZ=UTC \
     S6_KEEP_ENV=1 \
     CONFIG_FILE=/app/config.toml \
+    HOME=/home/progress \
     VERSION=${VERSION}
 
 # HEALTHCHECK (spec 14): hit the unauthenticated liveness endpoint via the

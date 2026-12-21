@@ -3,7 +3,7 @@
 # Quick start:
 #   1. Copy this file and config.example.db.toml to your server
 #   2. Rename config.example.db.toml to config.toml and edit as needed
-#   3. mkdir -p data && sudo chown 100:101 data
+#   3. mkdir -p data   # as the user the container will run as, see `user:`
 #   4. docker compose up -d
 #
 # Docs: https://github.com/jukanntenn/progress/blob/main/docs/deployment.md
@@ -12,6 +12,11 @@ services:
   progress:
     image: jukanntenn/progress:latest
     container_name: progress
+    # The container runs as this uid:gid and never changes the ownership of
+    # what it mounts, so ./data must belong to it. The default is the first
+    # regular user; set PUID / PGID in the environment or a .env file if
+    # yours differ.
+    user: "${PUID:-1000}:${PGID:-1000}"
     ports:
       - "5000:5000"
     volumes:

@@ -28,7 +28,7 @@
 
 - name: Deploy progress
   hosts: "{{ target | default('staging') }}"
-  gather_facts: false
+  gather_facts: true
   # Secrets are per-environment !vault variables in group_vars/<group>/vault.yml
   # (auto-loaded); the matching password comes from the avpm keyring via the
   # vault_identity_list in ansible.cfg.
@@ -36,14 +36,41 @@
   vars:
     app_name: progress
     app_path: "{{ home }}/docker/{{ app_name }}"
+    data_path: "{{ app_path }}/data"
     base_url: "http://{{ ansible_host | default(inventory_hostname) }}:{{ host_port }}"
     container_state_home: /app/data
+    # The container runs as the deploy user: it owns data_path, and the image
+    # never changes the ownership of what it mounts.
+    container_user: "{{ ansible_user_uid }}:{{ ansible_user_gid }}"
 
   tasks:
-    - name: Ensure the app directory
+    - name: Ensure paths
       ansible.builtin.file:
-        path: "{{ app_path }}"
+        path: "{{ item }}"
         state: directory
+      loop:
+        - "{{ app_path }}"
+        - "{{ data_path }}"
+
+    - name: Read the data directory ownership
+      ansible.builtin.stat:
+        path: "{{ data_path }}"
+      register: data_stat
+
+    # Deploying over data the container cannot own would replace the running
+    # container with one that never turns healthy. The handover is an
+    # administrator's one-time act (docs/deployment.md), never a deploy task.
+    - name: Refuse data the container cannot own
+      ansible.builtin.assert:
+        that:
+          - data_stat.stat.uid == ansible_user_uid
+        fail_msg: >-
+          {{ data_path }} is owned by uid {{ data_stat.stat.uid }} but the container runs as
+          {{ ansible_user_uid }}:{{ ansible_user_gid }}. With the container stopped, hand it over once:
+          sudo chown -R {{ ansible_user_uid }}:{{ ansible_user_gid }} {{ data_path }}
+        quiet: true
+      # Under --check on a first deploy nothing has created the directory yet.
+      when: data_stat.stat.exists
 
     - name: Copy docker-compose.yml
       ansible.builtin.template:
@@ -56,25 +83,6 @@
         src: config.toml.j2
         dest: "{{ app_path }}/config.toml"
         mode: "0644"
-
-    # The image runs as a fixed non-root user, so the bind-mounted data
-    # directory must belong to it. Only root can hand it over and the deploy
-    # users have no passwordless sudo; Docker, which this playbook already
-    # drives, provides root — and the image's own /etc/passwd names its own
-    # user, so no uid is spelled out here.
-    - name: Hand the data directory to the container user
-      community.docker.docker_compose_v2_run:
-        project_src: "{{ app_path }}"
-        service: "{{ app_name }}"
-        user: root
-        entrypoint: /bin/sh
-        argv:
-          - -c
-          - chown -Rc progress:progress {{ container_state_home }} && chmod -c 700 {{ container_state_home }}
-        cleanup: true
-        quiet_pull: true
-      register: handover
-      changed_when: handover.stdout != ""
 
     - name: Pull images and start containers
       community.docker.docker_compose_v2:

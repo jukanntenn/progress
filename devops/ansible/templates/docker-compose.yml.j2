@@ -2,6 +2,7 @@ services:
   {{ app_name }}:
     image: {{ registry_url }}/{{ image_name }}:{{ image_tag }}
     container_name: {{ app_name }}
+    user: "{{ container_user }}"
     ports:
       - "{{ host_port }}:5000"
     volumes:
