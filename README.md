@@ -41,8 +41,7 @@ For the full guide, see [docs/deployment.md](docs/deployment.md).
    ```bash
    cp config.example.db.toml config.db.toml   # DB seed (credentials, repos, channels)
    cp config.example.toml      config.toml     # infrastructure (state_home)
-   mkdir -p data
-   chown 100:101 data                          # image runs as uid 100 / gid 101
+   mkdir -p data                               # yours: the container runs as you and never chowns it
    ```
 
 2. Edit `config.db.toml` — at minimum set `[core.github].gh_token`, `[core.analysis]`, and add a `[[repo.repos]]` entry (see [Configuration](#configuration)).
@@ -56,12 +55,14 @@ For the full guide, see [docs/deployment.md](docs/deployment.md).
        container_name: progress
        ports:
          - "5000:5000"
-       user: "100:101"
+       # Runs as the owner of ./data and never changes what it mounts. The
+       # default is the first regular user; export PUID / PGID if yours differ.
+       user: "${PUID:-1000}:${PGID:-1000}"
        read_only: true
        tmpfs:
          - /tmp
-         - /run:rw,exec,mode=0755,uid=100,gid=101
-         - /home/progress
+         - /run:rw,exec,mode=0755,uid=${PUID:-1000},gid=${PGID:-1000}
+         - /home/progress:uid=${PUID:-1000},gid=${PGID:-1000}
        cap_drop: ["ALL"]
        security_opt: ["no-new-privileges:true"]
        volumes:

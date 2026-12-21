@@ -30,7 +30,7 @@ The script runs the native `docker build`; buildx, builder inspection, QEMU chec
 
 ## Testing
 
-`tests/unit/test_build.py` drives `main()` through a fake `subprocess.run`: the build command's shape, the version build arg, tag naming in both modes, gate ordering, and push sequencing, with an autouse guard that fails any unpatched subprocess call. `tests/component/test_build_gates.py` runs the two gates against real repositories — tagged, untagged, zero-commit, non-repository, modified, untracked, and ignored files. `tests/component/test_verify_build.py` feeds the live `/api/v1/version` response to the `verify_build` module, and `TestDockerfileContract` pins the `VERSION` build-arg name shared by the script and the Dockerfile.
+`tests/unit/test_build.py` drives `main()` through a fake `subprocess.run`: the build command's shape, the version build arg, tag naming in both modes, gate ordering, and push sequencing, with an autouse guard that fails any unpatched subprocess call. `tests/component/test_build_gates.py` runs the two gates against real repositories — tagged, untagged, zero-commit, non-repository, modified, untracked, and ignored files. `TestDockerfileContract` pins the `VERSION` build-arg name shared by the script and the Dockerfile.
 
 ## Alternatives considered
 

@@ -30,7 +30,7 @@ Status: implemented
 
 ## Testing
 
-`tests/unit/test_build.py` 通过一个伪造的 `subprocess.run` 驱动 `main()`：构建命令的形状、版本构建参数、两种模式下的 tag 命名、门禁顺序与推送顺序，并带一道 autouse 防线，让任何未打桩的 subprocess 调用直接失败。`tests/component/test_build_gates.py` 对真实仓库运行这两道门禁——打了 tag、未打 tag、零 commit、非仓库、已修改、未跟踪与被忽略的文件。`tests/component/test_verify_build.py` 把真实的 `/api/v1/version` 响应喂给 `verify_build` 模块，`TestDockerfileContract` 则钉住脚本与 Dockerfile 共用的 `VERSION` 构建参数名。
+`tests/unit/test_build.py` 通过一个伪造的 `subprocess.run` 驱动 `main()`：构建命令的形状、版本构建参数、两种模式下的 tag 命名、门禁顺序与推送顺序，并带一道 autouse 防线，让任何未打桩的 subprocess 调用直接失败。`tests/component/test_build_gates.py` 对真实仓库运行这两道门禁——打了 tag、未打 tag、零 commit、非仓库、已修改、未跟踪与被忽略的文件。`TestDockerfileContract` 则钉住脚本与 Dockerfile 共用的 `VERSION` 构建参数名。
 
 ## Alternatives considered
 

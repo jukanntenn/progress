@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/architecture/2026-12-20-deploy-playbook-ownership.md
-2026-12-20-deploy-playbook-ownership.md: 1b9b4b658db9e252749be58046a231ca8c31f2f9
-2026-12-20-deploy-playbook-ownership.zh.md: 93eb9050a94e9f5a50119d890a8949cb377b3687
+2026-12-20-deploy-playbook-ownership.md: c2869818f8b70fd9b818d83380efa25f373d784a
+2026-12-20-deploy-playbook-ownership.zh.md: b0b7ff784cc0433fe5f40a75b17dff599fe33697
