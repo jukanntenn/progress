@@ -16,18 +16,29 @@ Progress 以单个加固容器交付：Caddy 托管静态 Vite SPA、FastAPI 后
    state_home = "/app/data"
    ```
 
-3. 创建 `docker-compose.yml`：
+3. 以容器将要运行的用户身份创建数据目录。容器从不改动所挂载内容的归属，而由 Docker 代为创建的目录属于 root：
+
+   ```bash
+   mkdir -p data
+   ```
+
+4. 创建 `docker-compose.yml`：
 
    ```yaml
    services:
      progress:
       image: progress:latest
       container_name: progress
+      # Runs as the owner of ./data. The default is the first regular user;
+      # set PUID / PGID in the environment or a .env file if yours differ.
+      user: "${PUID:-1000}:${PGID:-1000}"
       ports:
         - "5000:5000"
       read_only: true
       tmpfs:
         - /tmp
+        - /run:rw,exec,mode=0755,uid=${PUID:-1000},gid=${PGID:-1000}
+        - /home/progress:uid=${PUID:-1000},gid=${PGID:-1000}
       cap_drop:
         - ALL
       security_opt:
@@ -36,8 +47,7 @@ Progress 以单个加固容器交付：Caddy 托管静态 Vite SPA、FastAPI 后
         - ./config.toml:/app/config.toml:ro
         - ./data:/app/data
       environment:
-        # supercronic reads this to schedule periodic pipeline runs.
-        # Empty/unset => the cron service idles (no scheduled runs).
+        - S6_READ_ONLY_ROOT=1
         - PROGRESS_SCHEDULE_CRON=0 8 * * *     # daily at 08:00
       healthcheck:
         test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/healthz"]
@@ -48,9 +58,9 @@ Progress 以单个加固容器交付：Caddy 托管静态 Vite SPA、FastAPI 后
       restart: always
    ```
 
-   `data/` 目录必须可被容器内的非 root 用户 `progress` 写入：请相应设置宿主机目录的属主或权限（`chown 1000:1000 ./data` 或 `chmod 777 ./data`）。
+   已有的 `data/` 若属于其他用户——例如实例启动于镜像以其自身 uid 运行、文档要求 `chown 100:101` 的时期——需要一次性交接；镜像与任何 playbook 都不会替你完成：停止容器，执行 `sudo chown -R "$(id -u):$(id -g)" data`，再重新启动。
 
-4. 启动容器：
+5. 启动容器：
 
    ```bash
    docker compose up -d
@@ -64,9 +74,10 @@ Progress 以单个加固容器交付：Caddy 托管静态 Vite SPA、FastAPI 后
 仅用于快速体验；长期部署请使用 Docker Compose。
 
 ```bash
-mkdir -p data && chown 1000:1000 data
+mkdir -p data
 docker run -d \
   --name progress \
+  --user "$(id -u):$(id -g)" \
   -p 5000:5000 \
   -e PROGRESS_SCHEDULE_CRON="0 8 * * *" \
   -v "$PWD/config.toml:/app/config.toml:ro" \
@@ -218,7 +229,7 @@ uv run python docker/build.py --no-cache                            # full rebui
 
 ## Ansible 自动化
 
-`devops/ansible/` 下有一套自动部署 playbook：从模板渲染 `config.toml` 与 `docker-compose.yml`，拉取镜像、启动容器，再从控制机验证健康。它在项目根目录**和** `devops/ansible/` 下都能运行：根 `ansible.cfg` 与目录内那份指向同一组文件。
+`devops/ansible/` 下有一套自动部署 playbook：创建 `data/`，从模板渲染 `config.toml` 与 `docker-compose.yml`，用 `docker compose up --wait` 启动整个栈，并校验已部署的构建。控制机需要 `community.docker` 3.8.0 及以上，每台主机需要 Docker Compose 插件 2.18.0 及以上。它在项目根目录**和** `devops/ansible/` 下都能运行：根 `ansible.cfg` 与目录内那份指向同一组文件。
 
 secret 以单个 `!vault` 变量加密，按环境分存在 `devops/ansible/group_vars/<env>/vault.yml`（按 group 自动加载）。每个环境在 **avpm keyring** 中有自己的 vault 密码：`progress-prod` 守护 `prod` 组（`fn`），`progress-test` 守护 `staging` 组（`hs1`），经 `ansible.cfg` 中的 `vault_identity_list = progress-test@~/.local/bin/avpm-client, progress-prod@~/.local/bin/avpm-client` 接入（ansible 以 `avpm --vault-id <label>` 调用 avpm 客户端脚本；先尝试匹配的密码，再按序尝试其余密码）。加密一个值：
 
@@ -235,9 +246,11 @@ ansible-playbook devops/ansible/main.yml -e target=prod              # deploy pr
 ansible-playbook devops/ansible/main.yml -e verify_build=no          # deploy without the build gate
 ```
 
-**部署后验证**（在控制机上运行 `scripts/check_deploy.py`）：先等待 `/readyz`（应用已起 + 数据库可达），再将 `/api/v1/version` 报告的已部署 `build` 与部署所用检出上 `git describe --tags --always` 的输出（即构建该镜像时用的命令）比对。不一致则 playbook 失败：容器在跑并不能证明新镜像已上线。
+**数据目录归属**：渲染出的 Compose 文件把容器映射为部署用户——`user:` 即 Ansible 连接所用的 uid 与 gid——playbook 又在首次启动之前以同一用户创建 `data/`，因此容器拥有所挂载的内容，且没有任何任务会改动既有数据的归属。部署不需要 sudo。在本模型之前部署的实例，其 `data/` 属于镜像自身的 uid（`100:101`）；playbook 不会转换它，而容器打不开不属于自己的数据库——它只会让 healthcheck 失败，而不会损伤数据。这样的目录需要管理员做一次性交接：停止容器，执行 `sudo chown -R <部署用户> data`，然后部署。
 
-staging（`hs1`，amd64）从内网 registry `192.168.5.200:5001`（就托管在 fn 机器上）拉取滚动 `:main` tag。它的调度器交付时为空转状态（`cron: ""`，手动触发运行）；只要还有 `__FILL_ME__` 占位符未填（`group_vars/staging/env.yml` 的 `host_port`/`health_url`、`host_vars/hs1.yml` 的 `home`），playbook 就拒绝部署。为 staging 验证发一个新构建：
+**部署后验证**：`docker compose up --wait` 会一直等待，直到容器 healthcheck 通过——即 `/readyz`，应用已起且数据库可达。随后 playbook 在主机上运行 `verify_build` 模块（`devops/ansible/library/verify_build.py`）：它读取 `/api/v1/version` 的 `build`，与部署所用检出上 `git describe --tags --always` 的输出（即构建该镜像时用的命令）比对。不一致则 playbook 失败：容器在跑并不能证明新镜像已上线。
+
+staging（`hs1`，amd64）从内网 registry `192.168.5.200:5001`（就托管在 fn 机器上）拉取滚动 `:main` tag。`target` 只接受 `staging`（默认）与 `prod`；其他值会让 playbook 在接触任何主机之前失败。为 staging 验证发一个新构建：
 
 ```bash
 uv run python docker/build.py --push                   # 1. build + push :main

@@ -10,4 +10,4 @@
 # /app/config.toml. Env-var overrides (prefix ``PROGRESS_``, separator ``__``)
 # still apply on top.
 
-state_home = "/app/data"
+state_home = "{{ container_state_home }}"

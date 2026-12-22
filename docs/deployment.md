@@ -16,18 +16,29 @@ Progress ships as a single hardened container: a static Vite SPA served by Caddy
    state_home = "/app/data"
    ```
 
-3. Create `docker-compose.yml`:
+3. Create the data directory as the user the container will run as. The container never changes the ownership of what it mounts, and a directory Docker has to create belongs to root:
+
+   ```bash
+   mkdir -p data
+   ```
+
+4. Create `docker-compose.yml`:
 
    ```yaml
    services:
      progress:
       image: progress:latest
       container_name: progress
+      # Runs as the owner of ./data. The default is the first regular user;
+      # set PUID / PGID in the environment or a .env file if yours differ.
+      user: "${PUID:-1000}:${PGID:-1000}"
       ports:
         - "5000:5000"
       read_only: true
       tmpfs:
         - /tmp
+        - /run:rw,exec,mode=0755,uid=${PUID:-1000},gid=${PGID:-1000}
+        - /home/progress:uid=${PUID:-1000},gid=${PGID:-1000}
       cap_drop:
         - ALL
       security_opt:
@@ -36,8 +47,7 @@ Progress ships as a single hardened container: a static Vite SPA served by Caddy
         - ./config.toml:/app/config.toml:ro
         - ./data:/app/data
       environment:
-        # supercronic reads this to schedule periodic pipeline runs.
-        # Empty/unset => the cron service idles (no scheduled runs).
+        - S6_READ_ONLY_ROOT=1
         - PROGRESS_SCHEDULE_CRON=0 8 * * *     # daily at 08:00
       healthcheck:
         test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/healthz"]
@@ -48,9 +58,9 @@ Progress ships as a single hardened container: a static Vite SPA served by Caddy
       restart: always
    ```
 
-   The `data/` directory must be writable by the container's non-root `progress` user — ensure the host directory is owned or chmod'd accordingly (`chown 1000:1000 ./data` or `chmod 777 ./data`).
+   An existing `data/` owned by another user — an instance started when the image ran under its own uid and the docs asked for `chown 100:101` — needs a one-time handover; neither the image nor any playbook does it for you: stop the container, `sudo chown -R "$(id -u):$(id -g)" data`, start it again.
 
-4. Start the container:
+5. Start the container:
 
    ```bash
    docker compose up -d
@@ -64,9 +74,10 @@ Progress ships as a single hardened container: a static Vite SPA served by Caddy
 For quick evaluation only — use Docker Compose for long-term deployments.
 
 ```bash
-mkdir -p data && chown 1000:1000 data
+mkdir -p data
 docker run -d \
   --name progress \
+  --user "$(id -u):$(id -g)" \
   -p 5000:5000 \
   -e PROGRESS_SCHEDULE_CRON="0 8 * * *" \
   -v "$PWD/config.toml:/app/config.toml:ro" \
@@ -216,7 +227,7 @@ uv run python docker/build.py --no-cache                            # full rebui
 
 ## Ansible Automation
 
-An automated deployment playbook lives in `devops/ansible/`. It renders `config.toml` and `docker-compose.yml` from templates, pulls the image, starts containers, then verifies health from the controller machine. Works from the project root **and** from `devops/ansible/` — the root `ansible.cfg` plus a directory-local one both point at the same files.
+An automated deployment playbook lives in `devops/ansible/`. It creates `data/`, renders `config.toml` and `docker-compose.yml` from templates, starts the stack with `docker compose up --wait`, and verifies the deployed build. It needs `community.docker` 3.8.0 or later on the controller and the Docker Compose plugin 2.18.0 or later on each host. Works from the project root **and** from `devops/ansible/` — the root `ansible.cfg` plus a directory-local one both point at the same files.
 
 Secrets are encrypted as individual `!vault` variables, split per environment in `devops/ansible/group_vars/<env>/vault.yml` (auto-loaded by group). Each environment has its own vault password in the **avpm keyring** — `progress-prod` guards the `prod` group (`fn`), `progress-test` guards the `staging` group (`hs1`) — wired via `vault_identity_list = progress-test@~/.local/bin/avpm-client, progress-prod@~/.local/bin/avpm-client` in `ansible.cfg` (ansible calls the avpm client script as `avpm --vault-id <label>`; the matching password is tried first, then the rest in order). Encrypt a value with:
 
@@ -233,9 +244,11 @@ ansible-playbook devops/ansible/main.yml -e target=prod              # deploy pr
 ansible-playbook devops/ansible/main.yml -e verify_build=no          # deploy without the build gate
 ```
 
-**Post-deploy verification** (runs `scripts/check_deploy.py` on the controller): waits for `/readyz` (app up + DB reachable), then compares the deployed `build` — reported by `/api/v1/version` — with the output of `git describe --tags --always` on the deploying checkout, the command the image was built with. A mismatch fails the playbook: a running container is not proof the new image is live.
+**Data directory ownership**: the rendered Compose file maps the container to the deploy user — `user:` is the uid and gid Ansible connects as — and the playbook creates `data/` as that same user before the first start, so the container owns what it mounts and no task ever changes the ownership of existing data. A deploy needs no sudo. An instance deployed before this model has `data/` owned by the image's own uid (`100:101`); the playbook does not convert it, and the container cannot open a database it does not own — it fails its healthcheck instead of degrading the data. Hand such a directory over once, as an administrator, with the container stopped: `sudo chown -R <deploy user> data`, then deploy.
 
-Staging (`hs1`, amd64) pulls the rolling `:main` tag from the in-network registry at `192.168.5.200:5001` (hosted on the fn machine itself). Its scheduler ships idle (`cron: ""` — trigger runs manually) and the playbook refuses to deploy while any `__FILL_ME__` placeholder remains (`host_port`/`health_url` in `group_vars/staging/env.yml`, `home` in `host_vars/hs1.yml`). Shipping a new build for staging validation:
+**Post-deploy verification**: `docker compose up --wait` holds the task until the container's healthcheck passes — `/readyz`, the app up and the database reachable. The playbook then runs the `verify_build` module (`devops/ansible/library/verify_build.py`) on the host: it reads `build` from `/api/v1/version` and compares it with the output of `git describe --tags --always` on the deploying checkout, the command the image was built with. A mismatch fails the playbook: a running container is not proof the new image is live.
+
+Staging (`hs1`, amd64) pulls the rolling `:main` tag from the in-network registry at `192.168.5.200:5001` (hosted on the fn machine itself). `target` accepts only `staging` (the default) and `prod`; any other value fails the playbook before a host is contacted. Shipping a new build for staging validation:
 
 ```bash
 uv run python docker/build.py --push                   # 1. build + push :main

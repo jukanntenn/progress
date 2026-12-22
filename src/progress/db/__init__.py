@@ -71,7 +71,8 @@ async def init_db(state_home: str, *, run_migrations: bool = True) -> None:
         await Tortoise.close_connections()
         raise DBUnavailableException(
             f"database not usable at {db_url}: {e} — ensure the data directory "
-            "is writable by the runtime user (in the container: uid 100)"
+            "is writable by the user the process runs as (in the container: the "
+            "Compose `user:` mapping, `progress` when none is set)"
         ) from e
     logger.info("Database initialized: %s", state_home)
     if run_migrations:

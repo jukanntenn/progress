@@ -148,20 +148,25 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY src/ ./src/
 
-# Non-root user + writable /app/data only (spec 14: 非 root 运行).
+# Non-root user + writable /app/data only (spec 14: 非 root 运行). The image
+# runs as whichever uid the deployment maps with `user:` — the owner of the
+# bind-mounted data directory — and never changes what it mounts, so HOME is
+# writable by any uid instead of owned by this one.
 RUN addgroup -S progress && \
     adduser -S -G progress -h /home/progress -s /bin/sh progress && \
-    mkdir -p /app/data /home/progress/.ssh && \
+    mkdir -p /app/data && \
     chown -R progress:progress /app /home/progress && \
-    chmod 700 /home/progress/.ssh
+    chmod 0777 /home/progress
 
 USER progress
 
+# HOME is declared explicitly: a uid without a passwd entry would get `/`.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src \
     TZ=UTC \
     S6_KEEP_ENV=1 \
     CONFIG_FILE=/app/config.toml \
+    HOME=/home/progress \
     VERSION=${VERSION}
 
 # HEALTHCHECK (spec 14): hit the unauthenticated liveness endpoint via the

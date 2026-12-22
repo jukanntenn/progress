@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/architecture/2026-10-03-two-tier-deployments-staging-oect-production-fn.md
-2026-10-03-two-tier-deployments-staging-oect-production-fn.md: e763dbe84cdbe13cc83cd4f65784ed8e3bc1dfec
-2026-10-03-two-tier-deployments-staging-oect-production-fn.zh.md: 1b486d97dd3de3b69d793e7656cf9fbdc8abe1ef
+2026-10-03-two-tier-deployments-staging-oect-production-fn.md: b8148d484266f6d12ddd0e11e910a43f532ae675
+2026-10-03-two-tier-deployments-staging-oect-production-fn.zh.md: 1b2194366c305e0427461ccc9b5c1ccf8666f8f1
