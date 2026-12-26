@@ -1,5 +1,5 @@
 #!/bin/sh
-# FastAPI / uvicorn longrun service (spec 14).
+# FastAPI / uvicorn longrun service.
 #
 # uvicorn is invoked directly (not via `fastapi run`) so the entry point and
 # reload behaviour are explicit. The ASGI module is `progress.api.main:app`

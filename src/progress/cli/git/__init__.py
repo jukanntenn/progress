@@ -1,7 +1,7 @@
-"""Git / GitHub clients used by the CLI tracking pipeline (spec 07).
+"""Git / GitHub clients used by the CLI tracking pipeline.
 
 Sub-modules:
-- :mod:`progress.cli.git.url`    — URL parsing (regex bug fix per spec 07).
+- :mod:`progress.cli.git.url`    — URL parsing (regex bug fix).
 - :mod:`progress.cli.git.local`  — local git via ``asyncio.create_subprocess_exec``.
 - :mod:`progress.cli.git.github` — gidgethub aiohttp wrapper.
 

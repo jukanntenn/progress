@@ -1,6 +1,6 @@
-"""Component tests for the DB layer (spec 03, 15).
+"""Component tests for the DB layer.
 
-Real SQLite tmp file (spec 15). Verifies:
+Real SQLite tmp file. Verifies:
 - init_db creates schema via tortoise migrations
 - config table CRUD via get_config / set_config / get_all_config
 - Report + Batch CRUD
@@ -242,7 +242,7 @@ class TestInternalFieldPreservation:
 
     async def test_first_boot_defaults_used(self) -> None:
         """No existing row → nothing injected; state_home falls back to the
-        model default 'data' (spec 3.6.2 first-deploy boundary)."""
+        model default 'data' (a first deploy has no row yet)."""
         await set_config("core", {"language": "zh-Hans"})
         out = await get_config("core")
         assert out["state_home"] == "data"

@@ -1,8 +1,8 @@
-"""E2E: changelog fetch 404 → run partial, other tracker unaffected (spec 15 §2.6).
+"""E2E: changelog fetch 404 → run partial, other tracker unaffected.
 
 One tracker's URL returns 404 → its status fails, but a second tracker in the
 same config still succeeds. Verifies single-tracker failure does not abort the
-run and errors aggregate to partial (spec changelog §11).
+run and errors aggregate to partial.
 """
 
 from __future__ import annotations

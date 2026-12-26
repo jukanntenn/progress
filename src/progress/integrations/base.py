@@ -34,7 +34,6 @@ class SyncResult:
 class ReportSection:
     """One section produced by an integration.
 
-    Per spec 06:
     - ``title``: human-readable section heading.
     - ``content``: pre-rendered fallback used when template rendering fails.
     - ``payload``: structured fields consumed by the integration's own report
@@ -51,7 +50,7 @@ class ReportSection:
 class RunResult:
     """Unified result of one integration run.
 
-    Per spec 06, the two channels (``reports`` vs ``events``) have different
+    The two channels (``reports`` vs ``events``) have different
     semantics and consumers:
 
     - ``reports`` → ``cli/reports/pipeline``: aggregated render + AI title/
@@ -75,7 +74,7 @@ class RunResult:
 
 @runtime_checkable
 class Integration(Protocol):
-    """Unified integration contract (spec 06).
+    """Unified integration contract.
 
     Five lifecycle hooks with strict responsibilities:
 
@@ -83,7 +82,7 @@ class Integration(Protocol):
     - ``sync`` — config → state reconciliation (upsert + GC). No external fetch.
     - ``run``  — actual work: pull external data + diff against state + AI
       analysis + persist results. ``concurrency`` controls non-AI work; AI
-      calls are serialized by a global semaphore (spec 08, AI_CONCURRENCY=1).
+      calls are serialized by a global semaphore (AI_CONCURRENCY=1).
     - ``build_notification`` — author this integration's aggregated
       notification(s) from the pipeline's per-integration report output
       (``IntegrationReport`` list) plus the integration's own ``RunResult``

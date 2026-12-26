@@ -1,9 +1,9 @@
-"""E2E: proposal status-change notify filter (spec 15 §2.7).
+"""E2E: proposal status-change notify filter.
 
 Two status changes in one incremental run: Draft→Final (notifiable) and
 Draft→Review (not notifiable). Both snapshots are updated, but only the Final
 change is persisted as a report + notified. Verifies the "snapshot update vs
-notification filter separation" (spec proposal §11) — the proposal's key design.
+notification filter separation" — the proposal's key design.
 """
 
 from __future__ import annotations

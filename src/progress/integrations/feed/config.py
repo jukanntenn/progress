@@ -1,8 +1,8 @@
-"""Pydantic config schema for the ``feed`` integration (spec 02 / spec feed §3).
+"""Pydantic config schema for the ``feed`` integration.
 
-Per spec feed §3, the feed integration owns **only** the Miniflux data-source
+The feed integration owns **only** the Miniflux data-source
 credentials. Everything else (DB path, timezone, markpost, AI, notification,
-observability) is shared core infrastructure (spec 02) and lives in ``[core]``.
+observability) is shared core infrastructure and lives in ``[core]``.
 
 Zero-config behaviour: an empty ``base_url`` (the default) degrades the feed
 integration to disabled at ``setup`` time — it logs a warning and ``run``
@@ -17,7 +17,7 @@ from progress.utils.cron import CronExpression
 
 
 class FeedIntegrationConfig(BaseModel):
-    """Top-level config for the ``feed`` integration (spec feed §3)."""
+    """Top-level config for the ``feed`` integration."""
 
     model_config = ConfigDict(
         extra="forbid",

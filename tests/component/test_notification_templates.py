@@ -1,4 +1,4 @@
-"""Snapshot-style tests for notification template output (spec 10).
+"""Snapshot-style tests for notification template output.
 
 Renders each event kind's three channel templates (Feishu card JSON, email HTML,
 console plain text) and asserts the structural elements that must be present to
@@ -35,7 +35,7 @@ def env():
     env = create_environment(_TEMPLATE_DIRS, autoescape=False)
     env.globals.update({"_": _, "ngettext": ngettext, "npgettext": npgettext, "pgettext": pgettext})  # type: ignore
     # Mirror JinjaRenderer._get_env: expose the status single-source lookups so
-    # templates resolve status color/icon/label from one place (spec 10).
+    # templates resolve status color/icon/label from one place.
 
     env.globals.update({"status_color": status_color, "status_icon": status_icon, "status_label": status_label})  # type: ignore
     return env
@@ -296,7 +296,7 @@ class TestDiscoveredRepoEmail:
         # turquoise header bar + NEW badge
         assert "background-color:#14C9C9" in html
         assert "NEW 7" in html
-        # flat layout (spec 10): every repo renders, no [:5] fold, no fake
+        # flat layout: every repo renders, no [:5] fold, no fake
         # "Expand remaining" marker in email (only Feishu keeps a real fold).
         for i in range(7):
             assert f"📦 r{i}" in html
@@ -305,7 +305,7 @@ class TestDiscoveredRepoEmail:
 
 
 class TestFeedCard:
-    """Feishu v2 card for the feed integration (spec feed §8.3.1, v2 redesign)."""
+    """Feishu v2 card for the feed integration."""
 
     def test_card_renders_color_block_feed_grid_with_markpost_cta(self, env) -> None:
         card = json.loads(
@@ -412,7 +412,7 @@ class TestFeedEmail:
 
 
 class TestV2exCard:
-    """High-density v2ex digest (spec v2ex §10): AI summary + per-tab counts +
+    """High-density v2ex digest: AI summary + per-tab counts +
     top posts as bare linked titles (score/replies are internal selection
     signals users don't care about). Takeaways stay in the report — the card
     must never duplicate them."""
@@ -532,7 +532,7 @@ class TestStatusSingleSourceConsistency:
 class TestFlatListNoFakeCollapse:
     """Email/console must render every item flat (no [:5] fold, no decorative
     ``▸ Expand remaining`` marker) — only Feishu keeps a real
-    ``collapsible_panel``. This is the layout fix (spec 10): the ``▸`` marker
+    ``collapsible_panel``. This is the layout fix: the ``▸`` marker
     was a non-interactive lie in email/console since the content was already
     listed below it."""
 

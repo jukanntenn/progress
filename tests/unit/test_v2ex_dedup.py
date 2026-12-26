@@ -1,4 +1,4 @@
-"""Unit tests for v2ex water-mark dedup (spec v2ex §4)."""
+"""Unit tests for v2ex water-mark dedup."""
 
 from __future__ import annotations
 

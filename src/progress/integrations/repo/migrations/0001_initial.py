@@ -49,7 +49,7 @@ class Migration(migrations.Migration):
                 "table": "repositories",
                 "app": "repo",
                 "pk_attr": "id",
-                "table_description": "Tracked GitHub repository with commit/release checkpoints (spec repo §2).",
+                "table_description": "Tracked GitHub repository with commit/release checkpoints.",
             },
             bases=["BaseModel"],
         ),

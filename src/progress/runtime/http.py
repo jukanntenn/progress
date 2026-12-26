@@ -1,8 +1,7 @@
 """http entry: the shared aiohttp session → ``ctx.http``.
 
 Injects ``telemetry``/``telemetryOtel`` to declare the ordering invariant:
-the OTel aiohttp instrumentor must be armed before any session is created
-(spec 04) — previously a comment in a hand-written lifespan, now a
+the OTel aiohttp instrumentor must be armed before any session is created; the inject makes that ordering a
 dependency.
 """
 

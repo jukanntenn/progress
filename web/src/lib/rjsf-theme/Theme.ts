@@ -1,5 +1,5 @@
 /**
- * RJSF theme aggregate (spec 4.2): ``{ templates, widgets }``.
+ * RJSF theme aggregate: ``{ templates, widgets }``.
  */
 
 import { generateTemplates } from './Templates/Templates'

@@ -1,4 +1,4 @@
-"""Core state models (Report, Batch, Config, User) per spec 03."""
+"""Core state models (Report, Batch, Config, User)"""
 
 from progress.db.base import BaseModel
 from progress.db.models.batch import Batch

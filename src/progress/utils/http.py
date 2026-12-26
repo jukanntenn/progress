@@ -1,4 +1,4 @@
-"""aiohttp ClientSession factory + tenacity retry helpers (spec 07).
+"""aiohttp ClientSession factory + tenacity retry helpers.
 
 Each entry point (CLI / API) owns its own session via the async context manager
 below; sessions are never shared across ``asyncio.run`` boundaries.
@@ -6,7 +6,7 @@ below; sessions are never shared across ``asyncio.run`` boundaries.
 Proxy handling: the session is created with ``trust_env=False`` so it (and any
 client sharing the process) never picks up ``HTTP_PROXY``/``HTTPS_PROXY`` env
 vars. Only GitHub traffic needs the configured proxy; that is applied per-
-request via the ``ProxiedGitHubAPI`` adapter (spec 07) which threads a
+request via the ``ProxiedGitHubAPI`` adapter which threads a
 ``proxy=`` kwarg into each ``session.request`` call. Keeping the env var unset
 avoids leaking the GitHub proxy into Feishu/MarkPost/AI/Miniflux traffic.
 """
@@ -45,7 +45,7 @@ async def session_factory(
 ) -> AsyncIterator[aiohttp.ClientSession]:
     """Create an aiohttp.ClientSession bound to the current event loop.
 
-    Per spec 07, the session is closed on exit; never reuse across runs.
+    The session is closed on exit; never reuse across runs.
 
     ``proxy`` is accepted for backwards compatibility but intentionally unused
     here: applying it via env vars (the old approach) forced every HTTP client

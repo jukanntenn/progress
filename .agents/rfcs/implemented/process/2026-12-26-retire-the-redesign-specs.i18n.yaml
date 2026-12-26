@@ -1,0 +1,7 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob
+# hash of each side as of the last confirmed-consistent state. Both
+# languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   hdsh pairing record .agents/rfcs/implemented/process/2026-12-26-retire-the-redesign-specs.md
+2026-12-26-retire-the-redesign-specs.md: d5cf8aff6d5f01fd83a84e7b8b2faca9d8e2dcad
+2026-12-26-retire-the-redesign-specs.zh.md: 433bc0bc065cac1d14cc650bcd2f2aaa09ee0d8f

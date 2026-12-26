@@ -1,11 +1,10 @@
-"""Tortoise state models for the ``proposal`` integration (spec 03 / spec proposal §2).
+"""Tortoise state models for the ``proposal`` integration.
 
 - :class:`ProposalTrackerState` — one row per enabled proposal kind (``eip``,
   ``erc``, ``pep``, …). Carries the git commit checkpoint (NOT a proposal
-  number — incremental detection is git-diff based per spec proposal §2).
+  number — incremental detection is git-diff based).
 - :class:`Proposal` — one row per discovered proposal. FK to its tracker;
   ``on_delete=CASCADE`` so removing a kind from config drops its proposals
-  (spec proposal §2).
 """
 
 from __future__ import annotations
@@ -23,7 +22,6 @@ class ProposalTrackerState(BaseModel):
 
     ``last_seen_commit`` is a git commit hash (not a proposal number) — the
     incremental detection compares HEAD against this hash via ``git diff``
-    (spec proposal §2).
     """
 
     id = fields.IntField(primary_key=True)
@@ -42,7 +40,7 @@ class ProposalTrackerState(BaseModel):
 
 
 class Proposal(BaseModel):
-    """A single tracked proposal (spec proposal §2)."""
+    """A single tracked proposal."""
 
     id = fields.IntField(primary_key=True)
     tracker: fields.ForeignKeyRelation = fields.ForeignKeyField(

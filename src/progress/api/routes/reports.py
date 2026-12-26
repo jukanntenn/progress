@@ -1,4 +1,4 @@
-"""Report endpoints (spec 12).
+"""Report endpoints.
 
 Read-only against the ``reports`` table:
 
@@ -6,7 +6,7 @@ Read-only against the ``reports`` table:
 - ``GET /api/v1/reports/{id}`` — single report detail, with rendered HTML.
 - ``GET /api/v1/reports/{id}/raw`` — raw markdown body.
 
-Per spec 12, every response declares a ``response_model`` so OpenAPI is the
+Every response declares a ``response_model`` so OpenAPI is the
 single source of truth for the frontend types. Rate limiting is wired through
 the shared ``limiter`` instance registered by :mod:`progress.api.routes`.
 """
@@ -70,7 +70,7 @@ async def list_reports(
 )
 @limiter.limit("120 per minute")
 async def get_report(request: Request, report_id: int) -> ReportDetail:
-    """Single report detail with rendered HTML (spec 12)."""
+    """Single report detail with rendered HTML."""
     row = await Report.get_or_none(id=report_id)
     if row is None:
         raise HTTPException(status_code=404, detail=f"report {report_id} not found")
@@ -87,7 +87,7 @@ async def get_report(request: Request, report_id: int) -> ReportDetail:
 )
 @limiter.limit("120 per minute")
 async def get_report_raw(request: Request, report_id: int) -> RawMarkdownResponse:
-    """Raw markdown body for the report (spec 12)."""
+    """Raw markdown body for the report."""
     row = await Report.get_or_none(id=report_id)
     if row is None:
         raise HTTPException(status_code=404, detail=f"report {report_id} not found")

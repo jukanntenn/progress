@@ -20,8 +20,6 @@
 | 镜像依赖 | 新镜像已包含 OTel/sentry-sdk 依赖 | 见 §3 构建步骤（Dockerfile 在构建时从 `uv.lock` 重新生成 requirements） |
 | Ansible Vault | 本会话已解锁 avpm keyring（`avpm unlock`）；vault-id 为 `progress-test` / `progress-prod` | 见 §2 |
 
-> 提示：验收阶段已用 DSN `http://98f360b91ad9474d9144c44327913cf0@192.168.5.50:8770/2`（project_id=2）验证过端到端投递（HTTP 200）。生产可直接复用该项目，或新建独立项目。
-
 ---
 
 ## 1. 准备 Bugsink 项目与 DSN
@@ -32,7 +30,6 @@
    http://<public-key>@192.168.5.50:8770/<project-id>
    ```
    记下完整 DSN（含公钥与 project-id），后续作为 secret 注入。
-3. （可选）清理验收期间遗留的测试事件：在 project 2 中 resolve/delete 以下 event_id： `58210c809fdf426d8b28f5d262e2cb0d`、`98db4309a3b34feab782f3081fe1084b`、`db107e65b17546d9873aa0e825e90e43`、`c9fd1ee92ea3451d948954fd94756ce0`、`e5e9f9ba69a14d8eb9eee53ab729ae22`、`3fd42583bdd242b2a347946ac4b4e03c`。
 
 ---
 
@@ -111,12 +108,14 @@ environment = "production"
 
 ## 3. 构建并推送镜像
 
+构建流程即 [deployment.zh.md](deployment.zh.md#building-the-image) 的流程：
+
 ```bash
 # build + push to 192.168.5.200:5001 (the production tag is :main)
 uv run python docker/build.py --push
 ```
 
-确认推送成功（镜像 `192.168.5.200:5001/progress:main` 已更新）。Dockerfile 会在构建阶段执行 `uv export …`，新依赖（opentelemetry-*、sentry-sdk）随之固化进镜像。
+Dockerfile 会在构建阶段执行 `uv export …`，遥测依赖（opentelemetry-*、sentry-sdk）随之固化进镜像。
 
 ---
 
@@ -126,7 +125,7 @@ uv run python docker/build.py --push
 ansible-playbook devops/ansible/main.yml -e target=prod
 ```
 
-playbook 会：渲染 compose → `pull: always` 拉取新镜像 → 重建容器。容器内 s6-overlay 拉起 Caddy 与 FastAPI 服务；调度由进程内调度器执行（`schedule.cron` / `PROGRESS_SCHEDULE_CRON`，当前为 `30 8,22 * * *`）。
+playbook 即 [deployment.zh.md](deployment.zh.md#ansible-automation) 的那套：渲染 compose → `pull: always` 拉取新镜像 → 重建容器。调度在进程内执行（`core.schedule.cron` / `PROGRESS_SCHEDULE_CRON`）。
 
 ---
 
@@ -136,9 +135,9 @@ playbook 会：渲染 compose → `pull: always` 拉取新镜像 → 重建容�
 
 ### 5.1 启动日志确认初始化成功
 ```bash
-docker compose logs app 2>&1 | grep -iE "Bugsink error reporting enabled|telemetry"
+docker compose logs progress 2>&1 | grep -iE "bugsink|telemetry"
 ```
-期望看到 `Bugsink error reporting enabled (environment=prod)`。无报错即 `sentry-sdk` 初始化成功。
+健康启动对 Bugsink 是安静的：DSN 为空时记录 `bugsink dsn empty; error reporting disabled`，初始化失败时记录 `bugsink initialization failed`——两者都不出现即说明 `sentry-sdk` 初始化成功。
 
 ### 5.2 遥测文件已生成（文件模式）
 ```bash
@@ -176,8 +175,11 @@ docker exec progress tail -n 20 /app/data/logs/progress.log
 期望 JSON 日志行带 `"trace_id": "…", "span_id": "…"` 字段。
 
 ### 5.6 Bugsink 收到事件
-- 等待一次真实的 check 报错（若有），或临时制造一个：在容器内 `python -c "import sentry_sdk; ..."` 仅限排障；
-- 更稳妥：到 Bugsink 项目页查看是否出现新 issue；本次验收已用独立 envelope 与 sentry-sdk 两条路径确认 HTTP 200。
+不等真实报错也可验证投递：在容器内用同一 DSN 发送一条测试事件，然后到 Bugsink 项目页查看新 issue：
+
+```bash
+docker exec progress python -c "import sentry_sdk; sentry_sdk.init('http://<public-key>@192.168.5.50:8770/<project-id>'); sentry_sdk.capture_message('rollout-verify')"
+```
 
 ---
 
@@ -228,7 +230,7 @@ docker exec progress tail -n 20 /app/data/logs/progress.log
 
 | 现象 | 排查 |
 |---|---|
-| `data/observability/` 无文件 | OTel 始终开启，文件应自动生成；`docker compose logs app` 查看是否有 instrumentation 警告；确认 `/app/data/` 卷已挂载 |
+| `data/observability/` 无文件 | OTel 始终开启，文件应自动生成；`docker compose logs progress` 查看是否有 instrumentation 警告；确认 `/app/data/` 卷已挂载 |
 | traces.jsonl 为空 / span 缺失 | API 路径：发一个 HTTP 请求即可生成；CLI 路径：需等 cron 或手动 `progress run`（短驻进程在退出时 force_flush） |
 | Bugsink 收不到事件 | 确认 DSN 非空（`docker exec progress python3 -c "..."` 查 DB config）；在生产机 `curl` 验证连通；确认 DSN 公钥与 project-id 正确；查 Bugsink 是否返回 429（配额）；查 `progress.log` 是否有 `bugsink dsn empty` 警告 |
 | 日志里 `trace_id` 为空 | 正常——表示当前不在 span 上下文中；在 `progress run` 运行期间的业务日志应有值 |
@@ -243,7 +245,7 @@ docker exec progress tail -n 20 /app/data/logs/progress.log
 - [ ] §2 compose 模板已加 env，代码/模板改动已提交
 - [ ] §3 镜像已 `--push` 成功
 - [ ] §4 Ansible 部署完成、容器已重建
-- [ ] §5.1 启动日志出现 `Bugsink error reporting enabled`
+- [ ] §5.1 启动日志无 Bugsink 警告
 - [ ] §5.2 遥测文件已生成
 - [ ] §5.3 一次 check 后 traces 含完整 span 树
 - [ ] §5.6 Bugsink 收到事件

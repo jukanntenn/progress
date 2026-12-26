@@ -8,7 +8,7 @@ Status: implemented
 
 GitHub token 随带鉴权的克隆 URL（`https://x-access-token:<token>@github.com/…`）一起传递，并以明文到达了四个 sink。`clone()` 每次首次克隆都把该 URL 以 DEBUG 级别写进 `progress.log`。克隆失败时抛出的 `CommandException` 引用了完整命令行，repo 集成又把它记为 warning：进文件、进控制台，在 OTLP 模式下还进远端日志库。同一个异常穿过了一个 span，被记录为 exception 事件并写进 status。经 `report_severe` 上报时，它的消息原样穿过了 Bugsink 的 `before_send` 钩子。
 
-[密钥脱敏](../../../../specs/redesign/04-observability.md) 只覆盖一种形态：密钥名下的值，或恰好整个就是带凭据 URL 的字符串。嵌在一句话里的带凭据 URL 被直接放行，标准库记录带着未脱敏的属性进入 OTel 日志信号，spec 04 要求的 span 属性过滤没有任何实现，而且端口不是数字时 URL 检查会抛出 `ValueError`。
+redesign 的密钥脱敏设计只覆盖一种形态：密钥名下的值，或恰好整个就是带凭据 URL 的字符串。嵌在一句话里的带凭据 URL 被直接放行，标准库记录带着未脱敏的属性进入 OTel 日志信号，该设计要求的 span 属性过滤没有任何实现，而且端口不是数字时 URL 检查会抛出 `ValueError`。
 
 ## Decision
 
@@ -34,7 +34,7 @@ GitHub token 随带鉴权的克隆 URL（`https://x-access-token:<token>@github.
 
 **只保留 structlog 链里已有的那道脱敏。** 败因：它运行在生产者一侧，所以到达 `OtelLogHandler` 的标准库记录与穿过 span 的异常都会绕过它——正是这次泄漏用到的两条路径。
 
-**用 askpass 或 credential helper 取代把 token 放进 URL。** 推迟，未否决：它还能让 token 在 git 运行期间不出现在进程列表里，但它会改变每次克隆的鉴权方式（[spec 07](../../../../specs/redesign/07-git-http-clients.md)），而已记录的泄漏不需要它就能堵住。
+**用 askpass 或 credential helper 取代把 token 放进 URL。** 推迟，未否决：它还能让 token 在 git 运行期间不出现在进程列表里，但它会改变每次克隆的鉴权方式（redesign 的 git 客户端规范），而已记录的泄漏不需要它就能堵住。
 
 **服务端脱敏。** 败因：Bugsink 不做服务端脱敏，而 collector 侧的处理器只能看到到达 collector 的数据——`progress.log`、控制台与 JSON-Lines 文件都不在其中。
 

@@ -1,4 +1,4 @@
-"""Unit tests for the Miniflux client entry parsing (spec feed §9.3).
+"""Unit tests for the Miniflux client entry parsing.
 
 Covers the pure parsing helpers in :mod:`progress.integrations.feed.client`.
 The async bridge (``sync_to_async``) is exercised in the component tests with a

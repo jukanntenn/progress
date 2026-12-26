@@ -1,7 +1,7 @@
-"""Repo integration business logic (spec 06 / spec repo).
+"""Repo integration business logic.
 
 The tracker owns the four lifecycle hooks defined by the :class:`Integration`
-protocol (spec repo §4):
+protocol:
 
 - :meth:`setup` — receives :class:`Components` (cfg + aiohttp session) and
   loads the ``section="repo"`` plugin config.
@@ -13,7 +13,7 @@ protocol (spec repo §4):
   (→ notifications dispatcher).
 - :meth:`teardown` — releases references; aiohttp session is owned by lifespan.
 
-Per spec 02 zero-config: empty GitHub token still runs sync (no GitHub API
+Zero-config: empty GitHub token still runs sync (no GitHub API
 needed) but skips release tracking and owner discovery.
 """
 
@@ -128,9 +128,7 @@ class RepoIntegration:
                 report_severe(e)
                 self._gh = None
         else:
-            logger.warning(
-                "github.gh_token not set; release tracking and owner discovery disabled (spec 02 zero-config)"
-            )
+            logger.warning("github.gh_token not set; release tracking and owner discovery disabled (zero-config)")
 
     async def sync(self) -> SyncResult:
         result = SyncResult()
@@ -699,7 +697,7 @@ class RepoIntegration:
         result: RunResult,
         reports: list[IntegrationReport],
     ) -> list[NotificationEvent]:
-        """Author the repo integration's notifications (spec 10).
+        """Author the repo integration's notifications.
 
         Up to two notifications per run, one per report type:
 

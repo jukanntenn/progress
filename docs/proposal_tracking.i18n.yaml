@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record docs/proposal_tracking.md
-proposal_tracking.md: 3fb4022f4cb7b3028890b2dd947d92694fa3c25f
-proposal_tracking.zh.md: 9b34ec05785c5c75decefc94fd671af3786e7ea9
+proposal_tracking.md: 37e2c68ef40831775e43c5e83dfbcfac1b62a4a2
+proposal_tracking.zh.md: 65f8de560665ec5dfcae10ac1cf8942ba7fcf140

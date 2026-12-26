@@ -1,4 +1,4 @@
-"""Unit tests for v2ex global top-K ranking (spec v2ex §7)."""
+"""Unit tests for v2ex global top-K ranking."""
 
 from __future__ import annotations
 

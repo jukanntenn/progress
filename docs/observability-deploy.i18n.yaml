@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record docs/observability-deploy.md
-observability-deploy.md: 2f4c3b50f1b29c891da141dd9d545dd20e322c3a
-observability-deploy.zh.md: 395178642dea29f1c64fd2c366c06b81318d29ae
+observability-deploy.md: dcad16dd3dbfebd33a7b630546e2410a1fd84c4f
+observability-deploy.zh.md: 62acdcb4bb080ec2330c3bcefcfec59fb76d7681

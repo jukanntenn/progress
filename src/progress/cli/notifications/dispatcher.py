@@ -1,9 +1,9 @@
-"""Notification dispatcher (spec 10).
+"""Notification dispatcher.
 
 The dispatcher orchestrates: for each event, look up which channels should
 receive it, render a per-channel payload, then concurrently ``send`` via
 ``asyncio.gather``. Failures are collected into ``DispatchOutcome`` rather
-than silently swallowed (per spec 10's mandate to fix the legacy
+than silently swallowed (per 's mandate to fix the legacy
 ``fail_silently=True`` default).
 """
 

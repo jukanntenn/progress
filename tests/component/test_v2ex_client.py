@@ -1,4 +1,4 @@
-"""Component tests for the V2EX HTTP client (spec v2ex §3/§8, test decisions).
+"""Component tests for the V2EX HTTP client.
 
 pytest-httpserver serves local HTML; ``base_url`` points at it. Covers:
 - fetch_tab / fetch_topic_body happy path

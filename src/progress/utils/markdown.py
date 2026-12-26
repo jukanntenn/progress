@@ -1,10 +1,10 @@
-"""Markdown → HTML rendering with nh3 sanitize (spec 09).
+"""Markdown → HTML rendering with nh3 sanitize.
 
 ``markdown-it-py`` parses CommonMark with ``html=True`` (so AI-generated inline
 HTML survives the parser), then ``nh3.clean`` enforces an allowlist so the
 result is safe to inject into Jinja2 templates via ``|safe`` (after sanitize).
 
-``bleach`` is deprecated (2026-06-05) and explicitly avoided per spec 09.
+``bleach`` is deprecated (2026-06-05) and explicitly avoided
 """
 
 from __future__ import annotations

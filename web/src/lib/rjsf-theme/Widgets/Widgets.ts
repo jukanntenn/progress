@@ -1,7 +1,7 @@
 /**
  * RJSF base-ui theme widgets.
  *
- * 6 widgets per the config-system redesign spec 4.2, plus the password widget
+ * 6 widgets, plus the password widget
  * (format:"password" → PasswordWidget with the eye toggle) wired through the
  * theme so every SecretStr field gets browser-native masking + reveal.
  */

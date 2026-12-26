@@ -1,4 +1,4 @@
-"""Bugsink error reporting through sentry-sdk (spec 04).
+"""Bugsink error reporting through sentry-sdk.
 
 Bugsink receives error events only: ``traces_sample_rate=0`` keeps Sentry's
 own trace plumbing out of OTel's way, and every event passes through

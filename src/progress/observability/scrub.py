@@ -1,4 +1,4 @@
-"""Secret redaction shared by every telemetry sink (spec 04).
+"""Secret redaction shared by every telemetry sink.
 
 One helper serves the Sentry ``before_send`` hook, the structlog event dict
 processor, the OTel log bridge and business-event attributes. It is recursive

@@ -3,14 +3,14 @@
  *
  * - Renders the section schema with the base-ui theme + AJV8 validator.
  * - Builds the uiSchema: ``ui:emptyValue: ""`` on every ``format: password``
- *   field (spec 7.2), and hides the built-in submit button (the page header's
+ *   field, and hides the built-in submit button (the page header's
  *   Save button drives ``Form.submit()``).
  * - Computes group labels (root + nested objects) from the schema for the
- *   ObjectFieldTemplate cards (spec 4.4 layout).
+ *   ObjectFieldTemplate cards.
  * - Exposes ``liveData`` via onChange so the page can compute dirty state
- *   against the initial (default-merged) data (spec 4.9).
+ *   against the initial (default-merged) data.
  * - Accepts ``extraErrors`` (parsed backend 422) to surface server-side
- *   validation at field level (spec 4.10).
+ *   validation at field level.
  */
 
 import { forwardRef, useMemo } from 'react'

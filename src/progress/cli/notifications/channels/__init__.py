@@ -1,4 +1,4 @@
-"""Notification channel implementations (spec 10)."""
+"""Notification channel implementations."""
 
 from __future__ import annotations
 

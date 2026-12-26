@@ -1,4 +1,4 @@
-"""E2E: repo integration incremental commit diff (spec 15 §2.5).
+"""E2E: repo integration incremental commit diff.
 
 Second run pushes a new commit: diff analysis runs, commit_count=1, the commit
 checkpoint advances past the first-run HEAD. Verifies the incremental diff path

@@ -1,6 +1,6 @@
 """Unit tests for the proposal ``_normalize_status`` observability wrapper.
 
-The wrapper (spec proposal §10.4 + observability hardening) emits a warning log
+The wrapper emits a warning log
 and a ``progress.proposal.status_unknown`` business event whenever
 :func:`normalize` falls through to ``unknown``, so a silent parse failure (e.g.
 the RST title-with-colon bug) is never invisible to operators.

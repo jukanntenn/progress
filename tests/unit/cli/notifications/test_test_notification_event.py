@@ -1,4 +1,4 @@
-"""Unit tests for ``TestNotificationEvent`` rendering (feature 6).
+"""Unit tests for ``TestNotificationEvent`` rendering.
 
 The HTTP endpoint and locale middleware are covered in
 ``tests/component/test_config_notifications.py`` and

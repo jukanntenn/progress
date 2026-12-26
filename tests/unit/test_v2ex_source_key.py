@@ -1,4 +1,4 @@
-"""Unit tests for v2ex source-key encoding (spec v2ex §4)."""
+"""Unit tests for v2ex source-key encoding."""
 
 from __future__ import annotations
 

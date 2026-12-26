@@ -1,4 +1,4 @@
-"""Unit tests for the API LocaleMiddleware (Feature 7)."""
+"""Unit tests for the API LocaleMiddleware."""
 
 from __future__ import annotations
 

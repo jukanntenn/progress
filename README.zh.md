@@ -6,7 +6,7 @@
 
 **追踪多个仓库的代码变更，运行 AI（人工智能）分析，为你关注的开源项目交付进展报告。**
 
-[![CI](https://github.com/jukanntenn/progress/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jukanntenn/progress/actions/workflows/ci.yml) [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker)](https://www.docker.com/) [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi)](https://fastapi.tiangolo.com/) [![Vite](https://img.shields.io/badge/Vite-React%2019-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
+[![CI](https://github.com/jukanntenn/progress/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jukanntenn/progress/actions/workflows/ci.yml) [![Python](https://img.shields.io/badge/Python-3.13+-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker)](https://www.docker.com/) [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi)](https://fastapi.tiangolo.com/) [![Vite](https://img.shields.io/badge/Vite-React%2019-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 
 </div>
 
@@ -23,7 +23,7 @@
 - 🌐 **Web 面板**：浏览聚合报告、通过 UI 在线编辑配置，并经 RSS 订阅
 - 🔭 **可观测性**：结构化日志、OpenTelemetry 链路追踪，并通过 [Bugsink](https://www.bugsink.com/) 采集错误
 - 🌍 **国际化**：经 Babel 提取的消息目录（英文 + 简体中文）
-- 🐳 **单容器部署**：一个加固镜像（Caddy + FastAPI + Vite SPA，由 s6-overlay 托管并内置 supercronic 调度器），一分钟内即可就绪
+- 🐳 **单容器部署**：一个加固镜像（Caddy + FastAPI + Vite SPA，由 s6-overlay 托管，调度在进程内执行），一分钟内即可就绪
 
 ## 工作原理
 
@@ -82,7 +82,9 @@
    docker compose logs -f
    ```
 
-设置 `PROGRESS_SCHEDULE_CRON` 后，Progress 会在启动时运行一次流水线，随后按给定的 cron 计划执行。不设置该变量时，可用 `docker compose exec progress progress run` 手动驱动运行。
+   设置 `core.schedule.cron` 后，Progress 在容器内按该 cron 计划运行流水线；该字段为空时采用容器回退 `PROGRESS_SCHEDULE_CRON`。两者都未设置时不做定时运行——可用 `docker compose exec progress progress run` 手动驱动。
+
+   首次启动会创建初始超级用户：在种子中设置 `core.auth.initial_admin_password`，或从 `docker compose logs` 读取随机生成的密码（只记录一次）——见 [docs/users.md](docs/users.zh.md)。
 
 <a id="configuration"></a>
 
@@ -91,7 +93,7 @@
 Progress 采用**双文件**配置模型：
 
 - **`config.toml`**（Ansible 级）：仅承载基础设施，目前只有 `state_home`（`progress.db`、日志和克隆仓库都存放在这里）。参见 `config.example.toml`。
-- **`config.db.toml`**（数据库种子）：应用配置，启动时导入数据库。复制 `config.example.db.toml` 作为种子。首次运行后**数据库即为真源**：日常设置通过 **Web UI**（`/config` 页面）或 API（`PUT /api/v1/config/{section}`）修改，也可以编辑 `config.db.toml` 后重启，导入数据库尚不持有的键。
+- **`config.db.toml`**（数据库种子）：应用配置，启动时导入数据库。复制 `config.example.db.toml` 作为种子。首次运行后**数据库即为真源**：日常设置通过 **Web UI**（`/settings/config` 页面）或 API（`PUT /api/v1/config/{section}`）修改，也可以编辑 `config.db.toml` 后重启，导入数据库尚不持有的键。
 
 优先级：**环境变量（`PROGRESS_` 前缀）> 数据库 > 种子（`config.db.toml`）> 代码默认值**；种子只填充数据库尚不持有的键。凭据缺失（`gh_token`、`api_key`）会优雅降级：受影响的集成被禁用并发出告警，而不是崩溃（零配置）。
 
@@ -134,15 +136,15 @@ PROGRESS_STATE_HOME="/app/data"
 
 ## Web 服务
 
-容器在 `5000` 端口暴露 Web UI 与 JSON API：
+容器在 `5000` 端口暴露 Web UI 与 JSON API。UI 与 `/api/v1/*` API 需要登录；`/healthz`、`/readyz` 与 `/api/v1/rss` 无需认证即可访问：
 
 | 路径                           | 说明                                    |
 | ------------------------------ | --------------------------------------- |
 | `/healthz`、`/readyz`          | 存活/就绪探针（k8s 风格）               |
 | `/reports`                     | 聚合报告浏览器（根路径 `/` 重定向到此） |
 | `/reports/:id`                 | 单条报告的完整内容                      |
-| `/integrations`                | 各集成的状态概览                        |
-| `/config`                      | 在线配置编辑器（写入数据库）            |
+| `/settings/integrations`       | 各集成的状态概览                        |
+| `/settings/config`             | 在线配置编辑器（写入数据库）            |
 | `/api/v1/version`              | 构建/版本信息（JSON）                   |
 | `/api/v1/reports`              | 报告列表与详情（JSON）                  |
 | `/api/v1/integrations`         | 集成状态（JSON）                        |
@@ -153,7 +155,7 @@ PROGRESS_STATE_HOME="/app/data"
 
 ## 开发
 
-参见 [docs/development.md](docs/development.zh.md)。环境要求：Python 3.12+ 搭配 [uv](https://github.com/astral-sh/uv)，前端为 Node 22+ 搭配 [pnpm](https://pnpm.io/) 11+。
+参见 [docs/development.md](docs/development.zh.md)。环境要求：Python 3.13+ 搭配 [uv](https://github.com/astral-sh/uv)，前端为 Node 22+ 搭配 [pnpm](https://pnpm.io/) 11+。
 
 质量门禁（在本地运行与 CI 相同的检查）：
 
@@ -166,4 +168,4 @@ uv run pytest -m "not e2e or (e2e and not feed)"
 cd web && pnpm install && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
-更多文档见 [`docs/`](docs/)：[config.md](docs/config.zh.md)、[database.md](docs/database.zh.md)、[deployment.md](docs/deployment.zh.md)、[development.md](docs/development.zh.md)、[observability.md](docs/observability.zh.md)、[testing.md](docs/testing.zh.md)。
+更多文档见 [`docs/`](docs/)：[architecture.md](docs/architecture.zh.md)、[config.md](docs/config.zh.md)、[database.md](docs/database.zh.md)、[deployment.md](docs/deployment.zh.md)、[development.md](docs/development.zh.md)、[monitoring.md](docs/monitoring.zh.md)、[observability.md](docs/observability.zh.md)、[testing.md](docs/testing.zh.md)、[users.md](docs/users.zh.md)。

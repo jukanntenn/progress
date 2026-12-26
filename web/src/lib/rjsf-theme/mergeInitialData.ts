@@ -2,7 +2,7 @@
  * Default-merge server config data against its JSON Schema so the form's
  * initial formData and the dirty baseline are identical. RJSF fills schema
  * defaults into missing keys; comparing raw GET data against merged formData
- * would falsely flag "unsaved changes" on load (spec 4.9, decision D3).
+ * would falsely flag "unsaved changes" on load.
  */
 
 import type { RJSFSchema } from '@rjsf/utils'

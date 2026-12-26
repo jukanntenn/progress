@@ -1,4 +1,4 @@
-"""API tests for the test-notification endpoint (Feature 7)."""
+"""API tests for the test-notification endpoint."""
 
 from __future__ import annotations
 

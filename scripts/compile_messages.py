@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Compile .po catalogs to .mo binaries using Babel's API (spec 11).
+"""Compile .po catalogs to .mo binaries using Babel's API.
 
 Why not ``pybabel compile``?
 ----------------------------
 The CLI infers the locale from the directory name and calls
 ``Locale.parse(name)``, which rejects BCP-47 lowercase names like ``zh-hans``
-(spec 11 mandates lowercase). Calling ``babel.messages.mofile.write_mo``
+(mandates lowercase). Calling ``babel.messages.mofile.write_mo``
 directly with ``locale=None`` sidesteps the parse step while producing the
 exact same .mo format that ``gettext.GNUTranslations`` loads at runtime.
 

@@ -11,7 +11,7 @@ _ISO_FORMATS: tuple[str, ...] = (
 
 
 def parse_created_at(value: str | None) -> datetime | None:
-    """Parse a GitHub ``created_at`` timestamp into a UTC datetime (spec repo §7.2)."""
+    """Parse a GitHub ``created_at`` timestamp into a UTC datetime."""
     if not value:
         return None
     for fmt in _ISO_FORMATS:

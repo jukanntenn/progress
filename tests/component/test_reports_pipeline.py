@@ -1,11 +1,11 @@
-"""Component tests for the reports pipeline (spec 09, 15).
+"""Component tests for the reports pipeline.
 
 Real SQLite tmp file. Mocks the MarkPost service via unittest.mock.
 Tests each stage (collect_outcome → render_sections → render_aggregated →
 generate_title_summary → inject_summary → persist → publish_batches) and the
 orchestrating ``run`` function.
 
-Per the new spec 09:
+Per the new:
 - ``collect_outcome`` returns one ``ReportContext`` per integration that
   produced reports (not a single context).
 - ``inject_summary`` prepends the AI summary to ``aggregated`` before persist.
@@ -203,7 +203,7 @@ class TestRenderAggregated:
         assert "vitejs/vite" in out
 
     def test_repo_new_excludes_indicator(self) -> None:
-        """Feature 3: repo_new aggregated output has no status indicator."""
+        """repo_new aggregated output has no status indicator."""
         ctx = ReportContext(
             outcome=RunOutcome(),
             integration_name="repo",
@@ -227,7 +227,7 @@ class TestRenderAggregated:
         assert "仓库明细" not in out
 
     def test_repo_new_excludes_owner_heading(self) -> None:
-        """Feature 3: repo_new section heading removed (owner implicit in repo name)."""
+        """repo_new output has no section heading (owner implicit in repo name)."""
         ctx = ReportContext(
             outcome=RunOutcome(),
             integration_name="repo",
@@ -248,7 +248,7 @@ class TestRenderAggregated:
         assert "下发现的仓库" not in out
 
     def test_repo_update_retains_indicator(self) -> None:
-        """Feature 3 regression: repo_update still shows status indicator."""
+        """repo_update still shows status indicator."""
         ctx = ReportContext(
             outcome=RunOutcome(),
             integration_name="repo",
@@ -269,7 +269,7 @@ class TestRenderAggregated:
         assert "Repository details" in out
 
     def test_repo_new_multi_owner_preserves_all_repos(self) -> None:
-        """Feature 3: removing heading does not drop repos from different owners."""
+        """The missing heading does not drop repos from different owners."""
         ctx = ReportContext(
             outcome=RunOutcome(),
             integration_name="repo",
@@ -299,7 +299,7 @@ class TestRenderAggregated:
         assert "google/guava" in out
 
     def test_release_br_spacing_multiple_releases(self) -> None:
-        """Feature 4: <br> appears before 2nd and 3rd release, not before 1st."""
+        """<br> appears before 2nd and 3rd release, not before 1st."""
         releases = [
             {"name": "v1.0", "tag": "v1.0", "notes_html": "", "ai_summary": "", "ai_detail": ""},
             {"name": "v2.0", "tag": "v2.0", "notes_html": "", "ai_summary": "", "ai_detail": ""},
@@ -344,7 +344,7 @@ class TestRenderAggregated:
         assert out.count("<br>") == 2
 
     def test_release_br_spacing_single_release(self) -> None:
-        """Feature 4: single release produces no <br> spacing."""
+        """Single release produces no <br> spacing."""
         ctx = ReportContext(
             outcome=RunOutcome(),
             integration_name="repo",
@@ -385,7 +385,7 @@ class TestRenderAggregated:
         assert "<br>" not in out
 
     def test_release_truncation_i18n_chinese(self) -> None:
-        """Feature 4: truncated release message shows total and is translated to Chinese."""
+        """Truncated release message shows total and is translated to Chinese."""
 
         set_locale("zh-hans")
         try:
@@ -433,7 +433,7 @@ class TestRenderAggregated:
         finally:
             set_locale("en")
 
-    """Spec 09 — restored summary prepend."""
+    """Summary prepend."""
 
     def test_summary_prepended(self) -> None:
         result = inject_summary("body", "Overview text")

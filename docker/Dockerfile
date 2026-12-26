@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Progress container image (spec 14)
+# Progress container image
 #
 # 2-process architecture: Caddy (static SPA + reverse proxy) + FastAPI/uvicorn.
 # Non-root, hardened, no node runtime, no AI CLIs. Multi-stage build:
@@ -30,10 +30,10 @@ COPY src/ ./src/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv pip install --system --no-deps .
 
-# Compile .po -> .mo (spec 11). Uses Babel's Python API (write_mo) directly
+# Compile .po -> .mo. Uses Babel's Python API (write_mo) directly
 # instead of `pybabel compile` because the CLI infers the locale from the
-# directory name and rejects BCP-47 lowercase (zh-hans), while spec 11
-# mandates lowercase directory names. The Python API with locale=None
+# directory name and rejects BCP-47 lowercase (zh-hans), while the
+# catalogs use lowercase directory names. The Python API with locale=None
 # produces the same .mo format that gettext.GNUTranslations loads at runtime.
 COPY scripts/compile_messages.py /tmp/compile_messages.py
 RUN python /tmp/compile_messages.py /app/src/progress/locales progress || \
@@ -74,7 +74,7 @@ LABEL org.opencontainers.image.title="progress" \
 
 # Runtime packages: git/ssh for repo operations, curl for healthcheck,
 # ca-certificates/tzdata for TLS + timezones, github-cli for `gh repo clone`.
-# NO nodejs/npm (Vite produces static files), NO claude/codex CLI (spec 14).
+# NO nodejs/npm (Vite produces static files), NO claude/codex CLI.
 RUN apk add --no-cache \
     git \
     openssh-client \
@@ -83,7 +83,7 @@ RUN apk add --no-cache \
     tzdata \
     github-cli
 
-# Caddy binary with mandatory SHA512 verification (spec 14 hardening).
+# Caddy binary with mandatory SHA512 verification (hardening).
 # Caddy's ``caddy_<version>_checksums.txt`` ships SHA512 digests (128 hex), so
 # the check uses ``sha512sum``. The expected hash is resolved in priority order:
 #   1. --build-arg CADDY_SHA512=<hash>  (explicit pin, highest priority)
@@ -108,7 +108,7 @@ RUN CADDY_TARBALL="caddy_${CADDY_VERSION##v}_linux_${TARGETARCH}.tar.gz" && \
     rm /tmp/caddy.tar.gz /tmp/caddy_checksums.txt
 
 # s6-overlay v3 for process supervision, with SHA256 verification against the
-# release's per-asset .sha256 (spec 14 hardening). The arch tarball keeps its
+# release's per-asset .sha256 (hardening). The arch tarball keeps its
 # release file name so ``sha256sum -c`` (run from /tmp) matches the digest file,
 # which records a bare ``s6-overlay-<arch>.tar.xz`` name.
 RUN S6_ARCH=$(case "${TARGETARCH}" in amd64) echo "x86_64" ;; arm64) echo "aarch64" ;; esac) && \
@@ -148,7 +148,7 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY src/ ./src/
 
-# Non-root user + writable /app/data only (spec 14: 非 root 运行). The image
+# Non-root user + writable /app/data only (非 root 运行). The image
 # runs as whichever uid the deployment maps with `user:` — the owner of the
 # bind-mounted data directory — and never changes what it mounts, so HOME is
 # writable by any uid instead of owned by this one.
@@ -169,7 +169,7 @@ ENV PYTHONUNBUFFERED=1 \
     HOME=/home/progress \
     VERSION=${VERSION}
 
-# HEALTHCHECK (spec 14): hit the unauthenticated liveness endpoint via the
+# HEALTHCHECK: hit the unauthenticated liveness endpoint via the
 # public Caddy port. Caddy reverse-proxies /healthz to FastAPI; a 200 means
 # both the Caddy and FastAPI processes are up and wired.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

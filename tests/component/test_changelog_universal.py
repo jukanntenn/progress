@@ -1,4 +1,4 @@
-"""Component tests for the UniversalChangelogParser (Feature 6).
+"""Component tests for the UniversalChangelogParser.
 
 Verifies the deterministic-first chain and the AI fallback that learns a
 reusable rule:

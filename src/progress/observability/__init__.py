@@ -1,4 +1,4 @@
-"""Observability facade (spec 04).
+"""Observability facade.
 
 Call sites import from here: ``report_severe``, ``observe_span``,
 ``mark_span_outcome``, ``record_business_event``, ``observe_gauge``,

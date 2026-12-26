@@ -1,4 +1,4 @@
-"""API tests for system endpoints: /healthz, /readyz, /api/v1/version (spec 12, 15)."""
+"""API tests for system endpoints: /healthz, /readyz, /api/v1/version."""
 
 from __future__ import annotations
 
@@ -43,12 +43,12 @@ class TestVersion:
 
 class TestMiddleware:
     async def test_gzip_compression(self, client) -> None:
-        """GZip should kick in for large responses (>1024 bytes per spec 12)."""
+        """GZip should kick in for large responses (>1024 bytes per)."""
         resp = await client.get("/api/v1/version", headers={"Accept-Encoding": "gzip"})
         assert resp.status_code == 200
 
     async def test_correlation_id_header(self, client) -> None:
-        """CorrelationIdMiddleware echoes a valid request ID (spec 12)."""
+        """CorrelationIdMiddleware echoes a valid request ID."""
         valid_uuid = "12345678-1234-1234-1234-123456789abc"
         resp = await client.get("/healthz", headers={"X-Request-ID": valid_uuid})
         assert resp.status_code == 200

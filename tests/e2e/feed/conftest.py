@@ -1,8 +1,8 @@
-"""feed e2e docker lifecycle + test-data helpers (spec feed §15.3/§15.4).
+"""feed e2e docker lifecycle + test-data helpers.
 
-This module manages the real Miniflux + PostgreSQL containers (spec feed §15.2)
+This module manages the real Miniflux + PostgreSQL containers
 and provides helpers to populate Miniflux with feeds + unread entries via its
-REST API. It is the intentional docker exception to spec 15 §1.2 (see the
+REST API. It is the intentional docker exception to (see the
 docker-compose.yml header comment for rationale).
 
 The session-scoped ``miniflux_service`` fixture is idempotent: ``up`` is skipped
@@ -145,7 +145,7 @@ def _admin_client() -> Any:
 
 
 def clear_all_data() -> None:
-    """Delete all feeds + non-Uncategorized categories (spec feed §15.4)."""
+    """Delete all feeds + non-Uncategorized categories."""
     client = _admin_client()
     for feed in client.get_feeds():
         try:
@@ -171,7 +171,7 @@ def create_feed_with_entries(
     content_len: int = 200,
     base_entry_id: int = 1,
 ) -> int:
-    """Create a feed shell via OPML + inject ``count`` unread entries (§15.4).
+    """Create a feed shell via OPML + inject ``count`` unread entries.
 
     Idempotent: if a feed with the same ``xmlUrl`` already exists, new entries
     are injected into the existing feed instead of creating a duplicate.

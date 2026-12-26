@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { extractServerDetail, parseServerErrors } from './SettingsConfigSection'
 
 describe('extractServerDetail', () => {
-  it('unwraps the spec-12 error envelope (error.message)', () => {
+  it('unwraps the error envelope (error.message)', () => {
     const detail =
       "invalid config for section 'core':\n  - timezone: Value error, Invalid timezone: 'Asia'"
     expect(

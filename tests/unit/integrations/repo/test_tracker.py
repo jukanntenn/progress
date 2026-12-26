@@ -1,11 +1,11 @@
-"""Unit tests for ``RepoIntegration`` tracker fixes (spec fix-acceptance-run-issues).
+"""Unit tests for ``RepoIntegration`` tracker fixes.
 
 Covers:
-- Fix 1: commit diff failure surfaces a ``status="failed"`` section + downgrades
+- A commit diff failure surfaces a ``status="failed"`` section + downgrades
   ``result.status`` to ``"partial"`` (instead of the repo disappearing).
-- Fix 2: ``_run_one_repo`` emits a ``status="skipped"`` minimal section when
+- ``_run_one_repo`` emits a ``status="skipped"`` minimal section when
   HEAD is unchanged and there are no new releases (instead of returning None).
-- Fix 6: ``build_notification`` reads per-repo status from
+- ``build_notification`` reads per-repo status from
   ``section.payload["status"]`` (falling back to ``result.status``).
 """
 
@@ -165,7 +165,7 @@ async def test_build_repository_section_sanitizes_release_notes_to_notes_html(
     GitHub release bodies commonly contain their own <details>/<summary> blocks;
     emitting them raw would let an unbalanced tag swallow the AI analysis
     <details> after the markpost HTML parser rebalances. render_markdown keeps
-    details/summary in the allowlist (Feature 8 batch 1) but rebalances them so
+    details/summary in the allowlist but rebalances them so
     the outer release <details> never gets swallowed, while preserving inner text.
     """
 

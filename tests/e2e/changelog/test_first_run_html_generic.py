@@ -1,4 +1,4 @@
-"""E2E: changelog integration first-run html_generic (spec 15 §2.6).
+"""E2E: changelog integration first-run html_generic.
 
 First run with the ``html_generic`` parser (heuristic heading-element scan).
 Verifies the HTML path (the second built-in strategy), covering both parsers.

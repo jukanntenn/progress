@@ -2,23 +2,13 @@
 
 [English](proposal_tracking.md) | 中文
 
-Progress 可以跟踪 EIP、Rust RFC、PEP、Django DEP 这类提案仓库。它解析提案元数据，从 git 历史中检测生命周期事件，把事件存入数据库，并为高优先级事件发送通知。
+Progress 可以跟踪 EIP、Rust RFC、PEP、Django DEP 这类提案仓库。它解析提案元数据，从 git 历史调和提案状态，把 `Proposal` 与跟踪器状态行持久化到数据库，并为值得通知的状态发送通知。
 
-## 事件类型
+## 状态
 
-- `created`：新增了一个提案文件。
-- `status_changed`：提案状态发生了变化，但不匹配更具体的类别。
-- `accepted`：状态表明已被接受/定稿。
-- `rejected`：状态表明被拒绝。
-- `withdrawn`：状态表明被撤回/废弃，或某个草案提案文件被删除。
-- `postponed`：状态表明被推迟。
-- `content_modified`：提案文件发生了变化但未检测到状态变化。
-- `resurrected`：状态表明被复活。
-- `superseded`：状态表明被取代。
+提案状态规范化为十二个状态（`src/progress/integrations/proposal/statuses.py`）：`draft`、`review`、`accepted`、`final`、`active`、`stagnant`、`deferred`、`withdrawn`、`rejected`、`superseded`、`moved`、`unknown`。每种跟踪器类型（EIP、ERC、PEP、RFC、DEP）把自己的源状态映射到该集合。
 
-默认触发通知的高优先级事件：
-
-- `created`、`accepted`、`rejected`、`withdrawn`
+`NOTIFY_STATUSES` —— `final`、`active`、`accepted`、`withdrawn`、`rejected` —— 默认触发通知；其余状态变化只记录、不通知。
 
 ## 故障排查
 

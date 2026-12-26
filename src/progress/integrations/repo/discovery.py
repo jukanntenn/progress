@@ -1,10 +1,10 @@
-"""Owner auto-discovery logic for the repo integration (spec repo §7).
+"""Owner auto-discovery logic for the repo integration.
 
 For each enabled GitHub owner, enumerate their repos, identify newly-created
 ones (using the ``created_at`` high-water mark), fetch each new repo's README,
 analyze it via AI, and emit a :class:`DiscoveredRepoEvent`.
 
-Key rules (spec repo §7):
+Key rules:
 - First run (watermark None) → report only the single newest repo.
 - Incremental → report all repos with ``created_at > watermark``.
 - Watermark is always advanced to the newest ``created_at`` seen (even with
@@ -12,7 +12,7 @@ Key rules (spec repo §7):
 - Discovered repos are NOT auto-inserted into the Repository table; only an
   event is emitted. Repos already in the Repository table are deduped.
 - Forks are filtered out. Repos without a README (404 or fetch failure) are
-  skipped (per spec repo §7.3 404 is not logged as a warning).
+  skipped (404 is not logged as a warning).
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class OwnerDiscoveryResult:
-    """Outcome of discovering new repos for one owner (spec repo §7)."""
+    """Outcome of discovering new repos for one owner."""
 
     events: list[DiscoveredRepoEvent]
     newest_created_at: datetime | None
@@ -64,7 +64,7 @@ async def discover_owner_repos(
     owner_type: str,
     watermark: str | None = None,
 ) -> list[RepositoryInfo]:
-    """Enumerate owner's non-fork repos (spec repo §7.2 / §7.4)."""
+    """Enumerate owner's non-fork repos."""
     repos: list[RepositoryInfo] = []
     try:
         async for repo in gh.list_owner_repos(owner_name, owner_type=owner_type, watermark=watermark):
@@ -82,7 +82,7 @@ def select_candidates(
     repos: list[RepositoryInfo],
     watermark: datetime | None,
 ) -> tuple[list[RepositoryInfo], datetime | None]:
-    """Apply the first-run vs incremental selection rule (spec repo §7.2).
+    """Apply the first-run vs incremental selection rule.
 
     Returns ``(candidates, newest_created_at)``. The newest watermark is
     advanced to the newest repo in the *full* list (not just candidates),
@@ -111,7 +111,7 @@ async def process_new_repo(
     known_repo_urls: set[str],
     analysis_cfg: AnalysisConfig,
 ) -> DiscoveredRepoEvent | None:
-    """Process a single candidate repo (spec repo §7.3).
+    """Process a single candidate repo.
 
     Returns ``None`` when the repo should be skipped (already tracked, no
     README, README fetch failure other than 404).

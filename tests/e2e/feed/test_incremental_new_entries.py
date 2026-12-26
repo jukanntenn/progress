@@ -1,4 +1,4 @@
-"""feed e2e phase 2: incremental run with new entries on the same feed (§15.5).
+"""feed e2e: incremental run with new entries on the same feed.
 
 Asserts the water-mark dedup works end to end:
 - run 1 with 2 entries → report with commit_count=2
@@ -6,7 +6,7 @@ Asserts the water-mark dedup works end to end:
 - the previously-seen 2 entries are NOT reprocessed
 - the FeedTracker row's last_entry_id advances to the new max
 
-Requires docker (spec feed §15.1).
+Requires docker.
 """
 
 from __future__ import annotations

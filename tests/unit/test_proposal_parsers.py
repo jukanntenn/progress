@@ -1,4 +1,4 @@
-"""Unit tests for ``progress.integrations.proposal.parsers`` (spec proposal §9)."""
+"""Unit tests for ``progress.integrations.proposal.parsers``."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""E2E: repo integration release tracking via GitHub API (spec 15 §2.5).
+"""E2E: repo integration release tracking via GitHub API.
 
 Configure release tracking (needs a GitHub token so the gidgethub client is
 built). aioresponses mocks the GitHub Releases API; first run reports only the

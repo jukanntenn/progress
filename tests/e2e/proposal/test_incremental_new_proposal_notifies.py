@@ -1,4 +1,4 @@
-"""E2E: proposal incremental new proposal notifies (spec 15 §2.7).
+"""E2E: proposal incremental new proposal notifies.
 
 Second run adds a new EIP file: a ``new`` event fires (old_status=None → always
 notifiable), the notifiable report is aggregated + persisted, and a ProposalEvent

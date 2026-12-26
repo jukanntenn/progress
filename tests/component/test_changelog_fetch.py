@@ -1,4 +1,4 @@
-"""Component tests for changelog HTTP fetch + charset decoding (spec changelog §9).
+"""Component tests for changelog HTTP fetch + charset decoding.
 
 Covers:
 - HTTP 4xx → ``failed`` (raises ProgressException, caught by ``_check``; not retried)
@@ -79,7 +79,7 @@ class TestFetchConstants:
         assert FETCH_TIMEOUT_SECONDS == 300.0
 
     def test_timeout_passed_to_client_timeout(self) -> None:
-        """Feature 2: _fetch_text builds ClientTimeout with FETCH_TIMEOUT_SECONDS as total."""
+        """_fetch_text builds ClientTimeout with FETCH_TIMEOUT_SECONDS as total."""
 
         integration = ChangelogIntegration()
         integration._ctx = None
@@ -119,7 +119,7 @@ class TestFetchConstants:
 
 
 class TestRunConcurrency:
-    """Feature 2: run() uses asyncio.gather for full concurrency (no Semaphore)."""
+    """run() uses asyncio.gather for full concurrency (no Semaphore)."""
 
     async def test_two_trackers_run_concurrently(
         self,
@@ -182,7 +182,7 @@ class TestRunConcurrency:
 
 
 class TestRetryBehavior:
-    """Feature 2: retry_async uses retries=2 (2 attempts total)."""
+    """retry_async uses retries=2 (2 attempts total)."""
 
     async def test_failed_fetch_surfaces_after_retries_exhausted(
         self,
@@ -215,7 +215,7 @@ class TestRetryBehavior:
 
 
 class TestMojibakeDetection:
-    """Spec changelog §9 — suspect-charset mojibake heuristic."""
+    """Suspect-charset mojibake heuristic."""
 
     def test_returns_false_for_utf8(self) -> None:
         assert _looks_like_mojibake("utf-8", "正常文本") is False
@@ -234,7 +234,7 @@ class TestMojibakeDetection:
 
 
 class TestDecodeResponse:
-    """Spec changelog §9 — decode strategy."""
+    """Decode strategy."""
 
     async def test_empty_body(self) -> None:
         class _Stub:
@@ -412,7 +412,7 @@ class TestCheckStates:
         assert row is not None
         result = await integration._check(row, db_and_session)
         assert result.status == "failed"
-        # Feature 6: with no configured AI (cfg=None), the universal parser's
+        # With no configured AI (cfg=None), the universal parser's
         # deterministic strategies fail to find versions and the AI fallback is
         # unavailable, so _check reports no version entries found.
         assert "no version entries found" in (result.error or "").lower()

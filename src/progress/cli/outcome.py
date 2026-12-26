@@ -18,7 +18,7 @@ EXIT_CONFIG_ERROR = 2
 
 @dataclass
 class RunOutcome:
-    """Aggregated result of one ``core.run()`` invocation (spec 05/10).
+    """Aggregated result of one ``core.run()`` invocation.
 
     ``results`` holds each integration's ``RunResult``. ``report_events``
     holds the ``ReportEvent`` instances produced by the reports pipeline —
@@ -39,7 +39,7 @@ class RunOutcome:
         self.report_events.extend(events)
 
     def all_events(self) -> list[Event]:
-        """All events to dispatch, per spec 10.
+        """All events to dispatch,
 
         Order: integration-produced events first (in registration order),
         then reports-pipeline-produced ``ReportEvent`` instances.
@@ -52,7 +52,7 @@ class RunOutcome:
 
     @property
     def exit_code(self) -> int:
-        """Exit code per spec 05.
+        """Exit code
 
         - ``0`` all integrations succeeded.
         - ``1`` one or more integrations reported a non-config failure

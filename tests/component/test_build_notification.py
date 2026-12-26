@@ -1,4 +1,4 @@
-"""Component tests for integration ``build_notification`` hooks (spec 06/10).
+"""Component tests for integration ``build_notification`` hooks.
 
 These tests verify the per-integration notification aggregation contract:
 each integration authors its own aggregated :class:`NotificationEvent`(s) from

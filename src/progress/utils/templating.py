@@ -1,7 +1,7 @@
-"""Jinja2 environment factory with safe autoescape (spec 09).
+"""Jinja2 environment factory with safe autoescape.
 
 The Jinja2 environment is the shared rendering engine. Templates are co-located
-with their owning packages per spec 06 (self-contained integrations):
+with their owning packages (self-contained integrations):
 
 * ``cli/reports/templates/reports/`` — aggregated report templates (reports-owned)
 * ``integrations/<name>/templates/`` — each integration's own section templates
@@ -16,13 +16,13 @@ Each concern (reports, notifications, prompts) builds its own
 :func:`create_environment` with a registry-discovered ``ChoiceLoader`` over the
 relevant co-located directories.
 
-Autoescape is enabled for ``html``, ``htm``, ``xml`` and ``j2`` extensions per
-the spec; ``Markup`` (``|safe``) is only applied **after** nh3 sanitize.
+Autoescape is enabled for ``html``, ``htm``, ``xml`` and ``j2`` extensions;
+``Markup`` (``|safe``) is only applied **after** nh3 sanitize.
 
 One exception: **report** templates (``pipeline._get_env``) are markdown-
 producing — they emit literal HTML (``<details>``, ``<small>``) and trusted AI
 output that is later sanitized by nh3 (backend) and rehype-sanitize (frontend,
-spec 09/13). Autoescape there would mangle that HTML into entities, so report
+). Autoescape there would mangle that HTML into entities, so report
 templates build their environment with ``autoescape=False`` and escape
 untrusted data (commit messages, release notes) explicitly with ``|e``. HTML
 notification templates keep autoescape on because their whole output is HTML

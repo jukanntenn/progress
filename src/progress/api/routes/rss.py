@@ -1,10 +1,10 @@
-"""RSS feed endpoint (spec 12).
+"""RSS feed endpoint.
 
 ``GET /api/v1/rss`` returns an RSS 2.0 feed of the most recent reports.
 Uses ``feedgen`` (see ``.local/contexts/feedgen/feedgen/feed.py``) for XML
 generation — same library the CLI used historically.
 
-Per spec 09, feed content is nh3-sanitized markdown before being placed in
+Content is nh3-sanitized markdown before being placed in
 ``<description>`` so a stored-XSS payload in a report cannot escape into a
 reader that renders the field as HTML.
 """

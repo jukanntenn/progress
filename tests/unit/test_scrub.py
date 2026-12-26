@@ -1,4 +1,4 @@
-"""Unit tests for ``progress.observability.scrub`` (spec 04)."""
+"""Unit tests for ``progress.observability.scrub``."""
 
 from __future__ import annotations
 

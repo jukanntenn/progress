@@ -1,4 +1,4 @@
-"""Typer app + CLI command definitions (spec 05).
+"""Typer app + CLI command definitions.
 
 This is the CLI entry module: it owns the ``app`` Typer instance and the
 ``run`` / ``serve`` / ``users`` command registrations, plus the heavy imports

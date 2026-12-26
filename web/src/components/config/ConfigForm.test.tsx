@@ -1,5 +1,5 @@
 /**
- * Unit tests for the RJSF base-ui theme + ConfigForm (spec 8.3).
+ * Unit tests for the RJSF base-ui theme + ConfigForm.
  *
  * Exercises: password widget (type + eye toggle), ui:emptyValue null→"",
  * AJV submit validation, extraErrors (backend 422 → field level), the

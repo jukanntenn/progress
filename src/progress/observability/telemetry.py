@@ -1,4 +1,4 @@
-"""OpenTelemetry providers, exporters and auto-instrumentation (spec 04).
+"""OpenTelemetry providers, exporters and auto-instrumentation.
 
 Traces, metrics and logs share one resource and one exporter switch: with
 ``OTEL_EXPORTER_OTLP_ENDPOINT`` set, every signal ships over OTLP HTTP;

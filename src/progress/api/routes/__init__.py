@@ -1,4 +1,4 @@
-"""Route registration (spec 12).
+"""Route registration.
 
 Single entry :func:`register_routers` mounts every sub-router under the
 ``/api/v1`` prefix (except health probes which live at the root for k8s-style
@@ -25,7 +25,7 @@ API_PREFIX = "/api/v1"
 
 
 def register_routers(app: FastAPI) -> None:
-    """Mount every sub-router. System probes sit at the root (spec 12)."""
+    """Mount every sub-router. System probes sit at the root."""
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, rate_limit_handler)  # ty:ignore[invalid-argument-type]
 

@@ -1,4 +1,4 @@
-"""Notification event types (pure data, spec 10).
+"""Notification event types (pure data).
 
 Two event families coexist:
 
@@ -33,7 +33,7 @@ class ReportRepo:
 class ReportEvent:
     """Aggregated report ready for notification.
 
-    Per spec 09/10, repo_update reports may be split into multiple MarkPost
+    Repo_update reports may be split into multiple MarkPost
     batches; each batch dispatches one ``ReportEvent`` carrying its own
     ``batch_index`` / ``total_batches`` / ``batch_commit_count`` /
     ``batch_repo_statuses``. Other integration reports (proposal/changelog)
@@ -55,7 +55,7 @@ class ReportEvent:
 class ProposalEvent:
     """A proposal lifecycle event (new / accepted / rejected / …).
 
-    Per spec proposal §15.2, one event per notifiable report. ``summary``
+    One event per notifiable report. ``summary``
     carries the AI analysis summary (empty string when AI analysis failed or
     was skipped, e.g. for deletions).
     """
@@ -74,7 +74,7 @@ class ProposalEvent:
 class ChangelogEvent:
     """A new changelog version was detected.
 
-    Per spec changelog §7.2, each tracker that produced new versions emits
+    Each tracker that produced new versions emits
     exactly one event carrying the *latest* new version. ``description`` is
     that version's body text.
     """
@@ -91,7 +91,7 @@ class ChangelogEvent:
 class DiscoveredRepoEvent:
     """A new repository was discovered under a tracked owner.
 
-    Per spec repo §10.2, ``readme_summary`` / ``readme_detail`` carry the AI
+    ``readme_summary`` / ``readme_detail`` carry the AI
     analysis of the discovered repo's README (fallback text on AI failure).
     ``discovered_at`` is the repo's creation timestamp (rendered in the report
     badge) — empty string when the upstream timestamp was unavailable.
@@ -119,7 +119,7 @@ class NotificationEvent:
 
     - ``kind`` selects the notification template directory
       (``notifications/<kind>/{html,card_json,plain_text}.j2``), co-located in
-      the owning integration per spec 06.
+      the owning integration
     - ``title`` / ``summary`` are the AI-generated aggregate title/summary
       (injected from the pipeline's :class:`IntegrationReport`).
     - ``markpost_url`` is the published report's first batch URL (empty when

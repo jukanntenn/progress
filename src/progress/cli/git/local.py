@@ -1,11 +1,11 @@
-"""Local git operations via ``asyncio`` subprocess (spec 07).
+"""Local git operations via ``asyncio`` subprocess.
 
-Per spec 07, all local git interactions shell out via ``asyncio.create_subprocess_exec``
+All local git interactions shell out via ``asyncio.create_subprocess_exec``
 instead of using GitPython (sync + index.lock fragility) or dulwich (sync).
 Each subprocess is independent, so there is no in-process library state to
 manage, and timeouts/cancellation behave cleanly.
 
-Code constants (spec 02): ``GIT_TIMEOUT`` (1800s) and the ``git`` binary name
+Code constants: ``GIT_TIMEOUT`` (1800s) and the ``git`` binary name
 are not configurable.
 """
 
@@ -111,10 +111,9 @@ async def clone(
     """Clone ``url`` into ``dest``.
 
     Defaults match the original shallow single-clone behavior (``depth=1``).
-    Pass ``depth=None`` for a full-history clone (used by proposal per spec
-    proposal §5.2 — proposal tracking needs the full history to compute
-    incremental diffs across runs). ``single_branch=True`` adds
-    ``--single-branch`` so only the requested branch is fetched (spec proposal).
+    Pass ``depth=None`` for a full-history clone (proposal tracking needs the
+    full history to compute incremental diffs across runs). ``single_branch=True``
+    adds ``--single-branch`` so only the requested branch is fetched.
 
     If ``dest`` exists it is removed first (an existing repo would block the
     clone). This is safe because we only ever clone into per-repo directories
@@ -147,7 +146,7 @@ async def fetch(
     """Fetch updates for an existing clone (unbounded — full history kept).
 
     Calls :func:`cleanup_git_locks` first to self-heal stale ``.git/*.lock``
-    files left behind by an interrupted fetch (spec repo §5.6, spec proposal §5.2).
+    files left behind by an interrupted fetch.
     No ``--depth``: clones are full-history so the incremental diff checkpoint
     (``old_hash``) is always local and never GC'd.
     """
@@ -163,7 +162,7 @@ async def reset_hard(repo_path: Path, ref: str = "FETCH_HEAD", *, timeout: int |
     """Reset the working tree to ``ref`` (defaults to ``FETCH_HEAD``).
 
     Used together with :func:`fetch` to update an existing clone to its
-    upstream tip (spec repo §5.6, spec proposal §5.2).
+    upstream tip.
     """
     await _run_git(
         ["reset", "--hard", ref],
@@ -173,7 +172,7 @@ async def reset_hard(repo_path: Path, ref: str = "FETCH_HEAD", *, timeout: int |
 
 
 async def cleanup_git_locks(repo_path: Path) -> None:
-    """Remove stale ``.git/*.lock`` files before fetch (spec repo §5.6).
+    """Remove stale ``.git/*.lock`` files before fetch.
 
     Left by interrupted git operations; their presence causes spurious
     "Another git process seems to be running" errors. Safe to call any time.
@@ -284,7 +283,7 @@ async def _rmtree(path: Path) -> None:
 
 
 async def get_parent_commit(repo_path: Path, ref: str = "HEAD") -> str:
-    """Return the first-parent commit of ``ref`` (spec repo §5.6).
+    """Return the first-parent commit of ``ref``.
 
     Used as a fallback when ``HEAD~N`` does not exist (insufficient history).
     Raises :class:`CommandException` if ``ref`` has no parent (root commit).
@@ -296,8 +295,8 @@ async def get_parent_commit(repo_path: Path, ref: str = "HEAD") -> str:
 async def get_commit_hash_at(repo_path: Path, rev: str) -> str | None:
     """Resolve ``rev`` (e.g. ``HEAD~3``) to a SHA.
 
-    Returns ``None`` when the rev does not exist (used to detect range vs.
-    recent strategy choice in spec repo §5.3).
+    Returns ``None`` when the rev does not exist (used to choose between the
+    range and the recent strategy).
     """
     try:
         out = await _run_git(["rev-parse", "--verify", "--quiet", rev], cwd=repo_path)
@@ -398,7 +397,7 @@ async def get_diff_name_status(
 ) -> list[tuple[str, str]]:
     """Return ``git diff --name-status old new`` as ``[(status, path), ...]``.
 
-    Used by proposal incremental tracking (spec proposal §16).
+    Used by proposal incremental tracking.
     """
     out = await _run_git(["diff", "--name-status", f"{old_hash}..{new_hash}"], cwd=repo_path)
     result: list[tuple[str, str]] = []
@@ -425,7 +424,7 @@ async def get_file_diff(
 ) -> str:
     """Return ``git diff old new -- <file>`` output.
 
-    Used by proposal content_modified analysis (spec proposal §16). No
+    Used by proposal content_modified analysis. No
     analytical truncation here — the caller applies ``truncate_diff`` so the
     true length is preserved. ``max_bytes`` is a runaway-output safety cap only.
     """
@@ -434,7 +433,7 @@ async def get_file_diff(
 
 
 async def get_file_creation_time(repo_path: Path, file_path: str) -> str:
-    """Return the ISO datetime when ``file_path`` was first added (spec proposal §16).
+    """Return the ISO datetime when ``file_path`` was first added.
 
     Used in proposal first-run check to pick the newest-created file.
     """
@@ -446,7 +445,7 @@ async def get_file_creation_time(repo_path: Path, file_path: str) -> str:
 
 
 async def get_total_commit_count(repo_path: Path, *, ref: str = "HEAD") -> int:
-    """Return the total commit count reachable from ``ref`` (spec repo §5.3)."""
+    """Return the total commit count reachable from ``ref``."""
     out = await _run_git(["rev-list", "--count", ref], cwd=repo_path)
     try:
         return int(out.strip())

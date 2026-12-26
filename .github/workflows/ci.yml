@@ -74,7 +74,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync --frozen --extra dev
-      # .mo catalogs are gitignored build artifacts (spec 11); compile them so
+      # .mo catalogs are gitignored build artifacts; compile them so
       # i18n tests find translations in a clean checkout.
       - run: uv run python scripts/compile_messages.py
       # The feed e2e suite talks to a real Miniflux + Postgres stack. The

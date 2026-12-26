@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify locale catalogs are complete and clean (spec 11).
+"""Verify locale catalogs are complete and clean.
 
 Exits non-zero when any ``.po`` catalog under the locales dir has:
 - a fuzzy entry (``#, fuzzy``) — a translator must resolve these,

@@ -24,7 +24,7 @@ class Migration(migrations.Migration):
                 "table": "feed_trackers",
                 "app": "feed",
                 "pk_attr": "id",
-                "table_description": "One row per Miniflux feed tracked by the feed integration (spec feed §2).",
+                "table_description": "One row per Miniflux feed tracked by the feed integration.",
             },
             bases=["BaseModel"],
         ),

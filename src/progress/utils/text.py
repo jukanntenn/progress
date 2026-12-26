@@ -1,9 +1,9 @@
 """Text helpers (truncation, slug, etc.).
 
-Per spec 09 these are pure helpers used by the reports pipeline and other
+These are pure helpers used by the reports pipeline and other
 layers; no I/O, no globals. Domain-specific constants such as
 ``MAX_DIFF_LENGTH`` / ``TRUNCATE_CHARS`` live in ``cli/reports/pipeline.py``
-(spec 02); the generic :func:`truncate` here takes an explicit ``max_length``
+the generic :func:`truncate` here takes an explicit ``max_length``
 so callers bind to the constants they care about.
 """
 

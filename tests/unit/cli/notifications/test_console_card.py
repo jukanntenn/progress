@@ -1,6 +1,6 @@
 """Unit tests for the console rich-card renderer (``console_card.py``).
 
-Focuses on the two refactors (spec 10):
+Focuses on the two refactors:
 
 1. **Single source of truth** — status color/label come from
    :mod:`progress.cli.notifications.status`, so the console card no longer

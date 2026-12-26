@@ -1,6 +1,6 @@
 """Configuration loader.
 
-Loading order per spec 02:
+Loading order:
 1. Ansible-class file (``config.toml``) supplies ``state_home`` (and only that).
 2. DB ``config`` table (section="core") supplies the rest of ``CoreConfig``.
 3. ``config.db.toml`` (if present) seeds the DB on startup; DB values win over seed.
@@ -33,7 +33,7 @@ def load_config(config_path: str | None = None) -> CoreConfig:
     - ``config_path`` points to a missing file → raise ``ConfigException``.
     - ``config_path`` points to a valid file → parse + validate.
 
-    The Ansible-class file only carries ``state_home`` per spec 02. The remaining
+    The Ansible-class file only carries ``state_home`` per The remaining
     Web-class fields come from the DB and are merged at runtime by
     :func:`merge_db_config`. ``PROGRESS_*`` environment variables override the
     file's values.
@@ -96,9 +96,9 @@ def _unwrap_seed(data: dict[str, Any]) -> dict[str, Any]:
 async def seed_from_file(config_path: str | None) -> None:
     """Persist every section from ``config.db.toml`` into the DB config table.
 
-    Per spec 02 §"DB 种子约定": on every startup the seed file is re-imported
-    into the DB with key-level merge priority ``DB > seed`` — seed values only
-    fill keys the DB doesn't already have, so Web UI edits survive a restart.
+    On every startup the seed file is re-imported into the DB with key-level
+    merge priority ``DB > seed`` — seed values only fill keys the DB doesn't
+    already have, so Web UI edits survive a restart.
     Covers both the ``[core]`` section and plugin sections (``[repo]`` /
     ``[changelog]`` / ``[proposal]``), so each integration's ``setup`` can read
     its own section via :func:`progress.db.get_config`.
@@ -135,7 +135,7 @@ async def seed_from_file(config_path: str | None) -> None:
 
 
 async def apply_db_and_seed(cfg: CoreConfig, config_path: str | None) -> CoreConfig:
-    """Merge seed-file + DB-stored core config into ``cfg`` (spec 02).
+    """Merge seed-file + DB-stored core config into ``cfg``.
 
     First persists every seed-file section into the DB (so integrations can
     read their own section), then builds the in-memory ``CoreConfig`` from the

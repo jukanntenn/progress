@@ -1,6 +1,5 @@
 """CoreConfig: top-level aggregate root for project configuration.
 
-Per spec 02:
 - Ansible class (config.toml, :ro): only ``state_home``.
 - Core Web class (DB config table section="core"): user preferences, credentials,
   business tuning. Loaded from DB at runtime, optionally seeded from
@@ -11,7 +10,7 @@ Per spec 02:
 All secret fields use ``pydantic.SecretStr`` so ``model_dump_json()`` emits
 ``**********`` automatically (no hand-written masking).
 
-Domain config models live in their respective packages per spec 02
+Domain config models live in their respective packages
 (Django app-style): ``NotificationConfig`` in ``cli/notifications/``,
 ``ObservabilityConfig`` in ``observability/``.
 """
@@ -52,10 +51,10 @@ class GitHubConfig(BaseModel):
 class AnalysisConfig(BaseModel):
     """Pydantic AI provider/model configuration (Web class).
 
-    ``concurrency`` is the per-integration run concurrency (spec 06). It
+    ``concurrency`` is the per-integration run concurrency. It
     controls how many repos/trackers/types an integration processes in
     parallel; AI calls themselves are still serialized by a global semaphore
-    (``AI_CONCURRENCY`` constant in ``cli/ai/agent.py``, spec 02/08).
+    (``AI_CONCURRENCY`` constant in ``cli/ai/agent.py``).
     """
 
     model_config = ConfigDict(
@@ -217,7 +216,7 @@ class ScheduleConfig(BaseModel):
 class CoreConfig(BaseSettings):
     """Top-level aggregate root.
 
-    Per spec 02, uses ``pydantic-settings`` ``BaseSettings`` for proper
+    Uses ``pydantic-settings`` ``BaseSettings`` for proper
     configuration management with env variable overrides and TOML file support.
 
     Only ``state_home`` is loaded from the Ansible-class file (``config.toml``);

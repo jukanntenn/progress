@@ -1,4 +1,4 @@
-"""feed e2e phase 4: GC of unsubscribed feeds between runs (spec feed §15.5).
+"""feed e2e: GC of unsubscribed feeds between runs.
 
 Asserts:
 - run 1 creates FeedTracker rows for each Miniflux feed
@@ -6,7 +6,7 @@ Asserts:
   FeedTracker row
 - the surviving feed's water mark is unaffected
 
-Requires docker (spec feed §15.1).
+Requires docker.
 """
 
 from __future__ import annotations

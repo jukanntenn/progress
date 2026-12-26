@@ -1,4 +1,4 @@
-{# repo integration report section (spec repo §9.2).
+{# repo integration report section.
 
 Renders one repository's structured payload:
 - H2: repo name with GitHub link
@@ -12,7 +12,7 @@ Renders one repository's structured payload:
 - single `---` separator (only when both release AND commit blocks present)
 - commit block (only when commits present): truncation warning + commits + analysis
 
-Commit rendering (Feature 2 & 3):
+Commit rendering:
 - ``commits`` is a list of {subject, body} dicts. A commit with a non-empty body
   renders as a <details> block (subject in <summary>, body inside); a bodyless
   commit renders as a flat <div>. Squash-duplicated bodies (body == subject) are

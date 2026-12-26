@@ -1,6 +1,6 @@
-"""Async HTTP client for V2EX (spec v2ex §3 / §A.6).
+"""Async HTTP client for V2EX.
 
-Native aiohttp on the shared ``ClientSession`` owned by the lifespan (spec 07).
+Native aiohttp on the shared ``ClientSession`` owned by the lifespan.
 Two deliberate deviations from the changelog HTTP template, both flagged with
 inline comments:
 
@@ -13,7 +13,7 @@ inline comments:
   aggressive anti-bot, and honestly identifying as a bot on a public-content
   scrape invites blocking faster. RSSHub's v2ex route sets no custom UA either.
 
-Retry policy (spec v2ex §8): transient ``429``/``503`` + network/timeout errors
+Retry policy: transient ``429``/``503`` + network/timeout errors
 retry via :func:`progress.utils.http.retry_async` (pure exponential jitter,
 aligned with changelog). ``403`` and other 4xx raise a NON-retried
 ``ProgressException`` — 403 is a rate-control/ban signal and retrying it only
@@ -64,8 +64,8 @@ class V2exClient:
     async def fetch_topic_body(self, topic_id: int) -> str:
         """GET ``{base_url}/t/{topic_id}`` → the ``topic_content`` element HTML.
 
-        Only the topic's own content is extracted (replies are out of scope,
-        spec v2ex §2). Returns the raw element HTML (wrapper included);
+        Only the topic's own content is extracted (replies are out of scope).
+        Returns the raw element HTML (wrapper included);
         sanitisation + markdown conversion happen once, in
         :func:`progress.integrations.v2ex.parser.html_to_markdown`.
         """
@@ -97,7 +97,7 @@ class V2exClient:
 
 
 def _extract_topic_content(html: str) -> str:
-    """Pull the ``div.topic_content`` element HTML out of a topic page (spec v2ex §2)."""
+    """Pull the ``div.topic_content`` element HTML out of a topic page."""
     tree = lxml.html.fromstring(html)
     nodes = tree.xpath('//div[contains(@class, "topic_content")]')
     if not nodes:

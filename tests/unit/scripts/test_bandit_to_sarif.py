@@ -1,4 +1,4 @@
-"""Unit tests for the bandit → SARIF converter (feature 1).
+"""Unit tests for the bandit → SARIF converter.
 
 ``scripts/bandit_to_sarif.py`` is a stdlib-only converter that turns bandit's
 JSON output into a SARIF v2.1.0 document for the GitHub Security tab. The

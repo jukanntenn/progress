@@ -1,9 +1,9 @@
-"""Component tests for the repo integration (spec 06, 15).
+"""Component tests for the repo integration.
 
-Uses real local git via the conftest git_helper fixture (spec 15) — only the
+Uses real local git via the conftest git_helper fixture — only the
 clone URL is replaced with a local file:// path. Real SQLite tmp file.
 
-Per the new spec 06/09 architecture: integrations no longer write ``Report``
+Per the new architecture: integrations no longer write ``Report``
 rows directly; they populate ``RunResult.reports`` (``ReportSection`` with
 structured ``payload``) and ``RunResult.events``. The reports pipeline
 writes the ``Report`` rows from the sections.

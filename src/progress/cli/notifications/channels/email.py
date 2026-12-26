@@ -1,12 +1,12 @@
-"""Email channel: sends HTML payload via aiosmtplib (spec 10).
+"""Email channel: sends HTML payload via aiosmtplib.
 
-Per spec 10, the legacy email channel had two bugs:
+The legacy email channel had two bugs:
 - ``server.close()`` followed by ``quit()`` (should be one or the other)
 - ``connect()`` failure still called ``quit()``
 
 This implementation uses aiosmtplib's module-level :func:`aiosmtplib.send`,
 which owns its own connection lifecycle (no manual connect/quit/close).
-Per spec 10, ``send`` does NOT swallow exceptions — the Dispatcher collects
+``send`` does NOT swallow exceptions — the Dispatcher collects
 failures into ``DispatchOutcome``.
 """
 

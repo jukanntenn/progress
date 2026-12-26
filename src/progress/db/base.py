@@ -1,6 +1,6 @@
 """Tortoise-ORM abstract base model.
 
-Per spec 03, models use the **bare** field declaration style (no annotations)
+Models use the **bare** field declaration style (no annotations)
 which keeps ty/pyright happy without ``# type: ignore`` markers. Models that
 declare ``updated_at`` get auto-refresh on save.
 """

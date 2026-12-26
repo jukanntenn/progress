@@ -1,4 +1,4 @@
-"""Proposal file parsers (spec proposal §9).
+"""Proposal file parsers.
 
 Five parser variants, each producing a :class:`ProposalParseResult`:
 
@@ -9,7 +9,7 @@ Five parser variants, each producing a :class:`ProposalParseResult`:
   title fallback.
 - DEP — auto-detects YAML vs RST.
 
-Shared primitives (spec §9.7):
+Shared primitives:
 - YAML frontmatter parser (hand-rolled, no PyYAML dependency).
 - RST field-list parser (bare RFC822 + RST ``:Field: value`` forms).
 """
@@ -40,7 +40,7 @@ _NUMBER_RE = re.compile(r"\d+")
 
 @dataclass
 class ProposalParseResult:
-    """One parsed proposal file (spec proposal §9.1)."""
+    """One parsed proposal file."""
 
     number: str
     title: str | None
@@ -51,7 +51,7 @@ class ProposalParseResult:
 
 
 def parse_eiperc(text: str, file_path: str) -> ProposalParseResult:
-    """Parse EIP / ERC files (spec proposal §9.3).
+    """Parse EIP / ERC files.
 
     Frontmatter key is ``eip`` even for ERC files (historical).
     Falls back to filename if ``eip`` is absent.
@@ -90,7 +90,7 @@ def _extract_eip_number(frontmatter: dict[str, str], file_path: str) -> str:
 
 
 def parse_pep(text: str, file_path: str) -> ProposalParseResult:
-    """Parse PEP files (spec proposal §9.4).
+    """Parse PEP files.
 
     ``:PEP: TBD`` raises (the only parser that raises on bad header).
     """
@@ -123,7 +123,7 @@ def parse_pep(text: str, file_path: str) -> ProposalParseResult:
 
 
 def parse_rfc(text: str, file_path: str) -> ProposalParseResult:
-    """Parse Rust RFC files (spec proposal §9.5).
+    """Parse Rust RFC files.
 
     No frontmatter; status is always empty (normalized to ACCEPTED).
     Number is extracted from the filename. Title is a fallback derived from
@@ -185,7 +185,7 @@ def _humanize_feature_name(name: str) -> str:
 
 
 def parse_dep(text: str, file_path: str) -> ProposalParseResult:
-    """Parse Django DEP files (spec proposal §9.6).
+    """Parse Django DEP files.
 
     Auto-detects YAML (``---`` prefix) vs RST (field-list).
     """
@@ -254,7 +254,7 @@ def _extract_dep_number(fields: dict[str, str], file_path: str) -> str:
 
 
 def parse_yaml_frontmatter(text: str) -> dict[str, str]:
-    """Parse a YAML frontmatter block (spec proposal §9.7).
+    """Parse a YAML frontmatter block.
 
     Hand-rolled (no PyYAML dependency). Keys are lowercased; values are
     stripped of surrounding ``"``/``'``. Supports YAML block lists
@@ -304,7 +304,7 @@ def parse_yaml_frontmatter(text: str) -> dict[str, str]:
 
 
 def parse_rst_fieldlist(text: str) -> dict[str, str]:
-    """Parse an RST field-list or bare RFC822 header (spec proposal §9.7).
+    """Parse an RST field-list or bare RFC822 header.
 
     Accepts both ``:Field: value`` (RST) and ``Field: value`` (bare RFC822).
     Keys lowercased and spaces → underscores (``Last Call`` → ``last_call``).

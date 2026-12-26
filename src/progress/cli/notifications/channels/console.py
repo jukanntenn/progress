@@ -1,4 +1,4 @@
-"""Console channel: prints a rich notification card to stdout (spec 10).
+"""Console channel: prints a rich notification card to stdout.
 
 Two outputs fire per ``send``:
 
@@ -14,7 +14,7 @@ to the observability stderr handler + the rotated JSON log file, so it never
 mixes into a captured stdout stream. When stdout is not a TTY (piped), rich
 automatically strips ANSI color codes so the text stays clean.
 
-Per spec 10, ``send`` does NOT swallow exceptions — the Dispatcher collects
+``send`` does NOT swallow exceptions — the Dispatcher collects
 failures into ``DispatchOutcome``. Rich-card rendering itself is defensive
 (``render_console_card`` returns ``None`` on any error) so a rendering glitch
 can never break delivery; the worst case is the plain-text body is printed.

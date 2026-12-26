@@ -1,4 +1,4 @@
-"""Tests for the startup config-data migration (spec 6.3).
+"""Tests for the startup config-data migration.
 
 Covers the two known production corruptions (bugsink list → object,
 recipient ``[{}]`` → ``[]``), the stale repo-section keys (removed from the
@@ -215,7 +215,7 @@ class TestMigrateConfigData:
 
     async def test_unfixable_corruption_does_not_block(self, tmp_state_home: str) -> None:
         """If the remaining data still fails validation, the migration logs and
-        gives up (0) instead of crashing startup (spec 6.3.1 note)."""
+        gives up (0) instead of crashing startup."""
         await _put_raw_core(
             tmp_state_home,
             {

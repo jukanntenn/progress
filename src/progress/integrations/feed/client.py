@@ -1,4 +1,4 @@
-"""Miniflux async client wrapper (spec feed §9).
+"""Miniflux async client wrapper.
 
 Wraps the official **synchronous** ``miniflux`` PyPI client (based on
 ``requests``) behind an async facade using :func:`asgiref.sync.sync_to_async`.
@@ -13,7 +13,7 @@ Why ``asgiref.sync_to_async`` over ``loop.run_in_executor`` / ``asyncio.to_threa
 - It is the community-standard async↔sync bridge (Django / Starlette).
 
 Authentication uses an API key (the Miniflux-recommended method). Timeout is the
-fixed code constant :data:`MINIFLUX_TIMEOUT` (spec feed §9.5, spec 02 P4).
+fixed code constant :data:`MINIFLUX_TIMEOUT`.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from progress.utils.http import retry_async
 
 logger = logging.getLogger(__name__)
 
-#: Fixed HTTP timeout for every Miniflux call (spec feed §9.5, spec 02 P4).
+#: Fixed HTTP timeout for every Miniflux call.
 MINIFLUX_TIMEOUT: int = 30
 
 #: Miniflux entry status we consume.
@@ -117,7 +117,7 @@ def _parse_published_at(value: Any) -> datetime:
 
 
 class MinifluxClient:
-    """Async wrapper over the synchronous ``miniflux.Client`` (spec feed §9.3).
+    """Async wrapper over the synchronous ``miniflux.Client``.
 
     Construct with a non-empty ``base_url`` + ``api_key``. Each method bridges
     the synchronous client call through :func:`asgiref.sync.sync_to_async`
@@ -130,7 +130,7 @@ class MinifluxClient:
         self._client = miniflux.Client(base_url, api_key=api_key, timeout=MINIFLUX_TIMEOUT)
 
     async def get_unread_entries(self) -> list[RawEntry]:
-        """Fetch all unread entries from Miniflux (spec feed §5.1).
+        """Fetch all unread entries from Miniflux.
 
         One bulk call to ``get_entries(status="unread", ...)``; the caller
         groups the result by feed in memory. Retried via :func:`retry_async`
@@ -179,7 +179,7 @@ class MinifluxClient:
         return feeds if isinstance(feeds, list) else []
 
     async def close(self) -> None:
-        """Close the underlying ``requests.Session`` (spec feed §9.3)."""
+        """Close the underlying ``requests.Session``."""
         try:
             await sync_to_async(self._client.close, thread_sensitive=True)()
         except Exception as e:  # pragma: no cover - best-effort cleanup

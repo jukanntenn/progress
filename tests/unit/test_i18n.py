@@ -1,4 +1,4 @@
-"""Unit tests for ``progress.utils.i18n`` (spec 11)."""
+"""Unit tests for ``progress.utils.i18n``."""
 
 from __future__ import annotations
 

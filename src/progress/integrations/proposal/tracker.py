@@ -1,6 +1,6 @@
-"""Proposal integration business logic (spec 06 / spec proposal).
+"""Proposal integration business logic.
 
-The tracker owns the four lifecycle hooks. Per spec proposal:
+The tracker owns the four lifecycle hooks:
 
 - :meth:`sync` upserts :class:`ProposalTrackerState` rows (one per enabled
   kind) and GCs rows for kinds removed from config (CASCADE drops the
@@ -11,7 +11,7 @@ The tracker owns the four lifecycle hooks. Per spec proposal:
   generate analysis, upserts :class:`Proposal` snapshot rows, then filters
   via :func:`should_notify` and emits ProposalEvents for the notifiable subset.
 
-Per spec proposal §11 the snapshot update (always, for every parsable change)
+The snapshot update (always, for every parsable change)
 is decoupled from the notify filter (only the notifiable subset becomes a
 report row + event).
 """
@@ -86,7 +86,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class ProposalKindConfig:
-    """Hard-coded per-kind repo/branch/dir/file-pattern (spec proposal §1)."""
+    """Hard-coded per-kind repo/branch/dir/file-pattern."""
 
     kind: str
     repo_url: str
@@ -171,7 +171,7 @@ def _normalize_status(raw_status: str, kind: str, file_path: str) -> str:
 
 @dataclass
 class ProposalReport:
-    """In-memory intermediate result produced by ``check`` (spec proposal §14.1)."""
+    """In-memory intermediate result produced by ``check``."""
 
     kind: str
     number: str
@@ -289,7 +289,7 @@ class ProposalIntegration:
             result.events.append(self._build_event(report))
 
     async def _check_kind(self, kind: str) -> list[ProposalReport]:
-        """Run the check algorithm for one kind (spec proposal §5)."""
+        """Run the check algorithm for one kind."""
         kind_cfg = _KIND_CONFIGS[kind]
         tracker_state = await self._get_or_create_tracker(kind)
         parser = get_parser(kind)
@@ -498,7 +498,7 @@ class ProposalIntegration:
         old_commit: str,
         new_commit: str,
     ) -> list[ProposalReport]:
-        """Incremental check: git diff name-status, Pass1 + Pass2 (spec proposal §5.1)."""
+        """Incremental check: git diff name-status, Pass1 + Pass2."""
         name_status = await get_diff_name_status(repo_path, old_commit, new_commit)
         filtered = _filter_files(name_status, kind_cfg)
         moved_numbers = _detect_moves(filtered)
@@ -549,7 +549,7 @@ class ProposalIntegration:
         old_commit: str,
         new_commit: str,
     ) -> ProposalReport | None:
-        """Pass 1: handle a changed/added file (spec proposal §7)."""
+        """Pass 1: handle a changed/added file."""
         file_full = repo_path / path
         try:
             text = file_full.read_text(encoding="utf-8")
@@ -618,7 +618,7 @@ class ProposalIntegration:
         old_commit: str,
         new_commit: str,
     ) -> ProposalReport | None:
-        """Pass 2: handle a deleted file (spec proposal §8)."""
+        """Pass 2: handle a deleted file."""
         number = _extract_number_from_path(path, kind)
         if not number:
             return None
@@ -647,7 +647,7 @@ class ProposalIntegration:
         )
 
     async def _resolve_rfc_title(self, kind: str, parsed: ProposalParseResult) -> ProposalParseResult:
-        """Resolve Rust RFC title from PR (spec proposal §12)."""
+        """Resolve Rust RFC title from PR."""
         if kind != "rfc" or self._gh is None:
             return parsed
         pr_number = parsed.extra.get("pr_number")
@@ -680,7 +680,7 @@ class ProposalIntegration:
         new_commit: str,
         kind_cfg: ProposalKindConfig,
     ) -> AnalysisResult:
-        """Run AI analysis for one proposal change (spec proposal §13)."""
+        """Run AI analysis for one proposal change."""
         cfg = self._cfg.analysis if self._cfg else AnalysisConfig()
         template_name = select_template(old_status, new_status)
         content_source = parsed.full_text
@@ -718,7 +718,7 @@ class ProposalIntegration:
         normalized_status: str,
         tracker_kind: str,
     ) -> None:
-        """Upsert the Proposal snapshot row (spec proposal §11)."""
+        """Upsert the Proposal snapshot row."""
         tracker_id = await self._tracker_id(tracker_kind)
         await Proposal.update_or_create(
             tracker_id=tracker_id,
@@ -806,7 +806,7 @@ class ProposalIntegration:
         result: RunResult,
         reports: list[IntegrationReport],
     ) -> list[NotificationEvent]:
-        """Author the aggregated proposal notification (spec 10).
+        """Author the aggregated proposal notification.
 
         One notification per run covering every notifiable proposal across all
         kinds. Mirrors the legacy behavior: a single notification listing up to
@@ -878,7 +878,7 @@ def _filter_files(
     name_status: list[tuple[str, str]],
     kind_cfg: ProposalKindConfig,
 ) -> list[tuple[str, str]]:
-    """Filter git diff entries by directory + basename pattern (spec proposal §5.3)."""
+    """Filter git diff entries by directory + basename pattern."""
 
     result: list[tuple[str, str]] = []
     for status, path in name_status:
@@ -897,7 +897,7 @@ def _filter_files(
 
 
 def _detect_moves(filtered: list[tuple[str, str]]) -> set[str]:
-    """Detect moved proposals by number (spec proposal §5.4)."""
+    """Detect moved proposals by number."""
     added_numbers: set[str] = set()
     for status, path in filtered:
         if not status.startswith("D"):

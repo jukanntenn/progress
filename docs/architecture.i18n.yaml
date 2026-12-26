@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record docs/architecture.md
-architecture.md: 869612adeef6c799d62c7dbab1ace65ddfdc5bc1
-architecture.zh.md: 6f4ca667feecdd2c4f1c8557ccdfece6819d6eee
+architecture.md: f87bee51fd61b19c86054611650227e7f8c79484
+architecture.zh.md: 24e576cc64e357f0757a7b8948c543dcd37f1b3d

@@ -1,4 +1,4 @@
-"""Tortoise state models for the ``v2ex`` integration (spec 03 / spec v2ex §5).
+"""Tortoise state models for the ``v2ex`` integration.
 
 - :class:`V2exTracker` — one row per tracked source (currently a tab, e.g.
   ``tab:jobs``). Carries the per-source dedup water mark (``last_topic_id``:
@@ -17,12 +17,12 @@ from progress.utils.timezone import now_utc
 
 
 class V2exTracker(BaseModel):
-    """One row per tracked V2EX source (spec v2ex §5).
+    """One row per tracked V2EX source.
 
     ``source`` is the identity key, generalised beyond tabs (``tab:jobs`` /
     ``tab:creative`` today; ``node:<slug>`` / ``member:<name>`` later without a
     rename). ``last_topic_id`` is the monotonic dedup water mark: the next run
-    only processes topics whose id is greater (spec v2ex §4). Advanced only
+    only processes topics whose id is greater. Advanced only
     after a source's new topics have been classified (processed), covering
     every new topic — not just the selected top-K — so unselected but
     interested topics are not re-classified every run.

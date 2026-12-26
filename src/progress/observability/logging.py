@@ -1,4 +1,4 @@
-"""structlog logging with file, console and OTel sinks (spec 04).
+"""structlog logging with file, console and OTel sinks.
 
 ``structlog.configure`` sets one shared processor chain for structlog
 loggers. A stdlib ``TimedRotatingFileHandler`` owns the file (daily rotation,

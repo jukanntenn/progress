@@ -1,4 +1,4 @@
-"""i18n via stdlib ``gettext`` + ``ContextVar`` (spec 11).
+"""i18n via stdlib ``gettext`` + ``ContextVar``.
 
 Locale is stored per-async-context in a ``ContextVar`` so concurrent requests
 in the API can each carry their own locale without a thread-local.
@@ -54,7 +54,7 @@ def _load_translation(
 ) -> _gettext.NullTranslation | _gettext.GNUTranslations:  # ty:ignore[unresolved-attribute]
     """Load the GNU translation for ``locale``; fall back to NullTranslation.
 
-    Per spec 11 we distinguish "file missing" (normal fallback) from
+    We distinguish "file missing" (normal fallback) from
     "parse error" (raise). A missing ``.mo`` is the common case for ``en`` and
     any locale that hasn't been compiled yet.
     """
@@ -84,7 +84,7 @@ def _get_translation(locale: str) -> _gettext.NullTranslation | _gettext.GNUTran
 def _collect_all_translations(locale: str) -> _gettext.NullTranslations:
     """Merge translations from central + all installed integration locale dirs.
 
-    Per spec 11, locales are distributed across packages.  This function
+    Locales are distributed across packages.  This function
     chains them so ``gettext()`` searches all registered catalogs.
 
     ``GNUTranslations.add_fallback`` mutates the receiver (it walks the
@@ -174,7 +174,6 @@ def negotiate_locale(accept_language: str) -> str:
     """Pick the best supported locale from an HTTP ``Accept-Language`` header.
 
     Supports the common ``zh-Hans`` style header value; everything is lowercased
-    per spec 11.
     """
     if not accept_language:
         return DEFAULT_LOCALE

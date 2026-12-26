@@ -1,4 +1,4 @@
-"""Unit tests for V2exIntegrationConfig validation (spec v2ex §11)."""
+"""Unit tests for V2exIntegrationConfig validation."""
 
 from __future__ import annotations
 

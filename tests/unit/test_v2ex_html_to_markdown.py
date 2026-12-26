@@ -1,4 +1,4 @@
-"""Unit tests for the v2ex topic-body HTML→markdown converter (spec v2ex §2).
+"""Unit tests for the v2ex topic-body HTML→markdown converter.
 
 Pure-function tests over :func:`progress.integrations.v2ex.parser.html_to_markdown`:
 formatting fidelity for the V2EX ``markdown_body`` subset, and the three-stage

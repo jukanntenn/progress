@@ -1,8 +1,8 @@
-"""E2E: changelog disabled tracker skipped, no timestamp stamp (spec 15 §2.6).
+"""E2E: changelog disabled tracker skipped, no timestamp stamp.
 
 One enabled + one disabled tracker: the disabled one is skipped and its
 ``last_check_time`` is NOT stamped (it never performed a real check). Verifies
-the ``skipped`` state's "no timestamp stamping" semantics (spec changelog §2).
+the ``skipped`` state's "no timestamp stamping" semantics.
 """
 
 from __future__ import annotations

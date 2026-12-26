@@ -1,6 +1,6 @@
-"""Pydantic config schema for the ``proposal`` integration (spec 02).
+"""Pydantic config schema for the ``proposal`` integration.
 
-Per spec 02 the proposal plugin config is::
+The proposal plugin config is::
 
     trackers = ["eip", "erc", "pep", "rfc", "dep"]
 

@@ -18,7 +18,7 @@ The file format is enforced by `scripts/verify_prfc_format.py`, stdlib Python. T
 
 Every record is a bilingual pair: `foo.md` beside `foo.zh.md`, same skeleton, machine tokens and section headings in English, a header switcher linking the twin, and the pair updates together. Relative links inside a record must resolve; references to things that do not exist yet are written as code literals and become links in the change that lands them.
 
-Boundary with `specs/redesign/`: specs describe what is — the design contract, edit-gated; PRFCs record why, and what was given up. Neither restates the other; each links.
+Boundary with the current-state documentation — `docs/` and the source: they describe what is; PRFCs record why, and what was given up. Neither restates the other; each links. (The `specs/` design contract this record originally drew the boundary against is retired: [specs retirement](2026-12-26-retire-the-redesign-specs.md).)
 
 Trigger rule: every non-trivial change adds or updates at least one PRFC in the same PR — non-trivial meaning it alters behavior, architecture, a contract shared across files, tooling, testing strategy, or an on-disk or wire format, anything a maintainer may reasonably revisit. Purely mechanical or local edits are exempt. Updating the PRFC that already owns the decision satisfies the rule; grep `.agents/prfcs/` for the topic first.
 

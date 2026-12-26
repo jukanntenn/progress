@@ -1,4 +1,4 @@
-"""Component tests for the v2ex integration tracker (spec v2ex §4-10).
+"""Component tests for the v2ex integration tracker.
 
 Drives the Integration Protocol boundary with pytest-httpserver (V2EX HTML) +
 monkeypatched AI (``run_extraction`` / ``build_model_string``). Real SQLite +

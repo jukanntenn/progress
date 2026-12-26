@@ -1,8 +1,8 @@
-"""E2E: proposal integration first-run baseline (spec 15 §2.7).
+"""E2E: proposal integration first-run baseline.
 
 Fresh EIP repo: ALL proposals are imported into the Proposal snapshot table,
 but only ONE report is produced (the newest-created file). Verifies the
-"first run all imported + only 1 report" deliberate design (spec proposal §6)
+"first run all imported + only 1 report" deliberate design
 + checkpoint advancement.
 """
 

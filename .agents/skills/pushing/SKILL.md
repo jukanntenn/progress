@@ -37,7 +37,7 @@ There is no universal local baseline beyond the hooks. Every behavior change nee
 - **Behavior:** run the focused tests owning the changed behavior.
 
 <!-- hdsh:slot focused-tests -->
-Run the owning pytest file or a focused name: `uv run pytest tests/unit/test_<behavior>.py -k <name>`. Tests are layered unit/component/e2e (spec 15); pick the owning layer's file. Add adjacent test files when a shared contract changes; leave the full suite to CI unless the change is genuinely cross-cutting or the user requests it.
+Run the owning pytest file or a focused name: `uv run pytest tests/unit/test_<behavior>.py -k <name>`. Tests are layered unit/component/e2e; pick the owning layer's file. Add adjacent test files when a shared contract changes; leave the full suite to CI unless the change is genuinely cross-cutting or the user requests it.
 <!-- /hdsh:slot -->
 
 - **Documentation:** run `hdsh pairing verify`; re-record a reviewed pair with `hdsh pairing record <pair>`. Decision records under `.agents/rfcs/` additionally run `hdsh rfc verify`.

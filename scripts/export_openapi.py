@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export the OpenAPI schema from the FastAPI app (spec 12).
+"""Export the OpenAPI schema from the FastAPI app.
 
 The schema is committed to ``web/openapi.json`` as a contract artifact. CI
 regenerates it (via ``--output`` to a temp path) to detect schema drift and to

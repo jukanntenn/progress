@@ -1,4 +1,4 @@
-"""Unit tests for ``progress.cli.git.local`` (spec 07 + Feature 1 ensure_object)."""
+"""Unit tests for ``progress.cli.git.local``."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def test_split_multi_line_body() -> None:
 
 
 class TestEnsureObject:
-    """Feature 1: ensure_object on-demand fetch primitive (spec repo §5.4)."""
+    """ensure_object on-demand fetch primitive."""
 
     async def test_already_present_returns_true(self, tmp_path) -> None:
         """Object exists locally: cat-file succeeds, no fetch needed."""

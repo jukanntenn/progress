@@ -1,4 +1,4 @@
-"""Report generation pipeline (spec 09).
+"""Report generation pipeline.
 
 Public API:
 - :func:`run` — orchestrate the full pipeline (collect → render → aggregate →

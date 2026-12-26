@@ -15,31 +15,31 @@ progress/
 ├── pyproject.toml          # uv single source of truth (deps + project config)
 ├── uv.lock                 # uv lockfile
 ├── prek.toml               # pre-commit hooks (backend ruff/ty + builtin); frontend in web/prek.toml (workspace)
-├── babel.cfg               # Babel extraction config (i18n, spec 11)
-├── config.example.toml     # Example Ansible-class config (spec 02)
+├── babel.cfg               # Babel extraction config (i18n)
+├── config.example.toml     # Example Ansible-class config
 ├── README.md / README.zh.md   # bilingual pair (+ README.i18n.yaml record)
 ├── AGENTS.md               # This file (standing orders every session loads)
 ├── CLAUDE.md               # Byte-identical twin of AGENTS.md (edit either; scripts/sync_agent_instructions.py)
 │
-├── src/progress/           # ── Python backend (src-layout, spec 01)──
+├── src/progress/           # ── Python backend (src-layout)──
 │   ├── __init__.py         # __version__ + __all__
 │   ├── __main__.py         # `python -m progress` support
 │   ├── errors.py           # Structured exception hierarchy
 │   │
-│   ├── config/             # Shared: config system (spec 02)
+│   ├── config/             # Shared: config system
 │   │   ├── __init__.py     # public facade (exports CoreConfig)
 │   │   ├── root.py         # CoreConfig (top-level aggregate root)
 │   │   ├── loader.py       # layered sources loading + DB seed merge
 │   │   └── schema.py       # get_config_json_schema() (lru_cache)
 │   │
-│   ├── db/                 # Shared: data layer (spec 03)
+│   ├── db/                 # Shared: data layer
 │   │   ├── __init__.py     # init_db/close_db + get_config/set_config/get_all_config
 │   │   ├── base.py         # BaseModel (abstract, auto-refresh updated_at)
 │   │   ├── tortoise_config.py  # build_tortoise_config + TORTOISE_ORM (CLI/runtime shared)
 │   │   ├── migrations/     # core migrations (Report/Batch/Config)
 │   │   └── models/         # core state models (report/batch/config)
 │   │
-│   ├── integrations/       # Shared: business plugins (spec 06, Django-app style)
+│   ├── integrations/       # Shared: business plugins (Django-app style)
 │   │   ├── __init__.py
 │   │   ├── base.py         # Integration Protocol + Components + RunResult
 │   │   ├── registry.py     # @register + entry_points discovery
@@ -52,7 +52,7 @@ progress/
 │   │   ├── feed/           # feed integration (Miniflux RSS; same self-contained layout)
 │   │   └── v2ex/           # v2ex integration (same self-contained layout)
 │   │
-│   ├── observability/      # Shared: OTel + structlog + Bugsink (spec 04)
+│   ├── observability/      # Shared: OTel + structlog + Bugsink
 │   │   ├── __init__.py     # facade: report_severe / observe_span / record_business_event / scrub_secrets
 │   │   ├── bugsink.py      # sentry-sdk init + report_severe
 │   │   ├── config.py       # ObservabilityConfig / BugsinkConfig (Web-class)
@@ -60,7 +60,6 @@ progress/
 │   │   ├── metrics.py      # observe_span / record_business_event / observe_gauge
 │   │   ├── scrub.py        # unified secret redaction
 │   │   └── telemetry.py    # OTel provider/exporter + auto-instrument
-│   │   └── config.py       # BugsinkConfig (Web-class)
 │   │
 │   ├── kernel/             # Shared: composition layer on the cordis-meta kernel
 │   │   ├── __init__.py     # public surface (boot/Entry/Fiber/Definition/declare_event)
@@ -76,54 +75,51 @@ progress/
 │   ├── runtime/            # Shared: the app's own plugins + composition (PRFC 2026-08-31)
 │   │   ├── __init__.py     # compose_base/compose_serve/compose_users + frozen entry ids
 │   │   ├── composition.py  # Composer: L0 reload, L1 transactional diff, rows<->entries
-│   │   ├── catalog.py      # 8-event pipeline catalog + payloads
+│   │   ├── catalog.py      # pipeline event catalog + payloads
 │   │   ├── db/config/telemetry/http/i18n/git_proxy/auth.py  # service entries (auth owns bootstrap_auth)
 │   │   ├── ai/notifications/scheduler.py  # seams: ai+replay, channel hub, croniter
 │   │   ├── integrations.py runner.py  # @register shim; event-driven runner (streaming)
 │   │   ├── scheduled_run.py plugin_install.py dev_reload.py  # cron, L3 uv install, L2 gen import
 │   │   └── profiles/       # shipped TOML patch layers
 │   │
-│   ├── utils/              # Shared: pure helpers (spec 01)
+│   ├── utils/              # Shared: pure helpers
 │   │   ├── __init__.py
 │   │   ├── http.py         # aiohttp session_factory + tenacity retry_async + HTTP_TIMEOUT
 │   │   ├── templating.py   # Jinja2 engine factory (select_autoescape)
 │   │   ├── markdown.py     # markdown-it-py + nh3 sanitize
 │   │   └── timezone.py / text.py / i18n.py
 │   │
-│   ├── cli/                # CLI entry package (spec 05; symmetric with api/)
+│   ├── cli/                # CLI entry package (symmetric with api/)
 │   │   ├── __init__.py     # empty (package marker only — import-free to avoid circular import)
 │   │   ├── main.py         # typer app + run/serve/inspect/plugin + --dump-config
 │   │   ├── core.py         # run() thin entry: boot tree + runner.run_once (e2e-callable)
 │   │   ├── outcome.py      # RunOutcome + exit_code (0/1/2)
-│   │   ├── reports/        # report pipeline (spec 09) + templates/reports/ + prompts/
-│   │   ├── notifications/  # Channel/Renderer/Dispatcher (spec 10) + channels/ + templates/report/
-│   │   ├── ai/             # Pydantic AI agent (spec 08)
-│   │   └── git/            # gidgethub GitHub client + asyncio-subprocess local git (spec 07)
+│   │   ├── reports/        # report pipeline + templates/reports/ + prompts/
+│   │   ├── notifications/  # Channel/Renderer/Dispatcher + channels/ + templates/report/
+│   │   ├── ai/             # Pydantic AI agent
+│   │   └── git/            # gidgethub GitHub client + asyncio-subprocess local git
 │   │
-│   └── api/                # FastAPI entry package (spec 12; symmetric with cli/)
+│   └── api/                # FastAPI entry package (symmetric with cli/)
 │       ├── __init__.py     # create_app + lifespan + middleware registration
 │       ├── main.py         # app = create_app() (ASGI entry)
 │       ├── routes/         # {config,reports,integrations,rss,system}.py + _limiter.py
 │       ├── deps.py / middleware.py / errors.py / schemas.py / markdown.py
-│       └── locales/
 │
-├── web/                    # Frontend (top-level Vite SPA, spec 13) + web/e2e/ (Playwright);
+├── web/                    # Frontend (top-level Vite SPA) + web/e2e/ (Playwright);
 │   │                       # orders in web/AGENTS.md; web/prek.toml (workspace project)
 │   └── e2e/                # Playwright browser e2e (HANDBOOK.md)
 │
-├── tests/                  # unit/component/e2e test layers (spec 15)
+├── tests/                  # unit/component/e2e test layers
 │   ├── unit/               # pure-function / single-class tests (fakes, no IO)
 │   ├── component/          # mocked external services + real SQLite/git + FastAPI ASGI
 │   ├── e2e/                # real external services, direct core.run() calls
-│   │   └── feed/ repo/ proposal/ changelog/  # per-integration e2e
-│   └── conftest.py
-├── docker/                 # 2-process (Caddy + uvicorn) container (spec 14)
+│   │   └── feed/ repo/ proposal/ changelog/ v2ex/  # per-integration e2e
+├── docker/                 # 2-process (Caddy + uvicorn) container
 │   ├── Dockerfile docker-compose.yml docker-compose.local.yml Caddyfile build.py
 │   └── s6/                 # s6-overlay service definitions
 ├── devops/                 # ansible/ deployment; files/grafana/ = the Grafana provisioning tree, pushed by ansible/grafana.yml
 ├── scripts/                # migration.py + export_openapi.py + export_cli_help.py + export_db_schema.py + drift checks (check_drift.py) + check_grafana_provisioning.py + agent-instruction sync
-├── docs/                   # single docs tree (spec 01) + AGENTS.md (the documentation standard)
-├── specs/redesign/         # authoritative redesign specs (00-17)
+├── docs/                   # single docs tree + AGENTS.md (the documentation standard)
 ├── .agents/                # skills/ (source, mirrored to .zcode/skills) + rfcs/ (decision records) + hooks/
 ├── .hdsh/                  # hdsh adoption manifests (adopt / pairing / docs)
 └── data/                   # runtime products (gitignored): progress.db, logs/, repos/, observability/
@@ -211,24 +207,24 @@ uv run tortoise -c progress.db.tortoise_config.TORTOISE_ORM makemigrations
 
 ## Tech Stack
 
-- Programming Language: Python 3.12+
+- Programming Language: Python 3.13+
 - Concurrency: asyncio (the whole runtime is async; CLI entry uses asyncio.run)
 - Package and Project Manager: uv 0.9+
 - CLI Framework: Typer 0.26+
 - Plugin Kernel: cordis-meta 0.1.0rc1+ (port of cordis core; `src/progress/kernel/` is the composition layer over it)
 - Web Framework: FastAPI 0.115+ (async routes + lifespan)
 - ORM: tortoise-orm 1.1.7+ (async; aiosqlite driver, SQLite backend)
-- Async HTTP: aiohttp 3.10.x (pinned <3.11 so the `aioresponses` test mock — used for the gidgethub/GitHub API path in e2e, spec 15 §3.1 — stays compatible)
+- Async HTTP: aiohttp 3.10.x (pinned <3.11 so the `aioresponses` test mock — used for the gidgethub/GitHub API path in e2e — stays compatible)
 - Async SMTP: aiosmtplib 3.0+
 - Async file I/O: aiofiles 24.1+
-- Frontend: React 19 + TypeScript + Vite + Tailwind CSS v4 SPA in `web/` (spec 13) — full stack, tooling, and commands in [`web/AGENTS.md`](web/AGENTS.md)
+- Frontend: React 19 + TypeScript + Vite + Tailwind CSS v4 SPA in `web/` — full stack, tooling, and commands in [`web/AGENTS.md`](web/AGENTS.md)
 - RSS Generation: feedgen
 - Markdown Rendering: markdown-it-py (CommonMark compliant with GitHub style)
 - Containerized development and deployment: Docker
-- Git Operations: GitPython 3.1.46+ (sync; bridged to async via asyncio.to_thread)
-- GitHub API: gidgethub (async) + PyGithub 2.8.1+ (sync; bridged via asyncio.to_thread)
-- Miniflux Client: miniflux 1.1.6+ (sync; bridged to async via asgiref.sync_to_async, spec feed §9)
-- Async↔Sync Bridge: asgiref 3.8.0+ (sync_to_async, thread_sensitive for requests.Session safety)
+- GitHub API: gidgethub (async)
+- Local Git: asyncio subprocess (`src/progress/cli/git/local.py`)
+- Miniflux Client: miniflux 1.1.6+ (sync; bridged to async via asgiref.sync_to_async)
+- Async↔Sync Bridge: asgiref 3.12+ (sync_to_async, thread_sensitive; bridges the sync Miniflux client)
 - GitHub CLI: GitHub CLI (gh) - only for initial repository clone
 
 ## Conventions
@@ -264,7 +260,6 @@ MUST FOLLOW THESE RULES, NO EXCEPTIONS
 
 ### Ask first
 
-- Editing the authoritative redesign specs under `specs/redesign/00-17` (they are the design contract).
 - Editing an already-applied migration history file (rewriting history breaks deployed DBs).
 - Deleting a test case.
 - Editing `docker/Dockerfile` or `docker/Caddyfile` (affects the production image).
@@ -278,7 +273,7 @@ MUST FOLLOW THESE RULES, NO EXCEPTIONS
 
 ## Testing
 
-Tests are layered (spec 15): `tests/unit/` (pure functions, injected fakes, no IO), `tests/component/` (mocked external services + real SQLite/git + FastAPI route tests), `tests/e2e/` (real external services, direct `core.run()` calls), `web/e2e/` (Playwright browser e2e). Local and CI use the **identical** command: `uv run pytest`. See `docs/testing.md` for conventions.
+Tests are layered: `tests/unit/` (pure functions, injected fakes, no IO), `tests/component/` (mocked external services + real SQLite/git + FastAPI route tests), `tests/e2e/` (real external services, direct `core.run()` calls), `web/e2e/` (Playwright browser e2e). Local and CI use the **identical** command: `uv run pytest`. See `docs/testing.md` for conventions.
 
 ## Database Migrations
 
@@ -294,7 +289,7 @@ The auth subsystem is always active; an initial superuser is created from config
 
 ## Proposal Tracking
 
-Proposal tracking is one of the built-in `integrations` (spec 06), configured via the `proposal` config section; the `run` command dispatches every registered integration. See `docs/proposal_tracking.md`.
+Proposal tracking is one of the built-in `integrations`, configured via the `proposal` config section; the `run` command dispatches every registered integration. See `docs/proposal_tracking.md`.
 
 ## RFCs
 

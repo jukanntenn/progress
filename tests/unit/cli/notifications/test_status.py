@@ -1,6 +1,6 @@
 """Unit tests for the notification status single-source-of-truth module.
 
-These guard the contract every channel relies on (spec 10): the
+These guard the contract every channel relies on: the
 ``status_color`` / ``status_label`` / ``status_icon`` lookups are the one place
 status semantics live, so they must (a) cover every status key the templates
 and ``console_card`` consume, (b) never raise on an unknown key (a lookup
@@ -21,8 +21,8 @@ from progress.cli.notifications.status import (
 )
 from progress.utils.i18n import override
 
-# The full set of keys each category must define — kept in sync with the spec
-# categories consumed by the templates and console_card.py.
+# The full set of keys each category must define — the ones consumed by the
+# templates and console_card.py.
 _EXPECTED_KEYS = {
     "repo_status": {"success", "failed", "skipped"},
     "proposal_status": {

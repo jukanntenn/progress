@@ -1,4 +1,4 @@
-"""feed e2e phase 3: multiple feeds in one run (spec feed §15.5).
+"""feed e2e: multiple feeds in one run.
 
 Asserts:
 - 3 feeds (3/2/2 entries) → commit_count=7
@@ -6,7 +6,7 @@ Asserts:
 - the report body contains all 3 feed titles
 - each feed's water mark advances independently
 
-Requires docker (spec feed §15.1).
+Requires docker.
 """
 
 from __future__ import annotations

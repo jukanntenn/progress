@@ -1,7 +1,6 @@
-"""E2E: proposal RFC PR title resolution + fallback (spec 15 §2.7).
+"""E2E: proposal RFC PR title resolution + fallback.
 
-A single case exercises both branches of §12 RFC special parsing within the
-spec-mandated 5-case proposal suite:
+A single case exercises both branches of the RFC PR-title special-casing:
 - with a PR number → aioresponses mocks the GitHub PR API → the PR title is used;
 - without a PR number → the parser fallback (humanized Feature Name) is used.
 Either way tracking is never blocked. Each branch runs against its own clean

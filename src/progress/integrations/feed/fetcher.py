@@ -1,4 +1,4 @@
-"""Fetch + group + dedup helpers for the feed integration (spec feed §5.1/§5.2).
+"""Fetch + group + dedup helpers for the feed integration.
 
 Pure functions operating on :class:`~progress.integrations.feed.client.RawEntry`
 and the per-feed water marks loaded from :class:`FeedTracker`. No IO — the
@@ -12,9 +12,9 @@ from datetime import datetime
 
 from progress.integrations.feed.client import RawEntry
 
-#: Max entries processed per feed per run (spec feed §3 code constant).
+#: Max entries processed per feed per run (code constant).
 #: Prevents a single backlogged feed from flooding one report; older entries
-#: past this cut-off are permanently skipped (spec feed §5.2 intentional).
+#: past this cut-off are permanently skipped (intentional).
 MAX_ENTRIES_PER_FEED: int = 50
 
 
@@ -39,7 +39,7 @@ def filter_new_entries(
 ) -> dict[int, list[RawEntry]]:
     """Group ``entries`` by feed and drop those at/below the per-feed water mark.
 
-    Per spec feed §5.2: keep entries whose ``id > last_entry_id`` (when the
+    Keep entries whose ``id > last_entry_id`` (when the
     water mark is ``None`` keep all — first time seeing the feed), then sort
     each feed's survivors by id descending and take the newest
     :data:`MAX_ENTRIES_PER_FEED`. Feeds with no survivors are still keys in the
@@ -74,7 +74,6 @@ def max_entry_id(entries: list[RawEntry]) -> int | None:
     """Return the highest entry id in ``entries`` (None when empty).
 
     Used to advance the per-feed water mark after a successful analysis
-    (spec feed §5.3).
     """
     if not entries:
         return None
@@ -107,7 +106,7 @@ def format_published_at(dt: datetime) -> str:
 
     Local-timezone conversion is the report layer's concern; here we emit a
     stable sortable representation. The template converts to local time via
-    the core timezone (spec feed §7.1).
+    the core timezone.
     """
     return dt.strftime("%Y-%m-%d %H:%M:%S")
 

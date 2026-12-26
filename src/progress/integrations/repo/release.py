@@ -1,11 +1,11 @@
-"""Release tracking logic for the repo integration (spec repo §6).
+"""Release tracking logic for the repo integration.
 
 Releases are tracked via the GitHub Releases API. The release checkpoint
 (``last_release_tag`` / ``last_release_commit_hash`` / ``last_release_check_time``)
-is **independent** from the commit checkpoint (spec repo §2): a check may
+is **independent** from the commit checkpoint: a check may
 advance either one without affecting the other.
 
-Algorithm (spec repo §6.2):
+Algorithm:
 1. Query all published releases (the client filters drafts; prereleases
    are included).
 2. Empty list → ``None``.
@@ -44,7 +44,7 @@ _PUBLISHED_AT_FORMATS: tuple[str, ...] = (
 
 @dataclass
 class ReleaseRecord:
-    """One hydrated release ready for analysis (spec repo §6.2)."""
+    """One hydrated release ready for analysis."""
 
     tag: str
     name: str
@@ -59,7 +59,7 @@ class ReleaseRecord:
 
 @dataclass
 class ReleaseCheckResult:
-    """Outcome of one repo's release check (spec repo §6)."""
+    """Outcome of one repo's release check."""
 
     candidates: list[ReleaseRecord] = field(default_factory=list)
     latest_tag: str | None = None
@@ -71,7 +71,7 @@ class ReleaseCheckResult:
 def parse_published_at(value: str | None) -> datetime | None:
     """Parse a ``published_at`` timestamp into a timezone-aware UTC datetime.
 
-    Returns ``None`` if parsing fails (per spec repo §6.2 such releases are
+    Returns ``None`` if parsing fails (such releases are
     skipped by the caller).
     """
     if not value:
@@ -94,7 +94,7 @@ def parse_published_at(value: str | None) -> datetime | None:
 
 
 def normalize_checkpoint_timestamp(value: object) -> datetime | None:
-    """Normalize a stored checkpoint timestamp to a UTC datetime (spec repo §6.2).
+    """Normalize a stored checkpoint timestamp to a UTC datetime.
 
     Accepts ``datetime`` (naive → forced UTC) or ISO string. Returns ``None``
     if parsing fails.
@@ -120,7 +120,7 @@ async def check_releases(
     last_release_check_time: object,
     max_incremental_lookback_releases: int = 3,
 ) -> ReleaseCheckResult | None:
-    """Run the release check for one repo (spec repo §6.2).
+    """Run the release check for one repo.
 
     Returns ``None`` when there are no releases to process (empty list).
     Otherwise returns a :class:`ReleaseCheckResult` with hydrated candidates
@@ -186,9 +186,9 @@ async def check_releases(
 
 
 async def _collect_releases(ref: RepoRef, gh: GitHubClient) -> list[ReleaseRecord]:
-    """Fetch all releases and hydrate to :class:`ReleaseRecord` (spec repo §6.2).
+    """Fetch all releases and hydrate to :class:`ReleaseRecord`.
 
-    Per spec §6.2 step 6, releases with an unparsable ``published_at`` are
+    Releases with an unparsable ``published_at`` are
     skipped entirely (they cannot be compared against the checkpoint).
     """
     records: list[ReleaseRecord] = []
@@ -228,9 +228,9 @@ async def _hydrate_candidate(
     dest: Path,
     last_release_commit_hash: str | None,
 ) -> None:
-    """Resolve commit SHA + diff for one candidate (spec repo §6.2/6.4).
+    """Resolve commit SHA + diff for one candidate.
 
-    Per spec §6.4 diff is only computed for incremental checks with a known
+    Diff is only computed for incremental checks with a known
     previous release commit. Failure does NOT block — commit_hash/diff stay None.
     """
     try:
@@ -276,7 +276,7 @@ async def _hydrate_candidate(
 
 
 def truncate_release_diff(diff_text: str | None) -> TruncatedDiff:
-    """Truncate release diff per spec repo §6.6."""
+    """Truncate release diff."""
     if not diff_text:
         return TruncatedDiff(text="", truncated=False, original_length=0, analyzed_length=0)
     return truncate_diff(diff_text)

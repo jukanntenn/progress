@@ -1,4 +1,4 @@
-"""CLI package (spec 05).
+"""CLI package.
 
 Intentionally minimal: the Typer ``app`` and command definitions live in
 ``progress.cli.main``. Keeping this module import-free prevents the circular

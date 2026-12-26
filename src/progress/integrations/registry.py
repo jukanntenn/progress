@@ -1,6 +1,5 @@
 """Integration registry: ``@register`` decorator + entry_points discovery.
 
-Per spec 06:
 - Built-in integrations (``repo``/``changelog``/``proposal``) register
   themselves via ``@register`` when their package is imported.
 - Third-party integrations declare ``[project.entry-points."progress.integrations"]``

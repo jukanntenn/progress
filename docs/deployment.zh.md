@@ -2,7 +2,7 @@
 
 [English](deployment.md) | 中文
 
-Progress 以单个加固容器交付：Caddy 托管静态 Vite SPA、FastAPI 后端与 supercronic 调度器，全部由 s6-overlay 监管。本指南覆盖 Docker 部署，以及从旧版（redesign 前）构建的一次性迁移。
+Progress 以单个加固容器交付：Caddy 托管静态 Vite SPA 与 FastAPI 后端，由 s6-overlay 监管；定时运行在 FastAPI 进程内执行。本指南覆盖 Docker 部署，以及从旧版构建的一次性迁移。
 
 ## Docker 快速上手
 
@@ -58,7 +58,7 @@ Progress 以单个加固容器交付：Caddy 托管静态 Vite SPA、FastAPI 后
       restart: always
    ```
 
-   已有的 `data/` 若属于其他用户——例如实例启动于镜像以其自身 uid 运行、文档要求 `chown 100:101` 的时期——需要一次性交接；镜像与任何 playbook 都不会替你完成：停止容器，执行 `sudo chown -R "$(id -u):$(id -g)" data`，再重新启动。
+   已有的 `data/` 若属于其他用户——例如实例启动于镜像以其自身 uid 运行的时期——需要一次性交接；镜像与任何 playbook 都不会替你完成：停止容器，执行 `sudo chown -R "$(id -u):$(id -g)" data`，再重新启动。
 
 5. 启动容器：
 
@@ -87,11 +87,10 @@ docker run -d \
 
 ## 容器架构
 
-Progress 以单个非 root 容器运行，内部由 [s6-overlay](https://github.com/just-containers/s6-overlay) 托管三个服务：
+Progress 以单个非 root 容器运行，内部由 [s6-overlay](https://github.com/just-containers/s6-overlay) 托管两个服务：
 
 - **Caddy**：监听 `5000` 端口的反向代理 + 静态 SPA 服务器（外部入口）
-- **FastAPI**：位于 `127.0.0.1:8000` 的后端 API（内部）
-- **Cron**：按 `PROGRESS_SCHEDULE_CRON` 运行 `progress run` 的 [supercronic](https://github.com/aptible/supercronic) 调度器
+- **FastAPI**：位于 `127.0.0.1:8000` 的后端 API（内部）；它同时承载进程内调度器
 
 ```text
                     ┌───────────────────────────────────────────────┐
@@ -103,9 +102,10 @@ Progress 以单个非 root 容器运行，内部由 [s6-overlay](https://github.
                     │    ├ /readyz     ──► FastAPI                  │
                     │    └ rest        ──► Vite SPA (static dist/)  │
                     │                                               │
-                    │  supercronic ──► progress run (on schedule)   │
+                    │  FastAPI process: scheduled pipeline runs    │
+                    │  in-process (croniter, core.schedule.cron)    │
                     │                                               │
-                    │  s6-overlay manages: caddy, fastapi, cron     │
+                    │  s6-overlay manages: caddy, fastapi           │
                     └───────────────────────────────────────────────┘
 ```
 
@@ -113,18 +113,17 @@ Caddy 负责 TLS 终止、安全响应头与请求路由（见 `docker/Caddyfile
 
 ## 定时运行
 
-流水线按 `PROGRESS_SCHEDULE_CRON` 定义的调度运行：
+定时流水线运行在 FastAPI 进程内执行——croniter、本地时间、按条目互斥、不做追赶补跑。调度即 `core.schedule.cron` 配置字段，与其余设置一样在运行时编辑（Web UI → Settings，或 `PUT /api/v1/config/core`）：
 
-```bash
-PROGRESS_SCHEDULE_CRON="0 8 * * *"     # daily at 08:00
-```
-
-- **已设置时**：supercronic 按 cron 调度运行 `progress run -c /app/config.toml`。该服务**不会**在启动时立即运行一次（避免与旧版构建并行运行时出现重复执行）。
-- **未设置时**：cron 服务空转（`sleep infinity`）。手动触发一次运行：
+- **`core.schedule.cron` 已设置**（例如 `"0 8 * * *"` 为每天 08:00）：调度器按该 cron 触发完整流水线运行。修改在下一次配置重载时生效，无需重启。
+- **为空**：不做定时运行。手动触发一次运行：
 
   ```bash
   docker compose exec progress progress run -c /app/config.toml
   ```
+
+- **`PROGRESS_SCHEDULE_CRON`**：容器兼容回退，仅在 `core.schedule.cron` 为空时被采用（上面的 compose 示例设置了它）。
+- 配置分区声明了 `schedule_cron` 覆盖的集成会离开全局组，按自己的节奏运行（`feed` 是第一个这样的集成）。
 
 cron 表达式遵循标准的 5 字段语法：
 
@@ -140,7 +139,7 @@ cron 表达式遵循标准的 5 字段语法：
 
 ## AI 分析
 
-Progress 使用 [Pydantic AI](https://ai.pydantic.dev/) 做 diff 分析。首次启动后通过 Web UI（`/config` → `core.analysis`）或配置 API 进行配置，它**不**通过 `config.toml` 或环境变量设置：
+Progress 使用 [Pydantic AI](https://ai.pydantic.dev/) 做 diff 分析。首次启动后通过 Web UI（`/settings/config` → `core.analysis`）或配置 API 进行配置，它**不**通过 `config.toml` 或环境变量设置：
 
 - `provider` + `model`：Pydantic AI 的模型字符串，例如 `model = "anthropic:claude-sonnet-4"`。
 - `api_key`：提供商 API key（以 `SecretStr` 存储）。
@@ -152,9 +151,9 @@ Progress 使用 [Pydantic AI](https://ai.pydantic.dev/) 做 diff 分析。首次
 
 ## 配置
 
-应用配置存放在**数据库**的 `config` 表中，按分区（`core`、`repo`、`changelog`、`proposal`、`feed`）划分。`config.toml` 属 Ansible 级，**只**承载 `state_home`；其余全部在运行时编辑：
+应用配置存放在**数据库**的 `config` 表中，按分区（`core`、`repo`、`changelog`、`proposal`、`feed`、`v2ex`）划分。`config.toml` 属 Ansible 级，**只**承载 `state_home`；其余全部在运行时编辑：
 
-- 日常设置通过 Web UI（`/config`）或 API（`PUT /api/v1/config/{section}`）编辑。Web UI 依据服务端的 JSON Schema 经 RJSF 渲染配置表单，secret 字段在浏览器中以 `type="password"` 输入框遮蔽。写入会用该分区的 Pydantic 模型校验：非法载荷返回 422，数据库保持原状。
+- 日常设置通过 Web UI（`/settings/config`）或 API（`PUT /api/v1/config/{section}`）编辑。Web UI 依据服务端的 JSON Schema 经 RJSF 渲染配置表单，secret 字段在浏览器中以 `type="password"` 输入框遮蔽。写入会用该分区的 Pydantic 模型校验：非法载荷返回 422，数据库保持原状。
 - 容器启动时，在数据库迁移之后，`migrate_config_data()` 会修复旧编辑器留下的已知坏结构（例如 `core.observability.bugsink` 被存成列表、`recipient` 含非字符串条目），使运行时无需回退默认值即可加载配置。该操作幂等：健康数据从不被改动。
 - 首次部署或测试时，在 `config.toml` 旁边放置 `config.db.toml` 种子文件，启动时会导入数据库（数据库值优先于种子）。生产环境务必确保不存在 `config.db.toml`：数据库是唯一真源。
 
@@ -178,7 +177,7 @@ volumes:
 
 ## 从旧版构建迁移
 
-此次重构改变了数据库模式（peewee → tortoise-orm）与配置存储模型（单个 `app_config` blob → 按分区的 `config` 行）。一个一次性迁移脚本无损地搬移全部状态表与配置：
+遗留实例（peewee 模式、单个 `app_config` blob）由一次性迁移脚本无损迁移到 tortoise-orm 模式与按分区的 `config` 行，覆盖全部状态表与配置：
 
 ```bash
 # On the new server, with the legacy DB copied to ./old/progress.db:
@@ -226,6 +225,8 @@ uv run python docker/build.py --no-cache                            # full rebui
 - CI **不**使用此脚本：GitHub Actions 用官方的 `docker/login-action` + `docker/metadata-action` + `docker/build-push-action` 构建（见 `release.yml`）。
 - 第三方二进制（Caddy、s6-overlay）下载时强制校验 SHA checksum。
 - 运行 `uv run python docker/build.py --help` 查看全部选项。
+
+<a id="ansible-automation"></a>
 
 ## Ansible 自动化
 

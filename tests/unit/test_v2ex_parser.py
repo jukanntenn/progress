@@ -1,4 +1,4 @@
-"""Unit tests for the V2EX HTML parser (spec v2ex §2, test decisions).
+"""Unit tests for the V2EX HTML parser.
 
 Pure-function: ``parse_tab_page`` turns a tab page into ``RawTopic`` records.
 Uses the sanitized real V2EX jobs fixture for selector realism, plus a crafted

@@ -1,7 +1,7 @@
-"""Pydantic config schema for the ``repo`` integration (spec 02 / spec repo §3).
+"""Pydantic config schema for the ``repo`` integration.
 
 This model is the JSON Schema source for ``section="repo"`` in the ``config``
-table. Per spec 02, repo plugin config is::
+table. The repo plugin config is::
 
     [[repos]]
     url = "vitejs/vite"
@@ -30,7 +30,7 @@ _SSH_RE = re.compile(r"^git@[\w.\-]+:[\w-]+/[\w.\-]+\.?git?$")
 
 
 class RepoItemConfig(BaseModel):
-    """Single tracked repository (spec repo §3)."""
+    """Single tracked repository."""
 
     model_config = ConfigDict(extra="forbid")
     url: str = Field(
@@ -77,9 +77,9 @@ class RepoItemConfig(BaseModel):
 
 
 class OwnerItemConfig(BaseModel):
-    """Monitored GitHub owner (organization or user) — spec repo §3.
+    """Monitored GitHub owner (organization or user).
 
-    The TOML key is ``type`` (per spec).
+    The TOML key is ``type``.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -141,7 +141,7 @@ class RepoIntegrationConfig(BaseModel):
 
 
 def normalize_repo_url(url: str) -> str:
-    """Normalize a repo URL to its canonical GitHub HTTPS form (spec repo §2).
+    """Normalize a repo URL to its canonical GitHub HTTPS form.
 
     Accepts ``owner/repo``, ``https://github.com/owner/repo[.git]``, or SSH
     ``git@github.com:owner/repo.git``. Always returns the canonical
@@ -165,7 +165,7 @@ def normalize_repo_url(url: str) -> str:
 
 
 def derive_repo_name(url: str) -> str:
-    """Derive ``owner/repo`` from any supported URL form (spec repo §2)."""
+    """Derive ``owner/repo`` from any supported URL form."""
     normalized = normalize_repo_url(url)
     if normalized.startswith("https://github.com/"):
         path = normalized[len("https://github.com/") :]

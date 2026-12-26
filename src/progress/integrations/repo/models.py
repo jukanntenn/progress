@@ -1,13 +1,13 @@
-"""Tortoise state models for the ``repo`` integration (spec 03 / spec repo §2).
+"""Tortoise state models for the ``repo`` integration.
 
-Per spec 03, this is the "fat model" home for repo state: the model carries
+This is the "fat model" home for repo state: the model carries
 both the schema and the small query helpers the tracker needs. There is no
 separate repository/DAO layer.
 
 Two models live here:
 
 - :class:`Repository` — one row per tracked repo. Carries the commit/release
-  checkpoints that the tracker advances (spec repo §2). The two checkpoint
+  checkpoints that the tracker advances. The two checkpoint
   groups are intentionally orthogonal: a check may advance only one.
 - :class:`GitHubOwner` — one row per monitored GitHub owner (org or user).
   Used to discover new repos under that owner.
@@ -24,7 +24,7 @@ from progress.utils.timezone import now_utc
 
 
 class Repository(BaseModel):
-    """Tracked GitHub repository with commit/release checkpoints (spec repo §2)."""
+    """Tracked GitHub repository with commit/release checkpoints."""
 
     id = fields.IntField(primary_key=True)
     name = fields.CharField(max_length=255, default="")

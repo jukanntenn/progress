@@ -203,7 +203,7 @@ def _render_repo_update(ev: NotificationEvent, generated_at: str) -> RenderableT
         body_parts.extend(_status_line(name, urls.get(name, ""), "failed") for name in failed_repos)
     else:
         body_parts.append(_heading(f"📦 {_('Successful Repositories')}"))
-        # Flat list (spec 10): console has enough width — no [:5]/rest fold.
+        # Flat list: console has enough width — no [:5]/rest fold.
         body_parts.extend(_status_line(name, urls.get(name, ""), "success") for name in success_repos)
     if skipped_repos:
         body_parts.append(_heading(f"➖ {_('Skipped Repositories')}"))
@@ -223,7 +223,7 @@ def _render_proposal(ev: NotificationEvent, generated_at: str) -> RenderableType
     table.add_column(_("Proposal"), ratio=55, overflow="fold")
     table.add_column(_("Type"), ratio=15)
     table.add_column(_("Status"), ratio=30, overflow="fold")
-    # Flat list (spec 10): console has enough width — no [:5]/rest fold.
+    # Flat list: console has enough width — no [:5]/rest fold.
     for p in proposals:
         new_label = status_label("proposal_status", p.get("new_status", ""))
         if p.get("old_status"):
@@ -251,7 +251,7 @@ def _render_changelog(ev: NotificationEvent, generated_at: str) -> RenderableTyp
     data = ev.data
     entries: list[dict[str, Any]] = data.get("entries") or []
     body_parts: list[RenderableType] = [_heading(f"📦 {_('Version List')}")]
-    # Flat list (spec 10): console has enough width — no [:5]/rest fold.
+    # Flat list: console has enough width — no [:5]/rest fold.
     for e in entries:
         lc = status_color("changelog_level", e.get("level", ""))
         line = Text()
@@ -325,7 +325,7 @@ def _render_discovered_repo(ev: NotificationEvent, generated_at: str) -> Rendera
     data = ev.data
     repos: list[dict[str, str]] = data.get("repos") or []
     body_parts: list[RenderableType] = []
-    # Flat list (spec 10): console has enough width — no [:5]/rest fold.
+    # Flat list: console has enough width — no [:5]/rest fold.
     for repo in repos:
         line = Text(" • ")
         line.append(f"📦 {repo.get('name', '')}", style="bold")

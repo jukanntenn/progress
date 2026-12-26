@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Healthz
-         * @description Liveness probe — no DB hit (spec 12).
+         * @description Liveness probe — no DB hit.
          */
         get: operations["healthz_healthz_get"];
         put?: never;
@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Readyz
-         * @description Readiness probe — pings the DB (spec 12).
+         * @description Readiness probe — pings the DB.
          *
          *     Returns the ``ReadyResponse`` model on both 200 and 503 so the
          *     ``response_model`` validation always applies (no raw ``JSONResponse``
@@ -57,7 +57,7 @@ export interface paths {
         };
         /**
          * Version
-         * @description Runtime version info (spec 12).
+         * @description Runtime version info.
          *
          *     ``build`` is injected at image build time via the ``VERSION`` build arg —
          *     the verbatim ``git describe --tags --always`` output of the built commit
@@ -183,7 +183,7 @@ export interface paths {
         };
         /**
          * Get Report
-         * @description Single report detail with rendered HTML (spec 12).
+         * @description Single report detail with rendered HTML.
          */
         get: operations["get_report_api_v1_reports__report_id__get"];
         put?: never;
@@ -203,7 +203,7 @@ export interface paths {
         };
         /**
          * Get Report Raw
-         * @description Raw markdown body for the report (spec 12).
+         * @description Raw markdown body for the report.
          */
         get: operations["get_report_raw_api_v1_reports__report_id__raw_get"];
         put?: never;
@@ -362,7 +362,7 @@ export interface paths {
         };
         /**
          * List Integrations
-         * @description Registered integration list (spec 12).
+         * @description Registered integration list.
          */
         get: operations["list_integrations_api_v1_integrations_get"];
         put?: never;
@@ -382,7 +382,7 @@ export interface paths {
         };
         /**
          * Integration Status
-         * @description Return one integration's status summary (spec 12).
+         * @description Return one integration's status summary.
          */
         get: operations["integration_status_api_v1_integrations__name__status_get"];
         put?: never;
@@ -612,7 +612,7 @@ export interface components {
         };
         /**
          * ReportDetail
-         * @description Full report including rendered HTML content (spec 12).
+         * @description Full report including rendered HTML content.
          */
         ReportDetail: {
             /** Id */

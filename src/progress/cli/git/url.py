@@ -1,8 +1,7 @@
-r"""GitHub URL parsing helpers (spec 07).
+r"""GitHub URL parsing helpers.
 
-Spec 07 calls out a regex bug in the legacy ``REPO_URL_PATTERNS``: the pattern
-``\.?git?`` made the trailing ``t`` optional (so "gi" matched). This module
-fixes that with strict, unambiguous patterns and exposes a small API:
+The patterns are strict and unambiguous — the legacy ``\.?git?`` made the
+trailing ``t`` optional (so "gi" matched) — and expose a small API:
 
 - ``parse_repo_url(url)`` -> ``RepoRef(owner, name)`` for GitHub URLs.
 - ``is_github_url(url)`` -> bool.
@@ -74,11 +73,11 @@ def build_clone_url(owner: str, name: str) -> str:
 def build_authenticated_clone_url(owner: str, name: str, token: str) -> str:
     """Return an HTTPS clone URL with the token embedded for non-interactive auth.
 
-    Per spec 07 the token is only embedded in the URL when one is provided; an
+    The token is only embedded in the URL when one is provided; an
     empty ``token`` returns the unauthenticated URL. Because the token rides
     in the URL, every error message that quotes it goes through
     ``scrub_secrets``, and :func:`progress.cli.git.local.clone` does not log
-    it (spec 07 security fix).
+    it (security fix).
     """
     base = build_clone_url(owner, name)
     if not token:

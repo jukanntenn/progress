@@ -1,6 +1,6 @@
-"""Jinja2 prompt template loader for AI analysis (spec 08).
+"""Jinja2 prompt template loader for AI analysis.
 
-Prompts are co-located with their owning package per spec 06 (self-contained
+Prompts are co-located with their owning package (self-contained
 integrations):
 
 - ``cli/reports/prompts/`` — prompts owned by the reports pipeline itself
@@ -34,7 +34,7 @@ _REPORTS_PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 def _collect_integration_prompt_dirs() -> list[Path]:
     """Collect ``prompts/`` directories from all registered integrations.
 
-    Per spec 06, each integration is self-contained with its own ``prompts/``
+    Each integration is self-contained with its own ``prompts/``
     directory. This function discovers them via the registry so adding a new
     integration (or wiring AI analysis into an existing one) requires zero
     changes here.

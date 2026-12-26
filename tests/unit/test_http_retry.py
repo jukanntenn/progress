@@ -1,4 +1,4 @@
-"""Unit tests for ``progress.utils.http`` retry helpers (spec 07)."""
+"""Unit tests for ``progress.utils.http`` retry helpers."""
 
 from __future__ import annotations
 

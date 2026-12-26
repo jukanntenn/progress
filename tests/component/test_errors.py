@@ -1,6 +1,6 @@
-"""API tests for the unified error envelope (spec 12, 15).
+"""API tests for the unified error envelope.
 
-Per spec 12 every error returns:
+Every error returns:
     {"error": {"code": "...", "message": "...", "details": {...}}}
 """
 

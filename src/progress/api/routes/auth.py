@@ -1,4 +1,4 @@
-"""Auth endpoints: login, me, change-password (spec 12, auth addition).
+"""Auth endpoints: login, me, change-password (auth addition).
 
 ``POST /api/v1/auth/login`` accepts a JSON body (``{username, password}``) and
 returns ``{access_token, refresh_token, token_type}``. ``GET /api/v1/auth/me``

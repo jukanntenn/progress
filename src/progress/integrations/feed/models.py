@@ -1,9 +1,9 @@
-"""Tortoise state models for the ``feed`` integration (spec 03 / spec feed §2).
+"""Tortoise state models for the ``feed`` integration.
 
 - :class:`FeedTracker` — one row per Miniflux feed tracked. Carries the per-feed
   dedup water mark (``last_entry_id``) and display metadata (``title`` /
   ``site_url``). Rows are created / updated / GC'd by ``run`` based on what
-  Miniflux actually returns (spec feed §1 rule 1 — data-source driven, not
+  Miniflux actually returns (data-source driven, not
   config driven), so ``sync`` is a no-op.
 """
 
@@ -18,11 +18,11 @@ from progress.utils.timezone import now_utc
 
 
 class FeedTracker(BaseModel):
-    """One row per Miniflux feed tracked by the feed integration (spec feed §2).
+    """One row per Miniflux feed tracked by the feed integration.
 
     ``feed_id`` is the identity key (the Miniflux feed id, stable inside
     Miniflux). ``last_entry_id`` is the monotonic dedup water mark: the next
-    run only processes entries with id greater than it (spec feed §1 rule 2).
+    run only processes entries with id greater than it.
     ``last_check_time`` is stamped on every run that sees this feed.
     """
 
