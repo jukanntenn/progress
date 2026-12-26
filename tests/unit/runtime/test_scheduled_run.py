@@ -9,6 +9,7 @@ import pytest
 
 from progress.cli.outcome import RunOutcome
 from progress.config.root import CoreConfig
+from progress.errors import ConfigException, ProgressException
 from progress.integrations.feed.config import FeedIntegrationConfig
 from progress.kernel import Entry, boot
 from progress.runtime.catalog import RegistryChangedPayload
@@ -213,59 +214,83 @@ async def test_registry_changed_re_arms_with_new_members(tmp_state_home: str):
     assert subsets[-1] == frozenset({"repo"})
 
 
+async def _fire_once(
+    tmp_state_home: str,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    mounted: list[Any],
+    run: Any = None,
+    mount_late: Any = None,
+) -> tuple[list[bool], list[tuple[str, dict[str, str]]]]:
+    """Fire the armed ``scheduled-run`` entry once: the pushed liveness flags and the business events."""
+    monkeypatch.setenv(KUMA_PUSH_URL_ENV, "http://kuma/push/KEY")
+    beats: list[bool] = []
+    events: list[tuple[str, dict[str, str]]] = []
+
+    async def fake_push(_url: str, *, alive: bool, message: str, retention: int) -> bool:
+        beats.append(alive)
+        return True
+
+    monkeypatch.setattr("progress.runtime.scheduled_run.push_run_heartbeat", fake_push)
+    monkeypatch.setattr(
+        "progress.runtime.scheduled_run.record_business_event",
+        lambda name, *, value=1, attributes=None: events.append((name, dict(attributes or {}))),
+    )
+
+    cfg = CoreConfig(state_home=tmp_state_home)
+    cfg.schedule = type(cfg.schedule)(cron="0 6 * * *")
+    async with boot(_tree(cfg, mounted, run=run) + [make_scheduled_run_entry()]) as ctx:  # noqa: RUF005
+        if mount_late is not None:
+            mounted.append(mount_late)
+        await ctx.scheduler.schedules["scheduled-run"].callback()
+    return beats, events
+
+
+def _outcome(*errors: ProgressException) -> RunOutcome:
+    outcome = RunOutcome()
+    outcome.errors.extend(errors)
+    return outcome
+
+
+_COMPLETED = {"schedule": "0 6 * * *", "integrations": "repo", "exit_code": "0"}
+
+
 async def test_fire_with_mounted_but_unscheduled_integration_reports_drift(
     tmp_state_home: str,
     monkeypatch: pytest.MonkeyPatch,
 ):
-    monkeypatch.setenv(KUMA_PUSH_URL_ENV, "http://kuma/push/KEY")
-    verdicts: list[bool] = []
-    events: list[tuple[str, dict[str, str]]] = []
-
-    async def fake_push(_url: str, *, success: bool, message: str, retention: int) -> bool:
-        verdicts.append(success)
-        return True
-
-    def fake_event(name: str, *, value: float = 1, attributes: dict[str, str] | None = None) -> None:
-        events.append((name, dict(attributes or {})))
-
-    monkeypatch.setattr("progress.runtime.scheduled_run.push_run_verdict", fake_push)
-    monkeypatch.setattr("progress.runtime.scheduled_run.record_business_event", fake_event)
-
-    cfg = CoreConfig(state_home=tmp_state_home)
-    cfg.schedule = type(cfg.schedule)(cron="0 6 * * *")
-    mounted: list[Any] = []
-    async with boot(_tree(cfg, mounted) + [make_scheduled_run_entry()]) as ctx:  # noqa: RUF005
-        mounted.append(_FakeIntegration("repo"))
-        await ctx.scheduler.schedules["scheduled-run"].callback()
-    assert events == [("progress.schedule.coverage_drift", {"integrations": "repo", "firing": "0 6 * * *"})]
-    assert verdicts == [False]
+    beats, events = await _fire_once(tmp_state_home, monkeypatch, mounted=[], mount_late=_FakeIntegration("repo"))
+    assert events == [
+        ("progress.pipeline.run.completed", {**_COMPLETED, "integrations": ""}),
+        ("progress.schedule.coverage_drift", {"integrations": "repo", "firing": "0 6 * * *"}),
+    ]
+    assert beats == [False]
 
 
-async def test_fire_without_drift_pushes_success(
-    tmp_state_home: str,
-    monkeypatch: pytest.MonkeyPatch,
-):
-    monkeypatch.setenv(KUMA_PUSH_URL_ENV, "http://kuma/push/KEY")
-    verdicts: list[bool] = []
-    events: list[tuple[str, dict[str, str]]] = []
+async def test_fire_without_drift_pushes_alive(tmp_state_home: str, monkeypatch: pytest.MonkeyPatch):
+    beats, events = await _fire_once(tmp_state_home, monkeypatch, mounted=[_FakeIntegration("repo")])
+    assert events == [("progress.pipeline.run.completed", _COMPLETED)]
+    assert beats == [True]
 
-    async def fake_push(_url: str, *, success: bool, message: str, retention: int) -> bool:
-        verdicts.append(success)
-        return True
 
-    def fake_event(name: str, *, value: float = 1, attributes: dict[str, str] | None = None) -> None:
-        events.append((name, dict(attributes or {})))
+async def test_failed_run_is_counted_and_still_alive(tmp_state_home: str, monkeypatch: pytest.MonkeyPatch):
+    async def failed_run(**kwargs: Any) -> RunOutcome:
+        return _outcome(ProgressException("integration failed"))
 
-    monkeypatch.setattr("progress.runtime.scheduled_run.push_run_verdict", fake_push)
-    monkeypatch.setattr("progress.runtime.scheduled_run.record_business_event", fake_event)
+    beats, events = await _fire_once(tmp_state_home, monkeypatch, mounted=[_FakeIntegration("repo")], run=failed_run)
+    assert events == [("progress.pipeline.run.completed", {**_COMPLETED, "exit_code": "1"})]
+    assert beats == [True]
 
-    cfg = CoreConfig(state_home=tmp_state_home)
-    cfg.schedule = type(cfg.schedule)(cron="0 6 * * *")
-    mounted = [_FakeIntegration("repo")]
-    async with boot(_tree(cfg, mounted) + [make_scheduled_run_entry()]) as ctx:  # noqa: RUF005
-        await ctx.scheduler.schedules["scheduled-run"].callback()
-    assert [name for name, _ in events] == []
-    assert verdicts == [True]
+
+async def test_configuration_error_is_not_alive(tmp_state_home: str, monkeypatch: pytest.MonkeyPatch):
+    async def misconfigured_run(**kwargs: Any) -> RunOutcome:
+        return _outcome(ConfigException("bad cron"))
+
+    beats, events = await _fire_once(
+        tmp_state_home, monkeypatch, mounted=[_FakeIntegration("repo")], run=misconfigured_run
+    )
+    assert events == [("progress.pipeline.run.completed", {**_COMPLETED, "exit_code": "2"})]
+    assert beats == [False]
 
 
 def test_resolve_schedule_groups_pure_function():
@@ -317,14 +342,14 @@ def test_retention_is_twice_gap_plus_grace_capped():
 
 
 def test_build_kuma_push_url_bare_and_suffixed():
-    bare = build_kuma_push_url("http://kuma:3001/api/push/KEY", success=True, message="run ok", retention=2400)
+    bare = build_kuma_push_url("http://kuma:3001/api/push/KEY", alive=True, message="run ok", retention=2400)
     assert bare == "http://kuma:3001/api/push/KEY?status=up&msg=run+ok&ping=2400"
-    suffixed = build_kuma_push_url("http://kuma:3001/api/push/KEY?foo=1", success=False, message="boom", retention=60)
+    suffixed = build_kuma_push_url("http://kuma:3001/api/push/KEY?foo=1", alive=False, message="boom", retention=60)
     assert suffixed.startswith("http://kuma:3001/api/push/KEY?foo=1&")
     assert "status=down" in suffixed and "msg=boom" in suffixed and "ping=60" in suffixed
 
 
 def test_build_kuma_push_url_truncates_long_messages():
-    url = build_kuma_push_url("http://k/push/K", success=True, message="x" * 900, retention=1)
+    url = build_kuma_push_url("http://k/push/K", alive=True, message="x" * 900, retention=1)
     msg_value = url.split("msg=")[1].split("&")[0]
     assert msg_value == "x" * 500

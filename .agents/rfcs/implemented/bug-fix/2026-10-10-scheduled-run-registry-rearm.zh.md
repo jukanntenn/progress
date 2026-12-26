@@ -30,7 +30,7 @@ Status: implemented
 
 ## Testing
 
-`tests/component/test_scheduled_run_arming.py` boot 真实的 shim 树——在父行之后挂载的子纤维、真实的 scheduler 与 scheduled-run 行——等待 re-arm 完成，直接触发已 arm 的 trigger，断言已挂载的集成确实运行；该测试在修复前的源码上失败。`tests/unit/runtime/test_scheduled_run.py` 新增：事件驱动的 re-arm（触发时运行新挂载的集成）、drift 判定（已挂载但未调度 ⇒ `coverage_drift` 业务事件、Kuma 推送 `success=False`）、以及无 drift 判定（`success=True`）。
+`tests/component/test_scheduled_run_arming.py` boot 真实的 shim 树——在父行之后挂载的子纤维、真实的 scheduler 与 scheduled-run 行——等待 re-arm 完成，直接触发已 arm 的 trigger，断言已挂载的集成确实运行；该测试在修复前的源码上失败。`tests/unit/runtime/test_scheduled_run.py` 新增：事件驱动的 re-arm（触发时运行新挂载的集成）、drift 判定（已挂载但未调度 ⇒ `coverage_drift` 业务事件、Kuma 心跳 `alive=False`）、以及无 drift 的结果（`alive=True`）。
 
 ## Alternatives considered
 

@@ -49,8 +49,8 @@ DEFECTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "rule-declared-and-retired",
         RULES_FILE,
-        "apiVersion: 1\n",
-        "apiVersion: 1\ndeleteRules:\n  - { orgId: 1, uid: progress-pipeline-silent }\n",
+        "  - { orgId: 1, uid: progress-run-failed }\n",
+        "  - { orgId: 1, uid: progress-run-failed }\n  - { orgId: 1, uid: progress-pipeline-silent }\n",
         ["uid is also listed in deleteRules"],
     ),
     (
@@ -63,9 +63,9 @@ DEFECTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "alerts-from-staging",
         RULES_FILE,
-        'deployment.environment.name="production", exit_code!="0"',
-        'deployment.environment.name=~"production|staging", exit_code!="0"',
-        ['selector progress.run.completed lacks deployment.environment.name="production"'],
+        'deployment.environment.name="production", exit_code="2"',
+        'deployment.environment.name=~"production|staging", exit_code="2"',
+        ['selector progress.pipeline.run.completed lacks deployment.environment.name="production"'],
     ),
     (
         "generic-metric-without-service",
@@ -105,8 +105,8 @@ DEFECTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "uid-outside-the-namespace",
         RULES_FILE,
-        "      - uid: progress-run-failed\n",
-        "      - uid: run-failed\n",
+        "  - { orgId: 1, uid: progress-run-failed }\n",
+        "  - { orgId: 1, uid: run-failed }\n",
         ["'run-failed' must start with 'progress-'"],
     ),
     (
@@ -183,11 +183,29 @@ EXPRESSIONS: list[tuple[str, list[str], list[str]]] = [
     ),
     (
         (
-            'max by (schedule, integrations) (progress.pipeline.last_success_epoch{deployment.environment.name="production"}) '
-            "+ 1.5 * max by (schedule, integrations) "
-            '(progress.schedule.expected_max_gap_seconds{deployment.environment.name="production"}) + 1800 < bool time()'
+            "(time() - tlast_over_time((sum by (schedule, integrations) "
+            '(increase(progress.pipeline.run.completed{deployment.environment.name="production"}[5m])) > 0)[7d:5m]) '
+            "or time() - max by (schedule, integrations) "
+            '(progress.pipeline.armed_epoch{deployment.environment.name="production"})) '
+            "> 1.5 * max by (schedule, integrations) "
+            '(progress.schedule.expected_max_gap_seconds{deployment.environment.name="production"}) + 1800'
         ),
-        ["progress.pipeline.last_success_epoch", "progress.schedule.expected_max_gap_seconds"],
+        [
+            "progress.pipeline.run.completed",
+            "progress.pipeline.armed_epoch",
+            "progress.schedule.expected_max_gap_seconds",
+        ],
+        [],
+    ),
+    (
+        (
+            '(sum by (integration) (increase(progress.integration.run{deployment.environment.name="production", '
+            'status="failed"}[26h])) > 1 and sum by (integration) '
+            '(increase(progress.integration.run{deployment.environment.name="production"}[26h])) '
+            '- sum by (integration) (increase(progress.integration.run{deployment.environment.name="production", '
+            'status="failed"}[26h])) < 0.5)'
+        ),
+        ["progress.integration.run", "progress.integration.run", "progress.integration.run"],
         [],
     ),
     (
@@ -338,8 +356,8 @@ def test_live_state_reports_every_way_it_can_drift(tree_root: Path, httpserver: 
     rewrite(
         tree_root,
         RULES_FILE,
-        "apiVersion: 1\n",
-        "apiVersion: 1\ndeleteRules:\n  - { orgId: 1, uid: progress-old-rule }\n",
+        "  - { orgId: 1, uid: progress-run-failed }\n",
+        "  - { orgId: 1, uid: progress-run-failed }\n  - { orgId: 1, uid: progress-old-rule }\n",
     )
     tree = check.load_tree(tree_root)
     state = loaded_state(tree)
