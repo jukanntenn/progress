@@ -124,7 +124,7 @@ _KIND_CONFIGS: dict[str, ProposalKindConfig] = {
     "rfc": ProposalKindConfig(
         kind="rfc",
         repo_url="https://github.com/rust-lang/rfcs.git",
-        branch="master",
+        branch="main",
         subdirectory="text",
         file_pattern="*.md",
         tracker_url="https://github.com/rust-lang/rfcs",

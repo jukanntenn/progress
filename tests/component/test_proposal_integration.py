@@ -444,7 +444,7 @@ class TestRfcTitleResolution:
         repo = git_helper.make_repo(
             workspace,
             "rfcs_repo",
-            branch="master",
+            branch="main",
             initial_files={"text/0042-some-rfc.md": rfc_text},
         )
         _stub_ai_success(monkeypatch)
@@ -482,7 +482,7 @@ class TestRfcTitleResolution:
         repo = git_helper.make_repo(
             workspace,
             "rfcs_no_client",
-            branch="master",
+            branch="main",
             initial_files={"text/0042-some.md": rfc_text},
         )
         _patch_kind_repo_url(monkeypatch, "rfc", repo.bare_path)
@@ -513,7 +513,7 @@ class TestRfcTitleResolution:
         repo = git_helper.make_repo(
             workspace,
             "rfcs_pr_fail",
-            branch="master",
+            branch="main",
             initial_files={"text/0042-some.md": rfc_text},
         )
         _stub_ai_success(monkeypatch)

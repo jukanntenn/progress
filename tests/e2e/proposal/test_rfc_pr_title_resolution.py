@@ -75,10 +75,10 @@ async def _run_rfc(
     repo = git_helper.make_repo(
         workspace,
         "rfcs_repo",
-        branch="master",
+        branch="main",
         initial_files={filename: content},
     )
-    _patch_rfc_clone(monkeypatch, repo.bare_path, "master")
+    _patch_rfc_clone(monkeypatch, repo.bare_path, "main")
     cfg = CoreConfig(state_home=state_home, github=GitHubConfig(gh_token=SecretStr("fake-token")))
     async with seed_config(state_home, "proposal", ProposalIntegrationConfig(trackers=["rfc"])):
         pass
