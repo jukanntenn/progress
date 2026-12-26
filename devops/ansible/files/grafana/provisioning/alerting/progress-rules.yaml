@@ -16,9 +16,12 @@ x-above-zero: &above_zero
 # one notification policy for every project — so this file carries no contact
 # point, no route and no notification_settings on a rule. Grafana adds and
 # updates the rules below by uid and removes none: a rule that is renamed or
-# dropped must be deleted by uid, once:
-#   deleteRules:
-#     - { orgId: 1, uid: progress-old-rule }
+# dropped must be deleted by uid, once.
+#
+# Each run outcome is reported by one rule: "Integration failed" covers every
+# non-config failure, so the run-level exit code 1 has no rule of its own.
+deleteRules:
+  - { orgId: 1, uid: progress-run-failed }
 
 groups:
   - orgId: 1
@@ -31,41 +34,46 @@ groups:
         condition: B
         data:
           - refId: A
-            relativeTimeRange: { from: 600, to: 0 }
+            relativeTimeRange: { from: 605100, to: 0 }
             datasourceUid: victoria-metrics
             model:
+              # Age of the group's last completed run, read from the store so a
+              # restart cannot reset it; a group that never completed one ages
+              # from the first arm of its process instead.
               expr: |-
-                max by (schedule, integrations) (progress.pipeline.last_success_epoch{deployment.environment.name="production"})
-                  + 1.5 * max by (schedule, integrations) (progress.schedule.expected_max_gap_seconds{deployment.environment.name="production"})
-                  + 1800
-                  < bool time()
+                (
+                  time() - tlast_over_time((sum by (schedule, integrations) (increase(progress.pipeline.run.completed{deployment.environment.name="production"}[5m])) > 0)[7d:5m])
+                  or
+                  time() - max by (schedule, integrations) (progress.pipeline.armed_epoch{deployment.environment.name="production"})
+                )
+                > 1.5 * max by (schedule, integrations) (progress.schedule.expected_max_gap_seconds{deployment.environment.name="production"}) + 1800
               instant: true
           - *above_zero
         noDataState: OK
         labels: { severity: critical, service: progress }
         annotations:
-          summary: 'Schedule "{{ $labels.schedule }}" ({{ $labels.integrations }}) has had no successful run for 1.5x its expected gap plus 30m.'
-          description: Either runs keep failing or the scheduler is not firing. The app declares the gap (progress.schedule.expected_max_gap_seconds), so changing the cron retunes this window.
+          summary: 'Schedule "{{ $labels.schedule }}" ({{ $labels.integrations }}) has completed no run for 1.5x its expected gap plus 30m.'
+          description: Either the scheduler is not firing or runs never finish. The app declares the gap (progress.schedule.expected_max_gap_seconds), so changing the cron retunes this window.
           runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
           __dashboardUid__: progress-overview
           __panelId__: "7"
 
-      - uid: progress-run-failed
-        title: Pipeline run failed
+      - uid: progress-run-aborted
+        title: Pipeline run aborted
         condition: B
         data:
           - refId: A
-            relativeTimeRange: { from: 1800, to: 0 }
+            relativeTimeRange: { from: 7500, to: 0 }
             datasourceUid: victoria-metrics
             model:
-              expr: sum by (exit_code) (increase(progress.run.completed{deployment.environment.name="production", exit_code!="0"}[30m]))
+              expr: sum by (exit_code) (increase(progress.pipeline.run.completed{deployment.environment.name="production", exit_code="2"}[2h])) > 0.5
               instant: true
           - *above_zero
         noDataState: OK
-        labels: { severity: warning, service: progress }
+        labels: { severity: critical, service: progress }
         annotations:
-          summary: "A pipeline run ended with exit code {{ $labels.exit_code }} in the last 30m."
-          description: exit_code 1 means one or more integrations failed; 2 means a configuration error stopped the run.
+          summary: A scheduled run stopped with exit code {{ $labels.exit_code }} in the last 2h.
+          description: A configuration error stopped the run before any integration could do its job; nothing was produced.
           runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
           __dashboardUid__: progress-overview
           __panelId__: "2"
@@ -75,16 +83,29 @@ groups:
         condition: B
         data:
           - refId: A
-            relativeTimeRange: { from: 1800, to: 0 }
+            relativeTimeRange: { from: 93600, to: 0 }
             datasourceUid: victoria-metrics
             model:
-              expr: sum by (integration) (increase(progress.integration.run{deployment.environment.name="production", status="failed"}[30m]))
+              # Every run of the last 26h failed, at least two of them, and the
+              # latest one too: one failure that the next run repairs never
+              # alerts, and a persistently failing integration notifies once
+              # per run instead of staying firing.
+              expr: |-
+                (
+                  sum by (integration) (increase(progress.integration.run{deployment.environment.name="production", status="failed"}[26h])) > 1
+                  and
+                  sum by (integration) (increase(progress.integration.run{deployment.environment.name="production"}[26h]))
+                    - sum by (integration) (increase(progress.integration.run{deployment.environment.name="production", status="failed"}[26h])) < 0.5
+                  and
+                  sum by (integration) (increase(progress.integration.run{deployment.environment.name="production", status="failed"}[2h])) > 0.5
+                )
               instant: true
           - *above_zero
         noDataState: OK
         labels: { severity: warning, service: progress }
         annotations:
-          summary: 'Integration "{{ $labels.integration }}" reported a failed run in the last 30m.'
+          summary: 'Integration "{{ $labels.integration }}" failed every run of the last 26h, at least two.'
+          description: Its reports are not being produced. One failed run that the next one repairs does not alert.
           runbook_url: https://github.com/jukanntenn/progress/blob/main/docs/monitoring.md#triage-path
           __dashboardUid__: progress-pipeline
           __panelId__: "1"

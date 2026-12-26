@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/process/2026-12-06-grafana-assets-in-repo.md
-2026-12-06-grafana-assets-in-repo.md: ee8d861507e52cb5baabe191c984fcd05d414960
-2026-12-06-grafana-assets-in-repo.zh.md: adce15d23f6f1ffe664f4b77c1a5004afa85bf41
+2026-12-06-grafana-assets-in-repo.md: 2ee8d8cf7d199959aa17294595922b61e4edae7a
+2026-12-06-grafana-assets-in-repo.zh.md: 3260ce19e9c185df936df6d0940d3a11a824e6e1

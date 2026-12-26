@@ -1,4 +1,4 @@
-"""Kuma push verdict path (spec: availability monitoring): real localhost HTTP."""
+"""Kuma liveness push path (spec: availability monitoring): real localhost HTTP."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from typing import Any
 
 from aiohttp import test_utils, web
 
-from progress.runtime.scheduled_run import build_kuma_push_url, push_run_verdict
+from progress.runtime.scheduled_run import build_kuma_push_url, push_run_heartbeat
 
 
 class _Recorder:
@@ -30,12 +30,12 @@ async def _serve(recorder: _Recorder) -> test_utils.TestServer:
     return test_utils.TestServer(app)
 
 
-async def test_push_verdict_round_trip():
+async def test_push_alive_round_trip():
     recorder = _Recorder()
     server = await _serve(recorder)
     async with server:
         base = str(server.make_url("/api/push/test-key"))
-        ok = await push_run_verdict(base, success=True, message="run ok", retention=2400)
+        ok = await push_run_heartbeat(base, alive=True, message="run ok", retention=2400)
         assert ok is True
         (request,) = recorder.requests
         assert request["query"]["status"] == "up"
@@ -43,12 +43,12 @@ async def test_push_verdict_round_trip():
         assert request["query"]["ping"] == "2400"
 
 
-async def test_push_down_verdict():
+async def test_push_down_heartbeat():
     recorder = _Recorder()
     server = await _serve(recorder)
     async with server:
         base = str(server.make_url("/api/push/test-key"))
-        ok = await push_run_verdict(base, success=False, message="boom", retention=60)
+        ok = await push_run_heartbeat(base, alive=False, message="boom", retention=60)
         assert ok is True
         (request,) = recorder.requests
         assert request["query"]["status"] == "down"
@@ -59,15 +59,15 @@ async def test_push_server_error_is_non_fatal():
     server = await _serve(recorder)
     async with server:
         base = str(server.make_url("/api/push/test-key"))
-        ok = await push_run_verdict(base, success=True, message="x", retention=60)
+        ok = await push_run_heartbeat(base, alive=True, message="x", retention=60)
         assert ok is False  # reported as not-delivered, never raised
 
 
 async def test_push_unreachable_is_non_fatal():
-    ok = await push_run_verdict("http://127.0.0.1:1/api/push/none", success=True, message="x", retention=60)
+    ok = await push_run_heartbeat("http://127.0.0.1:1/api/push/none", alive=True, message="x", retention=60)
     assert ok is False
 
 
 async def test_url_builder_matches_pushed_params():
-    url = build_kuma_push_url("http://k/api/push/k", success=True, message="a b&c", retention=30)
+    url = build_kuma_push_url("http://k/api/push/k", alive=True, message="a b&c", retention=30)
     assert "msg=a+b%26c" in url

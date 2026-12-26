@@ -31,17 +31,17 @@ The dashboards and the alert rules are files in this repository: the tree under 
 
 | Layer | Owner | Signals |
 |---|---|---|
-| Edge/origin availability | **Uptime Kuma** (`192.168.5.50:3001`) | web UI probe, `/readyz` probe (DB-aware), pipeline heartbeat (push) |
+| Edge/origin availability | **Uptime Kuma** (`192.168.5.50:3001`) | web UI probe, `/readyz` probe (DB-aware), pipeline heartbeat (push: scheduler liveness) |
 | Host resources | **Beszel** (pre-existing, out of scope here) | disk/memory/CPU/agent-down |
 | App, business, pipeline, telemetry pipeline | **Grafana-managed alerting** (folder `progress`, groups `progress-pipeline` and `progress-runtime`, 1m) | the alerts below |
 
-Only production has alert rules. Staging writes to the same stores and its dashboards work through the `env` variable, but nothing pages for it. No rule names a receiver — delivery is the platform's, the same for every project — and each rule links to the panel below; the queries and the thresholds live only in [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml).
+Only production has alert rules. Staging writes to the same stores and its dashboards work through the `env` variable, but nothing pages for it. No rule names a receiver — delivery is the platform's, the same for every project — and each rule links to the panel below; the queries and the thresholds live only in [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml). What a signal must look like before it pages is recorded in [Alerts split liveness from run outcomes](../.agents/rfcs/implemented/architecture/2026-12-25-alerts-split-liveness-from-outcomes.md).
 
 | Alert | Severity | Where to look |
 |---|---|---|
-| Pipeline silent | critical | Overview, "Hours since last successful run vs expected gap". "Failed runs" shows runs that fail; a flat zero there is a scheduler that stopped. The rule needs one recorded success — kuma's pipeline heartbeat catches a deployment that never succeeded |
-| Pipeline run failed | warning | Overview, "Failed runs" by exit code: 1 means an integration failed, 2 means a configuration error stopped the run |
-| Integration failed | warning | Pipeline & Integrations, "Integration outcomes" and the ERROR logs of the failing integration |
+| Pipeline silent | critical | Overview, "Hours since last successful run vs expected gap" and "Failed runs": the scheduler has completed no run for 1.5x its expected gap plus 30m. Kuma's heartbeat reports a stopped scheduler sooner; this rule is the cross-check for when kuma itself is down |
+| Pipeline run aborted | critical | Overview, "Failed runs", exit code 2: a configuration error stopped the run before any integration could do its job |
+| Integration failed | warning | Pipeline & Integrations, "Integration outcomes" and the ERROR logs of the failing integration. Fires when every run of an integration in 26h failed, at least two: one failure the next run repairs stays on the dashboard |
 | Pipeline degraded | warning | Pipeline & Integrations, "Silent failures by event": reports are still produced, and the `event` label names what was swallowed |
 | Report notification failed | warning | Overview, "Notifications", by channel |
 | Telemetry gap | critical | Runtime & Telemetry, "Telemetry freshness": the app → collector → store path is broken. Kuma's probes tell whether the app itself is up |
@@ -56,7 +56,7 @@ One group per environment (`progress · staging`, `progress · production`), lea
 |---|---|---|
 | `progress · stg · web ui (origin)` | HTTP GET `/` | Caddy + SPA + proxy chain reachable from outside |
 | `progress · stg · readiness (origin)` | HTTP GET `/readyz` | same + database answers (`SELECT 1`) — both red = process/host, only this red = DB |
-| `progress · stg · pipeline heartbeat (push)` | push | the serve process pushes each run's verdict (`status=up/down`, msg, dynamic `ping` retention = 2× expected gap + 30m, capped 24h); best-effort — kuma's silence detection is the backstop |
+| `progress · stg · pipeline heartbeat (push)` | push | the serve process pushes after each scheduled run (msg, dynamic `ping` retention = 2× expected gap + 30m, capped 24h): `up` when the run was carried out whatever its exit code, `down` only when the pipeline could not run as configured. Whether a run succeeded is Grafana's signal (the table above); best-effort — kuma's silence detection is the backstop |
 
 The push URL is a vault secret (`kuma_push_url`, bare URL — the app appends its own query string). `PROGRESS_KUMA_PUSH_URL` empty disables the push entirely.
 
@@ -77,7 +77,7 @@ Dashboards and alert rules are Grafana file provisioning. The platform rescans d
 1. **Collector outage** — on the NAS: `docker stop otelcol`. Expect: progress containers unaffected (no restart, no hang); `progress.log` keeps growing locally with SDK export failures at WARNING; `docker start otelcol` → telemetry resumes within minutes without restarting progress; the telemetry-gap alert fired and recovered.
 2. **Mode fallback** — redeploy with `progress_otlp_token` unset: the compose guard drops the OTLP block and the app writes `data/observability/*.jsonl` again (file mode is the default, not a code path change).
 3. **Heartbeat off** — deploy with an empty `kuma_push_url`: the scheduler logs once and skips pushes; no errors.
-4. **Alert rule change** — after [changing a rule](#changing-grafana-assets), the playbook's verification step reports every rule that fails to evaluate. An alert that should have fired but did not is a query or threshold problem in [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml), not a routing one: each rule names its own receiver.
+4. **Alert rule change** — after [changing a rule](#changing-grafana-assets), the playbook's smoke step proves Grafana loads the tree, and `--require-healthy` against the running instance reports every rule that fails to evaluate. An alert that should have fired but did not is a query or threshold problem in [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml), not a routing one: delivery is the platform's root policy, which treats every alert of a severity the same way.
 
 <a id="triage-path"></a>
 

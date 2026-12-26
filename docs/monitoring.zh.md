@@ -27,21 +27,23 @@
 
 仪表盘与告警规则都是本仓库中的文件：只能在 `devops/ansible/files/grafana/provisioning/` 下编辑，Grafana UI 对它们只读。告警发往何处则不在其中：contact point 与通知策略归平台所有，实例上的每个项目共用同一份。操作步骤见[修改 Grafana 资产](#changing-grafana-assets)；决策记录见 [Grafana 资产由本仓库拥有、验证并推送](../.agents/rfcs/implemented/process/2026-12-06-grafana-assets-in-repo.zh.md)。
 
+<a id="alert-ownership"></a>
+
 ## 告警归属
 
 | 层 | 归属 | 信号 |
 |---|---|---|
-| 边缘/源站可用性 | **Uptime Kuma**（`192.168.5.50:3001`） | Web UI 探针、`/readyz` 探针（能感知数据库）、流水线心跳（push） |
+| 边缘/源站可用性 | **Uptime Kuma**（`192.168.5.50:3001`） | Web UI 探针、`/readyz` 探针（能感知数据库）、流水线心跳（push：调度器存活） |
 | 主机资源 | **Beszel**（既有设施，不在本文范围） | 磁盘/内存/CPU/agent 掉线 |
 | 应用、业务、流水线、遥测管线 | **Grafana 托管告警**（`progress` 文件夹，`progress-pipeline` 与 `progress-runtime` 组，1m） | 下表告警 |
 
-只有生产环境有告警规则。Staging 写入同一组存储，其仪表盘通过 `env` 变量可用，但不会有任何告警发送。没有哪条规则自带接收器——投递归平台所有、对所有项目一致；每条规则链接到下表的面板；查询与阈值只存在于 [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml)。
+只有生产环境有告警规则。Staging 写入同一组存储，其仪表盘通过 `env` 变量可用，但不会有任何告警发送。没有哪条规则自带接收器——投递归平台所有、对所有项目一致；每条规则链接到下表的面板；查询与阈值只存在于 [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml)。一个信号要达到什么程度才会告警，记录在[告警把存活与运行结果分开](../.agents/rfcs/implemented/architecture/2026-12-25-alerts-split-liveness-from-outcomes.zh.md)。
 
 | 告警 | 级别 | 去哪里看 |
 |---|---|---|
-| Pipeline silent | 严重 | Overview 的「Hours since last successful run vs expected gap」。「Failed runs」显示失败的运行；那里平坦为零则是调度器停了。该规则需要有一次成功记录——从未成功过的部署由 kuma 的流水线心跳兜底 |
-| Pipeline run failed | 警告 | Overview 的「Failed runs」，按退出码：1 表示某个集成失败，2 表示配置错误中止了运行 |
-| Integration failed | 警告 | Pipeline & Integrations 的「Integration outcomes」以及失败集成的 ERROR 日志 |
+| Pipeline silent | 严重 | Overview 的「Hours since last successful run vs expected gap」与「Failed runs」：调度器在预期间隔的 1.5 倍加 30 分钟内没有完成任何运行。调度器停止时 kuma 的心跳报得更早；这条规则是 kuma 自身宕机时的交叉校验 |
+| Pipeline run aborted | 严重 | Overview 的「Failed runs」，退出码 2：配置错误在任何集成开始工作之前就中止了运行 |
+| Integration failed | 警告 | Pipeline & Integrations 的「Integration outcomes」以及失败集成的 ERROR 日志。当一个集成最近 26 小时内的每次运行都失败、至少两次时才触发：下一次运行就修复的单次失败只留在仪表盘上 |
 | Pipeline degraded | 警告 | Pipeline & Integrations 的「Silent failures by event」：报告仍在产出，`event` 标签指明被吞掉的是什么 |
 | Report notification failed | 警告 | Overview 的「Notifications」，按渠道 |
 | Telemetry gap | 严重 | Runtime & Telemetry 的「Telemetry freshness」：应用 → collector → 存储链路已断。应用本身是否存活看 kuma 的探针 |
@@ -56,7 +58,7 @@
 |---|---|---|
 | `progress · stg · web ui (origin)` | HTTP GET `/` | 从外部可达 Caddy + SPA + 代理链 |
 | `progress · stg · readiness (origin)` | HTTP GET `/readyz` | 同上且数据库能应答（`SELECT 1`）；两项都红 = 进程/主机问题，仅此项红 = 数据库问题 |
-| `progress · {stg,prod} · pipeline heartbeat (push)` | push | serve 进程推送每次运行的判定结果（`status=up/down`、msg）；推送窗口取监控项的心跳间隔（86400 秒）——尽力而为，kuma 的静默检测是兜底 |
+| `progress · {stg,prod} · pipeline heartbeat (push)` | push | serve 进程在每次定时运行后推送（msg，动态 `ping` 保留期 = 预期间隔的 2 倍 + 30 分钟，封顶 24 小时）：运行被执行到位即 `up`，不论退出码；仅当流水线无法按配置运行时为 `down`。运行是否成功是 Grafana 的信号（见上表）；尽力而为——kuma 的静默检测是兜底 |
 
 推送 URL 是 vault secret（`kuma_push_url`，纯 URL——查询串由应用自行追加）。`PROGRESS_KUMA_PUSH_URL` 为空则完全禁用推送。
 
@@ -77,7 +79,7 @@
 1. **collector 中断**：在 NAS 上执行 `docker stop otelcol`。预期：progress 容器不受影响（不重启、不卡死）；`progress.log` 本地继续增长，其中 SDK 导出失败记为 WARNING；`docker start otelcol` 后数分钟内遥测恢复，无需重启 progress；遥测断流告警触发过并已恢复。
 2. **模式回退**——在未设置 `progress_otlp_token` 的情况下重新部署：compose 守卫丢弃 OTLP 块，应用重新写 `data/observability/*.jsonl`（文件模式是默认行为，不是代码路径变更）。
 3. **心跳关闭**——以空的 `kuma_push_url` 部署：调度器记一条日志后跳过推送，无报错。
-4. **告警规则变更**——[修改规则](#changing-grafana-assets)之后，playbook 的验证步骤会报告每条求值失败的规则。本该触发却没有触发的告警，是 [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml) 里的查询或阈值问题，而不是路由问题：每条规则自带接收器。
+4. **告警规则变更**——[修改规则](#changing-grafana-assets)之后，playbook 的冒烟步骤证明 Grafana 能加载供给树，对运行实例加 `--require-healthy` 则会报告每条求值失败的规则。本该触发却没有触发的告警，是 [`progress-rules.yaml`](../devops/ansible/files/grafana/provisioning/alerting/progress-rules.yaml) 里的查询或阈值问题，而不是路由问题：投递由平台的根策略负责，它对同一级别的每条告警一视同仁。
 
 <a id="triage-path"></a>
 

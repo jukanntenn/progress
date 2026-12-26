@@ -30,7 +30,7 @@ Between the first arm and the re-arm that follows the integration child fibers m
 
 ## Testing
 
-`tests/component/test_scheduled_run_arming.py` boots the real shim tree — child fibers mounting after their parent row, the real scheduler and scheduled-run rows — waits for the re-arm, fires the armed trigger directly, and asserts the mounted integrations actually run; it fails against the pre-fix source. `tests/unit/runtime/test_scheduled_run.py` adds the re-arm on an emitted event (fire runs the newly mounted integration), the drift verdict (mounted-but-unscheduled ⇒ `coverage_drift` business event, Kuma push `success=False`), and the no-drift verdict (`success=True`).
+`tests/component/test_scheduled_run_arming.py` boots the real shim tree — child fibers mounting after their parent row, the real scheduler and scheduled-run rows — waits for the re-arm, fires the armed trigger directly, and asserts the mounted integrations actually run; it fails against the pre-fix source. `tests/unit/runtime/test_scheduled_run.py` adds the re-arm on an emitted event (fire runs the newly mounted integration), the drift verdict (mounted-but-unscheduled ⇒ `coverage_drift` business event, Kuma heartbeat `alive=False`), and the no-drift outcome (`alive=True`).
 
 ## Alternatives considered
 

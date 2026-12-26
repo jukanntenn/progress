@@ -30,13 +30,21 @@ never a baked-in "N times a day"):
   group's cron and member names as attributes. Alert rules divide by this
   instead of assuming a fixed daily count, so changing a cron changes the
   alert windows automatically.
+* ``progress.pipeline.run.completed`` — counted once per group run that
+  finished, with the exit code as an attribute. The "pipeline silent" alert
+  reads its history, so a restart does not reset the signal and no prior
+  success is needed for it to evaluate.
+* ``progress.pipeline.armed_epoch`` — when this process first armed a
+  schedule; the fallback age of a group that has not completed a run yet.
 * ``progress.pipeline.last_success_epoch`` — set after each successful group
-  run, attributed the same way; staleness against the expected gap is the
-  "pipeline silent" signal.
-* Uptime Kuma push (``PROGRESS_KUMA_PUSH_URL``) — best-effort verdict push
+  run, attributed the same way; the dashboards weigh it against the expected
+  gap.
+* Uptime Kuma push (``PROGRESS_KUMA_PUSH_URL``) — a liveness heartbeat, pushed
   after every group run with a per-push retention derived from that group's
   expected gap; the most frequent group dominates the single push monitor's
-  silence window. An empty URL disables the push entirely.
+  silence window. It reports whether the scheduler carried the run out, not
+  whether the run succeeded: the exit code travels in the message, and the
+  outcome is Grafana's to alert on. An empty URL disables the push entirely.
 """
 
 from __future__ import annotations
@@ -53,6 +61,7 @@ from urllib.parse import urlencode
 
 from croniter import croniter
 
+from progress.cli.outcome import EXIT_CONFIG_ERROR
 from progress.kernel import Entry
 from progress.observability import observe_gauge, record_business_event
 from progress.utils.cron import is_valid_cron_expression
@@ -91,6 +100,7 @@ class _ArmState:
     groups: list[ScheduleGroup] = field(default_factory=list)
     max_gaps: dict[str, float] = field(default_factory=dict)
     retentions: dict[str, int] = field(default_factory=dict)
+    armed_epoch: float = 0.0
     disposers: list[Callable[[], None]] = field(default_factory=list)
     closed: bool = False
 
@@ -184,11 +194,11 @@ def kuma_push_retention_seconds(expression: str) -> int:
     return min(KUMA_PUSH_MAX_RETENTION, int(2 * expected_max_gap_seconds(expression) + 1_800))
 
 
-def build_kuma_push_url(base_url: str, *, success: bool, message: str, retention: int) -> str:
+def build_kuma_push_url(base_url: str, *, alive: bool, message: str, retention: int) -> str:
     separator = "&" if "?" in base_url else "?"
     params = urlencode(
         {
-            "status": "up" if success else "down",
+            "status": "up" if alive else "down",
             "msg": message[:500],
             "ping": retention,
         }
@@ -196,12 +206,12 @@ def build_kuma_push_url(base_url: str, *, success: bool, message: str, retention
     return f"{base_url}{separator}{params}"
 
 
-async def push_run_verdict(base_url: str, *, success: bool, message: str, retention: int) -> bool:
+async def push_run_heartbeat(base_url: str, *, alive: bool, message: str, retention: int) -> bool:
     """Best-effort: kuma's own silence detection is the backstop, so a failed
     push is logged and swallowed, never raised into the run path."""
     import aiohttp  # noqa: PLC0415
 
-    url = build_kuma_push_url(base_url, success=success, message=message, retention=retention)
+    url = build_kuma_push_url(base_url, alive=alive, message=message, retention=retention)
     try:
         timeout = aiohttp.ClientTimeout(total=10)
         async with aiohttp.ClientSession(timeout=timeout) as session, session.get(url) as response:
@@ -235,6 +245,8 @@ def make_scheduled_run_entry() -> Entry:
                     return
                 state.max_gaps = {g.expression: expected_max_gap_seconds(g.expression) for g in state.groups}
                 state.retentions = {g.expression: kuma_push_retention_seconds(g.expression) for g in state.groups}
+                if not state.armed_epoch:
+                    state.armed_epoch = datetime.now(tz=UTC).timestamp()
                 for group in state.groups:
                     name = (
                         "scheduled-run"
@@ -251,6 +263,10 @@ def make_scheduled_run_entry() -> Entry:
             async def _trigger() -> None:
                 logger.info("scheduled run starting (cron=%s integrations=%s)", group.expression, group.label)
                 outcome: RunOutcome = await ctx.runner.run_once(only=set(group.names))
+                record_business_event(
+                    "progress.pipeline.run.completed",
+                    attributes={**group.attributes(), "exit_code": str(outcome.exit_code)},
+                )
                 scheduled = {name for armed in state.groups for name in armed.names}
                 drift = set(ctx.integrations.names) - scheduled
                 if drift:
@@ -262,18 +278,18 @@ def make_scheduled_run_entry() -> Entry:
                         "progress.schedule.coverage_drift",
                         attributes={"integrations": ",".join(sorted(drift)), "firing": group.expression},
                     )
-                success = outcome.exit_code == 0 and not drift
+                alive = outcome.exit_code != EXIT_CONFIG_ERROR and not drift
                 message = f"scheduled run integrations={group.label} exit_code={outcome.exit_code}"
                 if drift:
                     message += f" unscheduled={','.join(sorted(drift))}"
                 logger.info("scheduled run completed: integrations=%s exit_code=%s", group.label, outcome.exit_code)
-                if success:
+                if outcome.exit_code == 0 and not drift:
                     last_success[group.expression] = datetime.now(tz=UTC).timestamp()
                 push_url = os.environ.get(KUMA_PUSH_URL_ENV, "").strip()
                 if push_url:
-                    await push_run_verdict(
+                    await push_run_heartbeat(
                         push_url,
-                        success=success,
+                        alive=alive,
                         message=message,
                         retention=state.retentions.get(group.expression, 0),
                     )
@@ -287,6 +303,12 @@ def make_scheduled_run_entry() -> Entry:
             lambda: [(state.max_gaps[g.expression], g.attributes()) for g in state.groups],
             unit="s",
             description="Largest gap between consecutive cron fires per schedule group (alert windows divide by this)",
+        )
+        observe_gauge(
+            "progress.pipeline.armed_epoch",
+            lambda: [(state.armed_epoch, g.attributes()) for g in state.groups],
+            unit="s",
+            description="Unix epoch of the first arm of this process, the fallback age of a group that has not completed a run",
         )
         observe_gauge(
             "progress.pipeline.last_success_epoch",
@@ -326,7 +348,7 @@ __all__ = [
     "expected_max_gap_seconds",
     "kuma_push_retention_seconds",
     "make_scheduled_run_entry",
-    "push_run_verdict",
+    "push_run_heartbeat",
     "resolve_schedule_groups",
     "resolve_schedule_overrides",
 ]

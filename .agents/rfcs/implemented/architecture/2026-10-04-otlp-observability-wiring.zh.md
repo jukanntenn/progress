@@ -16,7 +16,7 @@ Progress 此前只有文件模式可观测性：追踪/指标是本地 JSONL，�
 
 **常在运行时指标。** `opentelemetry-instrumentation-system-metrics`（带 psutil）在初始化时对进程插桩；`process.memory.usage` 一族即遥测断流告警盯守的锚点序列，也是 Runtime 仪表盘的面板数据。
 
-**与节奏无关的调度可观测性。** 定时运行入口导出 `progress.schedule.expected_max_gap_seconds`（布防（arm）时按 cron 算出的下一段相邻触发之间的最大间隔）与 `progress.pipeline.last_success_epoch`（每次成功时设置）。告警窗口以导出的间隔为除数，因此修改 `schedule.cron`——一个 Web UI 运行时旋钮——无需触碰预配置规则即可重调告警。同一间隔驱动 Uptime Kuma 推送心跳：每次运行后调度器把判定结果（`status=up|down`、message、`ping` 保留期 = 2× 间隔 + 30 分钟，封顶 kuma 每次推送 24 小时的上限）推送到 `PROGRESS_KUMA_PUSH_URL`；推送是尽力而为（失败仅记日志并吞掉，kuma 的静默检测是兜底），URL 为空即禁用。
+**与节奏无关的调度可观测性。** 定时运行入口导出 `progress.schedule.expected_max_gap_seconds`（布防（arm）时按 cron 算出的下一段相邻触发之间的最大间隔）与 `progress.pipeline.last_success_epoch`（每次成功时设置）。告警窗口以导出的间隔为除数，因此修改 `schedule.cron`——一个 Web UI 运行时旋钮——无需触碰预配置规则即可重调告警。同一间隔驱动 Uptime Kuma 推送心跳：每次运行后调度器把存活信号（运行被执行到位即 `status=up`，仅当流水线无法按配置运行时为 `down`；message；`ping` 保留期 = 2× 间隔 + 30 分钟，封顶 kuma 每次推送 24 小时的上限）推送到 `PROGRESS_KUMA_PUSH_URL`；推送是尽力而为（失败仅记日志并吞掉，kuma 的静默检测是兜底），URL 为空即禁用。每种状态的确切含义由[告警把存活与运行结果分开](2026-12-25-alerts-split-liveness-from-outcomes.zh.md)决定。
 
 **部署接线。** Ansible compose 模板仅在 `progress_otlp_endpoint` 与 `progress_otlp_token` 都定义时注入 OTLP 块（任一缺失 → 文件模式，即部署层面的降级路径），另加 `PROGRESS_OBSERVABILITY__BUGSINK__DSN`（补上一处文档写了却没接的线）与 `PROGRESS_KUMA_PUSH_URL`。token 与推送 URL 是 vault secret；endpoint 是明文 group_vars。基础设施侧（collector token 准入、kuma 组 + 三个 staging 叶子）是可观测性 NAS 上的交接材料，记录在 `docs/monitoring.md`；Grafana 预配置则位于本仓库——一个含四块仪表盘与八条仅针对生产环境的告警规则的 `progress` 文件夹，由 [Grafana 资产由本仓库拥有、验证并推送](../process/2026-12-06-grafana-assets-in-repo.zh.md)负责。
 
