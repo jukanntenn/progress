@@ -5,6 +5,11 @@ how the composition reaches it — the app object is passed by closure from
 ``compose_serve`` and becomes the ``ctx.webServer`` service value. Route
 registration stays eager at app construction in phase 1; the
 ``register_router`` seam is phase 3.
+
+``app.state.ctx`` is not written here: the lifespan publishes the root
+context under that name, and this entry's ``ctx`` is fiber-scoped —
+publishing it would make every service outside this entry's ``inject``
+unreachable from routes once a reload re-runs this apply.
 """
 
 from __future__ import annotations
@@ -25,7 +30,6 @@ class WebServerService(Definition):
 def make_webserver_entry(app: FastAPI) -> Entry:
     async def _apply(ctx: Any, config: Any) -> None:
         instrument_fastapi_app(app)
-        app.state.ctx = ctx
         app.state.cfg = ctx.config
         app.state.session = ctx.http
         ctx.provide(WebServerService, app)

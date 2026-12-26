@@ -41,3 +41,16 @@ class TestTestNotifications:
             headers={"Accept-Language": "zh-hans"},
         )
         assert resp.status_code == 200
+
+    async def test_channels_stay_reachable_after_a_live_config_reload(self, app_client) -> None:
+        app, client = app_client
+        published_root = app.state.ctx
+        core = (await client.get("/api/v1/config")).json()["core"]
+        core["notification"]["channels"] = [{"type": "console", "enabled": True}]
+
+        saved = await client.put("/api/v1/config/core", json={"data": core})
+
+        assert saved.status_code == 200
+        assert app.state.ctx is published_root
+        resp = await client.post("/api/v1/config/notifications/test")
+        assert resp.json()["summary"] == "ok"

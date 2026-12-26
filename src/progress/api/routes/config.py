@@ -237,7 +237,7 @@ async def test_notifications(request: Request) -> TestNotificationResponse:
     ``LocaleMiddleware``) and dispatches via the same ``Dispatcher`` the report
     pipeline uses.
     """
-    hub = getattr(request.app.state.ctx, "notifications", None) if hasattr(request.app.state, "ctx") else None
+    hub = request.app.state.ctx.notifications
     if hub is None or not hub.channels:
         return TestNotificationResponse(results=[], summary="no_channels")
     event = TestNotificationEvent()
