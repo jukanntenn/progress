@@ -1,4 +1,4 @@
-"""Kernel unit tests (spec 15 unit layer: pure asyncio, injected fakes, no IO).
+"""Kernel unit tests (unit layer: pure asyncio, injected fakes, no IO).
 
 The events catalog is process-global; tests redeclare entries with
 ``replace=True`` and this conftest restores the pre-test snapshot so the

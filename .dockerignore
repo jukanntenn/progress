@@ -32,9 +32,8 @@ web/openapi.json
 .playwright-cli/
 .claude/
 
-# Project docs & specs (not needed at runtime)
+# Project docs (not needed at runtime)
 docs/
-specs/
 guides/
 wiki/
 devops/

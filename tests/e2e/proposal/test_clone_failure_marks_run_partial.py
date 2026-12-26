@@ -1,4 +1,4 @@
-"""E2E: proposal integration clone failure → run partial (spec 15 §2.7).
+"""E2E: proposal integration clone failure → run partial.
 
 Proposal repo clone fails → a stage="clone" error is reported and re-raised →
 ``core.run`` aggregates it and the outcome is partial. Verifies clone error

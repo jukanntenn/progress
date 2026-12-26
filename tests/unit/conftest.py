@@ -1,4 +1,4 @@
-"""Unit-test-scoped fixtures: fresh in-memory Tortoise DB per test (spec 15).
+"""Unit-test-scoped fixtures: fresh in-memory Tortoise DB per test.
 
 Scoped to ``tests/unit/`` only so component/api/e2e layers keep their own
 DB setup (component tests shadow ``db`` with a file-based fixture; api tests

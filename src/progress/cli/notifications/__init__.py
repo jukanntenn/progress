@@ -1,4 +1,4 @@
-"""Notification system: Event → Renderer → Channel (spec 10).
+"""Notification system: Event → Renderer → Channel.
 
 Three fully orthogonal concerns:
 - :class:`Event` — pure data ("what happened")

@@ -1,6 +1,6 @@
-"""V2EX integration business logic (spec 06 / spec v2ex).
+"""V2EX integration business logic.
 
-The tracker owns the five lifecycle hooks. Per spec v2ex:
+The tracker owns the five lifecycle hooks.
 
 - :meth:`setup` loads ``V2exIntegrationConfig`` from the DB config table and
   builds a :class:`V2exClient` when ``base_url`` + ``interest_profile`` are both
@@ -73,7 +73,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-#: Max topics per classify AI call (spec v2ex §7.1 batch-sharding extension).
+#: Max topics per classify AI call.
 #: The classify batch is sharded so each call's *output* stays small. A reasoning
 #: model reasoning over ~100 topics at once produces a multi-minute generation,
 #: and upstream gateways intermittently drop/garble such long streams (returning a
@@ -81,14 +81,14 @@ logger = logging.getLogger(__name__)
 #: instability threshold while bounding the call count (≤5 for 100 topics). The
 #: merge key stays ``topic_id`` (never the per-batch ``post_index``), and any
 #: shard failure fails the whole round so the water mark is not advanced over
-#: unclassified topics (spec v2ex §4 invariant).
+#: unclassified topics.
 V2EX_CLASSIFY_BATCH_SIZE: int = 20
 
 T = TypeVar("T", bound=BaseModel)
 
 
 class V2exPostClassification(BaseModel):
-    """AI verdict for one topic in the classify batch (spec v2ex §6)."""
+    """AI verdict for one topic in the classify batch."""
 
     post_index: int
     interested: bool = False
@@ -103,7 +103,7 @@ class V2exClassificationResult(BaseModel):
 
 
 class V2exPostSummary(BaseModel):
-    """AI takeaway for one topic in the summarize batch (spec v2ex §7)."""
+    """AI takeaway for one topic in the summarize batch."""
 
     post_index: int
     takeaway: str = ""

@@ -1,4 +1,4 @@
-"""API tests for config endpoints (spec 12, 15)."""
+"""API tests for config endpoints."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ class TestGetAllConfig:
         assert isinstance(body["plugins"], dict)
 
     async def test_returns_plaintext_secrets_in_core(self, client) -> None:
-        """Secret fields must round-trip as real plaintext (spec 02 redesign)."""
+        """Secret fields must round-trip as real plaintext."""
         await set_config("core", {"github": {"gh_token": "super-secret"}})
         resp = await client.get("/api/v1/config")
         assert resp.status_code == 200
@@ -26,7 +26,7 @@ class TestGetAllConfig:
 
     async def test_strips_internal_fields_from_core(self, client) -> None:
         """state_home / auth.secret_key / auth.initial_admin_password must be
-        invisible to the Web UI (spec 3.6.2)."""
+        invisible to the Web UI."""
         await set_config(
             "core",
             {
@@ -111,7 +111,7 @@ class TestGetSchema:
         assert "enabled" in auth_props
 
     async def test_core_schema_keeps_ui_group_annotations(self, client) -> None:
-        """ui_group/ui_order layout hints survive the strip (spec 4.4)."""
+        """ui_group/ui_order layout hints survive the strip."""
         resp = await client.get("/api/v1/config/schema")
         core = resp.json()["schemas"]["core"]
         gh = next(d for d in core["$defs"].values() if d.get("title") == "GitHubConfig")

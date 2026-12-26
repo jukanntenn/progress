@@ -1,4 +1,4 @@
-"""E2E: repo integration first-run baseline (spec 15 §2.5).
+"""E2E: repo integration first-run baseline.
 
 Single repo first check: clone (real git, local file:// remote), lookback, a
 ``repo_update`` report is produced, and the commit checkpoint advances to HEAD.

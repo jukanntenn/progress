@@ -12,7 +12,7 @@
           "system"
         ],
         "summary": "Healthz",
-        "description": "Liveness probe — no DB hit (spec 12).",
+        "description": "Liveness probe — no DB hit.",
         "operationId": "healthz_healthz_get",
         "responses": {
           "200": {
@@ -34,7 +34,7 @@
           "system"
         ],
         "summary": "Readyz",
-        "description": "Readiness probe — pings the DB (spec 12).\n\nReturns the ``ReadyResponse`` model on both 200 and 503 so the\n``response_model`` validation always applies (no raw ``JSONResponse``\nbypass). The status code is driven via the injected ``Response`` object.",
+        "description": "Readiness probe — pings the DB.\n\nReturns the ``ReadyResponse`` model on both 200 and 503 so the\n``response_model`` validation always applies (no raw ``JSONResponse``\nbypass). The status code is driven via the injected ``Response`` object.",
         "operationId": "readyz_readyz_get",
         "responses": {
           "200": {
@@ -67,7 +67,7 @@
           "system"
         ],
         "summary": "Version",
-        "description": "Runtime version info (spec 12).\n\n``build`` is injected at image build time via the ``VERSION`` build arg —\nthe verbatim ``git describe --tags --always`` output of the built commit\n(``undefined`` outside a container). Deploy automation compares it against\nthe same command on the deploying checkout to confirm the new image is\nactually live.",
+        "description": "Runtime version info.\n\n``build`` is injected at image build time via the ``VERSION`` build arg —\nthe verbatim ``git describe --tags --always`` output of the built commit\n(``undefined`` outside a container). Deploy automation compares it against\nthe same command on the deploying checkout to confirm the new image is\nactually live.",
         "operationId": "version_api_v1_version_get",
         "responses": {
           "200": {
@@ -325,7 +325,7 @@
           "reports"
         ],
         "summary": "Get Report",
-        "description": "Single report detail with rendered HTML (spec 12).",
+        "description": "Single report detail with rendered HTML.",
         "operationId": "get_report_api_v1_reports__report_id__get",
         "security": [
           {
@@ -373,7 +373,7 @@
           "reports"
         ],
         "summary": "Get Report Raw",
-        "description": "Raw markdown body for the report (spec 12).",
+        "description": "Raw markdown body for the report.",
         "operationId": "get_report_raw_api_v1_reports__report_id__raw_get",
         "security": [
           {
@@ -659,7 +659,7 @@
           "integrations"
         ],
         "summary": "List Integrations",
-        "description": "Registered integration list (spec 12).",
+        "description": "Registered integration list.",
         "operationId": "list_integrations_api_v1_integrations_get",
         "responses": {
           "200": {
@@ -690,7 +690,7 @@
           "integrations"
         ],
         "summary": "Integration Status",
-        "description": "Return one integration's status summary (spec 12).",
+        "description": "Return one integration's status summary.",
         "operationId": "integration_status_api_v1_integrations__name__status_get",
         "security": [
           {
@@ -1163,7 +1163,7 @@
           "created_at"
         ],
         "title": "ReportDetail",
-        "description": "Full report including rendered HTML content (spec 12)."
+        "description": "Full report including rendered HTML content."
       },
       "ReportSummary": {
         "properties": {

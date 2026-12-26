@@ -1,4 +1,4 @@
-"""Unit tests for ``progress.cli.git.url`` (spec 07).
+"""Unit tests for ``progress.cli.git.url``.
 
 Pure-function tests: parse_repo_url, is_github_url, build_clone_url,
 build_authenticated_clone_url. No IO, no mocks.

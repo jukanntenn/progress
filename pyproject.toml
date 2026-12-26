@@ -94,7 +94,7 @@ markers = [
     "unit: unit tests (pure functions / single class, injected fakes, no IO)",
     "component: component tests (mocked external services + real SQLite/git)",
     "e2e: end-to-end tests against real external services (direct core.run() calls)",
-    "feed: feed e2e (real Miniflux + Postgres via docker compose; spec feed §15)",
+    "feed: feed e2e (real Miniflux + Postgres via docker compose)",
 ]
 
 [tool.ty.environment]

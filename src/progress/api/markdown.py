@@ -1,4 +1,4 @@
-"""Markdown rendering for the API layer (spec 09 + 12).
+"""Markdown rendering for the API layer (+ 12).
 
 Thin facade over :mod:`progress.utils.markdown` so API routes don't reach
 across layer boundaries. The implementation lives in ``utils/`` because both

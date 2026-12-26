@@ -21,7 +21,6 @@ Each fact has one home: the tier whose job it is; elsewhere, link there.
 | Root `AGENTS.md` | Standing orders an agent needs in context in every session, linking its home | Stories, worked examples, situational procedures, anything restated from a linked home |
 | Subtree `AGENTS.md` (`docs/`, `.agents/rfcs/`, `web/`) | Orders specific to that subtree | Repo-wide rules the root file already carries |
 | `PRINCIPLES.md` | Live behavioral values the skills operate by | Rules a gate could enforce |
-| `specs/redesign/` | Authoritative design contract (00-17, edit-gated; see root AGENTS.md) | Decision rationale (→ RFCs), procedures |
 | [architecture.md](architecture.md) | Ordered map: domains, the unified CLI, and where new behavior goes; read before changing the source tree | Per-domain detail (→ the owning document), decision rationale (→ RFCs), implementation-status annotations |
 | [development.md](development.md) | Contributor setup, daily workflow, Git integrations, and a summary of CI; a bilingual pair under the [i18n contract](i18n/README.md) | Runtime/version rationale (→ RFCs), check-by-check lists that drift from the command inventory |
 | [cookbook/](cookbook/responding-to-pr-review-on-a-stack.md) | Step-by-step how-tos with observable verify steps | Design rationale (→ the RFC each guide links) |

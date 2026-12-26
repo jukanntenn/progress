@@ -1,4 +1,4 @@
-"""AI analysis via Pydantic AI structured output extraction (spec 08).
+"""AI analysis via Pydantic AI structured output extraction.
 
 Public API:
 - :class:`AnalysisResult` / :class:`TitleSummary` — Pydantic output models.
@@ -9,7 +9,7 @@ Public API:
 - :func:`build_model_string` — resolve ``AnalysisConfig`` to a model string.
 - :func:`run_extraction` — run the agent and return the parsed result.
 
-Prompt templates are co-located with their owning packages (spec 06):
+Prompt templates are co-located with their owning packages:
 reports-owned prompts live in :mod:`progress.cli.reports.prompts`, and each
 integration owns its own ``prompts/`` directory. Use
 :func:`progress.cli.reports.prompts.render_prompt` to render any of them.

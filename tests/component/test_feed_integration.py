@@ -1,11 +1,11 @@
-"""Component tests for the feed integration tracker (spec feed §4-8).
+"""Component tests for the feed integration tracker.
 
-Covers the lifecycle without a real Miniflux (spec 15 §1.2: component layer uses
+Covers the lifecycle without a real Miniflux (component layer uses
 injected fakes). The :class:`MinifluxClient` is replaced by a stub that returns
 canned ``RawEntry`` lists; AI is replaced by monkeypatching
 :func:`progress.cli.ai.run_extraction`.
 
-Scenarios (spec feed §14 test matrix, component subset):
+Scenarios (component subset):
 - setup: disabled / configured / invalid-config-fallback
 - sync: no-op
 - run: client=None degrade; no entries; first run; incremental water-mark;
@@ -324,7 +324,7 @@ class TestAiDegrade:
         result = await integration.run()
         assert len(result.reports) == 2
         for section in result.reports:
-            # §5.4: summary downgraded to the marker text; entries retained but analysis empty
+            # Summary downgraded to the marker text; entries retained but analysis empty
             assert section.payload["summary"] == "AI analysis unavailable"
             for entry in section.payload["entries"]:
                 assert entry["analysis"] == ""

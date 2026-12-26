@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/proposed/bug-fix/2026-10-08-changelog-proxy-fetch.md
-2026-10-08-changelog-proxy-fetch.md: 64196e6bc7ec507c573e70914e3f893ae2231bd5
-2026-10-08-changelog-proxy-fetch.zh.md: 75acd02e5bd1837a0be2133c067783137c372fed
+2026-10-08-changelog-proxy-fetch.md: fd1c44c67f1db42975621af98b399c41a248f350
+2026-10-08-changelog-proxy-fetch.zh.md: a468748e763e26afe73a3dfc292287b46d165b7d

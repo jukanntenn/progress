@@ -1,11 +1,10 @@
-"""Pure helpers for the v2ex integration (spec v2ex §4/§7).
+"""Pure helpers for the v2ex integration.
 
 No IO — water-mark dedup, global top-K ranking, and source-key encoding live
 here so they are unit-testable without network or DB. ``ClassifiedPost`` is the
 in-memory join of a :class:`RawTopic` with its AI classification + summary; the
 merge key is ALWAYS ``topic_id`` (never the per-batch ``post_index``, which is
-re-numbered independently for the classify and summarize batches — spec v2ex
-§7.1).
+re-numbered independently for the classify and summarize batches).
 """
 
 from __future__ import annotations
@@ -41,7 +40,7 @@ class ClassifiedPost:
     """A topic joined with its AI classification + (optional) summary.
 
     ``interested`` and ``score`` are the two independent classification signals
-    (spec v2ex §6): ``interested`` is the absolute match verdict, ``score``
+    ``interested`` is the absolute match verdict, ``score``
     (0-10) drives global top-K ranking. ``takeaway`` is empty until the
     summarize stage fills it; an unfilled takeaway degrades to ``reason`` at
     render time. ``content`` / ``content_truncated`` carry the sanitised
@@ -76,7 +75,7 @@ def parse_source(key: str) -> str:
 
 
 def filter_new_topics(topics: list[RawTopic], *, last_topic_id: int | None) -> list[RawTopic]:
-    """Keep topics with ``topic_id > last_topic_id`` (spec v2ex §4).
+    """Keep topics with ``topic_id > last_topic_id``.
 
     ``last_topic_id is None`` (first run for this source) → keep all. The tab
     page sorts by last-active, not by id, so this scans every topic on the page.
@@ -94,7 +93,7 @@ def max_topic_id(topics: list[RawTopic]) -> int | None:
 
 
 def select_top_k(items: list[ClassifiedPost], k: int) -> list[ClassifiedPost]:
-    """Global top-K selection of interested posts (spec v2ex §7).
+    """Global top-K selection of interested posts.
 
     Only ``interested`` posts are candidates. Sort by ``(-score, -replies,
     -topic_id)`` so ties break deterministically (busier topic wins, then newer

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract translatable strings and update .po catalogs (spec 11).
+"""Extract translatable strings and update .po catalogs.
 
 Two steps:
   1. Extract -> .pot via ``pybabel extract`` with babel.cfg. Babel's
@@ -9,7 +9,7 @@ Two steps:
   2. Init or update each locale's .po via the Python helper
      (scripts/update_catalog.py) instead of ``pybabel update`` / ``pybabel
      init``, because the CLI infers the locale from the directory name and
-     rejects BCP-47 lowercase (zh-hans), while spec 11 mandates lowercase.
+     rejects BCP-47 lowercase (zh-hans), while mandates lowercase.
 
 Path discipline: extraction runs from PROJECT_ROOT with ``.`` as the input
 path so the .pot records relative source paths (e.g. ``src/progress/...``).

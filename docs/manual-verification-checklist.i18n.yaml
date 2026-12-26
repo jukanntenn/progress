@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record docs/manual-verification-checklist.md
-manual-verification-checklist.md: e85198f197a1118f6fc1f624e47ebc25495f298e
-manual-verification-checklist.zh.md: 65676c8d8135f3a572f0bf82d3247694ae748667
+manual-verification-checklist.md: 4c0726a15211037fadfa7c6e9468967d0018c173
+manual-verification-checklist.zh.md: 93285b1dbfd68a596b1caf57c1d3c4116c5bc5ab

@@ -1,4 +1,4 @@
-"""Shared slowapi limiter instance (spec 12).
+"""Shared slowapi limiter instance.
 
 One :class:`slowapi.Limiter` per process, registered on the FastAPI app in
 :mod:`progress.api.routes`. Routes that need per-endpoint limits import

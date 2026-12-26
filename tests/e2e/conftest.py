@@ -1,6 +1,5 @@
-"""E2E fixtures: init/close DB boilerplate + per-integration atomic envs (spec 15).
+"""E2E fixtures: init/close DB boilerplate + per-integration atomic envs.
 
-Per spec 15 §2.4.2-2.4.4:
 - ``core.run()`` owns its own lifespan (``init_db → run → close_db``), so tests
   cannot query the DB outside it. ``seed_config`` / ``db_view`` wrap the
   repeated init/close so cases stay terse and leak-free.
@@ -73,7 +72,7 @@ def _unmask_secrets(data: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]
 
 @asynccontextmanager
 async def seed_config(state_home: str, section: str, cfg: Any):
-    """Pre-seed a config section before ``core.run()`` (spec 15 §2.4.3).
+    """Pre-seed a config section before ``core.run()``.
 
     open DB → set_config → close DB → yield. ``core.run()`` owns its own DB
     lifespan, so seeding must open/close the connection around the write; the
@@ -91,7 +90,7 @@ async def seed_config(state_home: str, section: str, cfg: Any):
 
 @asynccontextmanager
 async def db_view(state_home: str):
-    """Open the DB for post-run assertions, then close (spec 15 §2.4.3).
+    """Open the DB for post-run assertions, then close.
 
     Usage::
 
@@ -169,7 +168,7 @@ def repo_env(
 
 @pytest.fixture
 def changelog_env(httpserver: Any) -> dict[str, Any]:
-    """pytest-httpserver local server for changelog fetches (spec 15 §3.2).
+    """pytest-httpserver local server for changelog fetches.
 
     Yields a dict with the live ``httpserver``; cases register the specific
     responses they need (the URL is dynamic per test, so the changelog tracker
@@ -225,13 +224,13 @@ def proposal_env(
 
 @pytest.fixture
 def gh_mock():
-    """aioresponses-scoped GitHub API mock (gidgethub only, spec 15 §3.1/§3.4).
+    """aioresponses-scoped GitHub API mock (gidgethub only).
 
     Yields the ``aioresponses`` context so cases can register ``get``/``post``
     expectations against ``https://api.github.com/...``. Opt-in (not autouse)
     because it intercepts ALL aiohttp traffic and conflicts with
-    pytest-httpserver (spec 15 §3.2). Mock responses should carry
-    ``x-ratelimit-*`` headers to mirror real GitHub (spec 15 §3.4).
+    pytest-httpserver. Mock responses should carry
+    ``x-ratelimit-*`` headers to mirror real GitHub.
     """
 
     with aioresponses() as mocked:
@@ -248,7 +247,7 @@ def _ratelimit_headers() -> dict[str, str]:
 
 @contextmanager
 def override_agent(result_type: type[BaseModel], *, response_text: str | None = None):
-    """Override the cached AI agent with a ``TestModel`` (spec 08).
+    """Override the cached AI agent with a ``TestModel``.
 
     ``get_agent(result_type)`` returns the same per-type singleton that
     production call sites use, so ``agent.override`` reaches them. ``TestModel``
@@ -268,7 +267,7 @@ def override_agent(result_type: type[BaseModel], *, response_text: str | None = 
 async def smtp_server(tmp_path: Path):
     """Start a local aiosmtpd SMTP server; yield ``(host, port, messages)``.
 
-    Opt-in (spec 15 §3.3). ``messages`` is the list of received ``DATA`` payloads
+    Opt-in. ``messages`` is the list of received ``DATA`` payloads
     (bytes), so cases can assert notification emails were dispatched. The server
     is stopped on teardown.
     """

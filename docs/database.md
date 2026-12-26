@@ -9,16 +9,16 @@ Look up every table Progress stores, with its columns, keys, defaults, indexes, 
 | Table | App | Purpose |
 |---|---|---|
 | [`batches`](#batches) | `core` | — |
-| [`changelog_trackers`](#changelog_trackers) | `changelog` | Changelog source with last-seen version checkpoint (spec changelog §2). |
+| [`changelog_trackers`](#changelog_trackers) | `changelog` | Changelog source with last-seen version checkpoint. |
 | [`config`](#config) | `core` | — |
-| [`feed_trackers`](#feed_trackers) | `feed` | One row per Miniflux feed tracked by the feed integration (spec feed §2). |
+| [`feed_trackers`](#feed_trackers) | `feed` | One row per Miniflux feed tracked by the feed integration. |
 | [`github_owners`](#github_owners) | `repo` | GitHub owner (organization or user) monitored for new repositories. |
 | [`proposal_tracker_states`](#proposal_tracker_states) | `proposal` | Checkpoint row for one proposal kind (e.g. `eip`). |
-| [`proposals`](#proposals) | `proposal` | A single tracked proposal (spec proposal §2). |
+| [`proposals`](#proposals) | `proposal` | A single tracked proposal. |
 | [`reports`](#reports) | `core` | — |
-| [`repositories`](#repositories) | `repo` | Tracked GitHub repository with commit/release checkpoints (spec repo §2). |
+| [`repositories`](#repositories) | `repo` | Tracked GitHub repository with commit/release checkpoints. |
 | [`users`](#users) | `core` | — |
-| [`v2ex_trackers`](#v2ex_trackers) | `v2ex` | One row per tracked V2EX source (spec v2ex §5). |
+| [`v2ex_trackers`](#v2ex_trackers) | `v2ex` | One row per tracked V2EX source. |
 
 ## Foreign keys
 
@@ -96,7 +96,7 @@ Models `progress.integrations.changelog.models` · migrations `src/progress/inte
 
 Model `ChangelogTracker` · [`src/progress/integrations/changelog/models.py`](../src/progress/integrations/changelog/models.py)
 
-Changelog source with last-seen version checkpoint (spec changelog §2).
+Changelog source with last-seen version checkpoint.
 
 | Column | ORM field | SQLite type | Nullable | Default | DB default | Constraints |
 |---|---|---|---|---|---|---|
@@ -121,9 +121,9 @@ Models `progress.integrations.feed.models` · migrations `src/progress/integrati
 
 Model `FeedTracker` · [`src/progress/integrations/feed/models.py`](../src/progress/integrations/feed/models.py)
 
-One row per Miniflux feed tracked by the feed integration (spec feed §2).
+One row per Miniflux feed tracked by the feed integration.
 
-`feed_id` is the identity key (the Miniflux feed id, stable inside Miniflux). `last_entry_id` is the monotonic dedup water mark: the next run only processes entries with id greater than it (spec feed §1 rule 2). `last_check_time` is stamped on every run that sees this feed.
+`feed_id` is the identity key (the Miniflux feed id, stable inside Miniflux). `last_entry_id` is the monotonic dedup water mark: the next run only processes entries with id greater than it. `last_check_time` is stamped on every run that sees this feed.
 
 | Column | ORM field | SQLite type | Nullable | Default | DB default | Constraints |
 |---|---|---|---|---|---|---|
@@ -146,7 +146,7 @@ Model `ProposalTrackerState` · [`src/progress/integrations/proposal/models.py`]
 
 Checkpoint row for one proposal kind (e.g. `eip`).
 
-`last_seen_commit` is a git commit hash (not a proposal number) — the incremental detection compares HEAD against this hash via `git diff` (spec proposal §2).
+`last_seen_commit` is a git commit hash (not a proposal number) — the incremental detection compares HEAD against this hash via `git diff`
 
 | Column | ORM field | SQLite type | Nullable | Default | DB default | Constraints |
 |---|---|---|---|---|---|---|
@@ -161,7 +161,7 @@ Checkpoint row for one proposal kind (e.g. `eip`).
 
 Model `Proposal` · [`src/progress/integrations/proposal/models.py`](../src/progress/integrations/proposal/models.py)
 
-A single tracked proposal (spec proposal §2).
+A single tracked proposal.
 
 | Column | ORM field | SQLite type | Nullable | Default | DB default | Constraints |
 |---|---|---|---|---|---|---|
@@ -203,7 +203,7 @@ GitHub owner (organization or user) monitored for new repositories.
 
 Model `Repository` · [`src/progress/integrations/repo/models.py`](../src/progress/integrations/repo/models.py)
 
-Tracked GitHub repository with commit/release checkpoints (spec repo §2).
+Tracked GitHub repository with commit/release checkpoints.
 
 | Column | ORM field | SQLite type | Nullable | Default | DB default | Constraints |
 |---|---|---|---|---|---|---|
@@ -230,9 +230,9 @@ Models `progress.integrations.v2ex.models` · migrations `src/progress/integrati
 
 Model `V2exTracker` · [`src/progress/integrations/v2ex/models.py`](../src/progress/integrations/v2ex/models.py)
 
-One row per tracked V2EX source (spec v2ex §5).
+One row per tracked V2EX source.
 
-`source` is the identity key, generalised beyond tabs (`tab:jobs` / `tab:creative` today; `node:<slug>` / `member:<name>` later without a rename). `last_topic_id` is the monotonic dedup water mark: the next run only processes topics whose id is greater (spec v2ex §4). Advanced only after a source's new topics have been classified (processed), covering every new topic — not just the selected top-K — so unselected but interested topics are not re-classified every run.
+`source` is the identity key, generalised beyond tabs (`tab:jobs` / `tab:creative` today; `node:<slug>` / `member:<name>` later without a rename). `last_topic_id` is the monotonic dedup water mark: the next run only processes topics whose id is greater. Advanced only after a source's new topics have been classified (processed), covering every new topic — not just the selected top-K — so unselected but interested topics are not re-classified every run.
 
 | Column | ORM field | SQLite type | Nullable | Default | DB default | Constraints |
 |---|---|---|---|---|---|---|

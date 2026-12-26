@@ -1,4 +1,4 @@
-"""Unit tests for ``progress.observability.metrics`` (spec 04).
+"""Unit tests for ``progress.observability.metrics``.
 
 The business-metric helpers are wired into the run pipeline. In the default
 test environment no provider is registered and the OTel API hands back

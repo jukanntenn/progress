@@ -1,13 +1,13 @@
-"""AI analysis helpers for the repo integration (spec repo §8).
+"""AI analysis helpers for the repo integration.
 
-All AI analysis goes through the unified Pydantic AI interface (spec 08).
+All AI analysis goes through the unified Pydantic AI interface.
 Three analyses:
 
 - commit diff analysis → ``analysis_prompt.j2`` (diff + commit messages)
 - release analysis → ``release_analysis_prompt.j2`` (release data)
 - README analysis → ``readme_analysis_prompt.j2`` (repo metadata + README)
 
-Failure is downgraded per spec repo §8.4 — each analysis returns an
+Failure is downgraded — each analysis returns an
 ``AnalysisResult`` with fallback text on AI failure; tracking never blocks.
 """
 
@@ -35,7 +35,7 @@ MAX_README_LENGTH: int = 50_000
 
 @dataclass
 class TruncatedDiff:
-    """Result of truncating a diff text per spec repo §8.3."""
+    """Result of truncating a diff text."""
 
     text: str
     truncated: bool
@@ -49,7 +49,7 @@ def truncate_diff(
     max_length: int = MAX_DIFF_LENGTH,
     source: str = "commit",
 ) -> TruncatedDiff:
-    """Truncate ``diff_text`` to ``max_length`` chars (spec repo §8.3).
+    """Truncate ``diff_text`` to ``max_length`` chars.
 
     ``source`` labels which diff kind was truncated (``"commit"`` / ``"release"``
     / ``"proposal"``) so the WARNING carries enough context to attribute it —
@@ -80,7 +80,7 @@ def truncate_diff(
 
 
 def truncate_readme(readme: str) -> tuple[str, bool]:
-    """Truncate README to ``MAX_README_LENGTH`` (spec repo §7.3)."""
+    """Truncate README to ``MAX_README_LENGTH``."""
     if len(readme) <= MAX_README_LENGTH:
         return readme, False
     return readme[:MAX_README_LENGTH], True
@@ -132,7 +132,7 @@ async def analyze_commit_diff(
     truncated: TruncatedDiff,
     cfg: AnalysisConfig,
 ) -> AnalysisResult:
-    """Analyze a commit diff (spec repo §8.2, table row 1)."""
+    """Analyze a commit diff."""
     prompt = render_prompt(
         "analysis_prompt.j2",
         repo_name=repo_name,
@@ -171,7 +171,7 @@ async def analyze_release(
     diff_text: str | None,
     cfg: AnalysisConfig,
 ) -> AnalysisResult:
-    """Analyze a release (spec repo §8.2, table row 2).
+    """Analyze a release.
 
     Template variable names mirror ``release_analysis_prompt.j2`` exactly
     (``release_tag`` / ``release_name`` / ``release_published_at`` /
@@ -215,11 +215,10 @@ async def analyze_readme(
     readme: str,
     cfg: AnalysisConfig,
 ) -> AnalysisResult:
-    """Analyze a discovered repo README (spec repo §8.2, table row 3).
+    """Analyze a discovered repo README.
 
-    Per spec repo §8.3 README has no truncation inside the analyzer (caller
-    truncates first to MAX_README_LENGTH per §7.3). AI failure does NOT block —
-    returns fallback text.
+    README has no truncation inside the analyzer (caller truncates first to
+    MAX_README_LENGTH). AI failure does NOT block — returns fallback text.
     """
     prompt = render_prompt(
         "readme_analysis_prompt.j2",

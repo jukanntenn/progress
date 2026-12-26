@@ -1,7 +1,7 @@
-"""Unit tests for ``progress.integrations.changelog.parsers`` (Feature 6).
+"""Unit tests for ``progress.integrations.changelog.parsers``.
 
 Covers the universal parser chain:
-- ``_extract_version_number`` (spec changelog §8.3 three-step extraction)
+- ``_extract_version_number`` (three-step extraction)
 - ``parse_markdown_heading`` (Keep-a-Changelog ``## [x.y.z]``)
 - ``parse_html_generic`` (lxml heuristic — version-bearing h1-h4 headings)
 - ``apply_rule`` (deterministic application of a ``ChangelogRule``)
@@ -49,7 +49,7 @@ _HTML_SAMPLE = """<html><body>
 
 
 class TestExtractVersionNumber:
-    """Spec changelog §8.3 three-step extraction pipeline."""
+    """Three-step version extraction pipeline."""
 
     def test_plain_version(self) -> None:
         assert _extract_version_number("2.0.0") == "2.0.0"
@@ -112,7 +112,7 @@ class TestParseMarkdownHeading:
 
 
 class TestParseHtmlGeneric:
-    """Feature 6 — heuristic HTML parser: version-bearing h1-h4 headings."""
+    """Heuristic HTML parser: version-bearing h1-h4 headings."""
 
     def test_parses_two_versions(self) -> None:
         versions = parse_html_generic(_HTML_SAMPLE)
@@ -137,7 +137,7 @@ class TestParseHtmlGeneric:
 
 
 class TestApplyRule:
-    """Feature 6 — applying a deterministic ``ChangelogRule``."""
+    """Applying a deterministic ``ChangelogRule``."""
 
     def test_markdown_rule(self) -> None:
         rule = ChangelogRule(version_selector=None, version_pattern=r"\[(?P<version>\d+\.\d+\.\d+)\]")

@@ -1,6 +1,6 @@
-"""E2E: v2ex integration via ``core.run()`` (spec v2ex test decisions).
+"""E2E: v2ex integration via ``core.run()``.
 
-Two cases (≤2 per spec):
+Two cases:
 - happy path: httpserver feeds a tab + topic bodies; AI is mocked via
   ``override_agent`` for the two result types; asserts a ``v2ex`` Report is
   persisted, the water mark advances, and the run succeeds.

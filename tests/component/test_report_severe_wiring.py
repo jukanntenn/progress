@@ -142,7 +142,7 @@ class TestNotificationWiring:
 class TestWhitelistGuards:
     async def test_git_rev_probe_stays_silent(self, tmp_path) -> None:
         """Whitelist guard: ``rev-parse --verify`` failing is the documented
-        probe for "rev does not exist" (spec repo §5.3) — a normal
+        probe for "rev does not exist" — a normal
         business-logic chain, so it must NOT be reported."""
         with (
             patch(

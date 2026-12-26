@@ -3,7 +3,7 @@
  * eye toggle that reveals/obscures the plaintext in place (no backend
  * round-trip — the value lives in the form state).
  *
- * Honors ``ui:emptyValue`` (spec 7.2): clearing the input emits ``""`` rather
+ * Honors ``ui:emptyValue``: clearing the input emits ``""`` rather
  * than ``null`` so the backend never receives a rejected ``null``.
  */
 

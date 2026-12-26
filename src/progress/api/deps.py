@@ -1,4 +1,4 @@
-"""FastAPI dependencies (spec 12).
+"""FastAPI dependencies.
 
 ``Depends``-style accessors that pull process-singleton state off the app.
 Routes import these so they don't reach into ``app.state`` directly — easier

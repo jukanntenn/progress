@@ -1,4 +1,4 @@
-"""feed e2e phase 1: first run with one feed + 2 unread entries (spec feed §15.5).
+"""feed e2e: first run with one feed + 2 unread entries.
 
 Asserts:
 - one aggregated ``feed`` report is persisted (report_type="feed")
@@ -6,8 +6,8 @@ Asserts:
 - one FeedTracker row exists with last_entry_id set + last_check_time set
 - the report body carries the feed's entries
 
-AI is left unconfigured (spec feed §15.6): summaries degrade and we assert
-structure/contract, not AI content. Requires docker (spec feed §15.1).
+AI is left unconfigured: summaries degrade and we assert
+structure/contract, not AI content. Requires docker.
 """
 
 from __future__ import annotations

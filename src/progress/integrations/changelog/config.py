@@ -1,6 +1,6 @@
-"""Pydantic config schema for the ``changelog`` integration (spec 02).
+"""Pydantic config schema for the ``changelog`` integration.
 
-Per spec 02 the changelog plugin config looks like::
+The changelog plugin config looks like::
 
     [[trackers]]
     name = "Vite"

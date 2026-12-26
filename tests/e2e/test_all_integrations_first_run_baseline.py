@@ -1,4 +1,4 @@
-"""E2E golden path 1: all integrations first-run baseline (spec 15 §2.2.1).
+"""E2E golden path 1: all integrations first-run baseline.
 
 One cfg configures repo + changelog + proposal (+ notification + AI). A single
 ``core.run`` verifies full-stack collaboration: the reports pipeline aggregates

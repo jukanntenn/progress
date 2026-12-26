@@ -25,7 +25,7 @@ class Migration(migrations.Migration):
                 "table": "changelog_trackers",
                 "app": "changelog",
                 "pk_attr": "id",
-                "table_description": "Changelog source with last-seen version checkpoint (spec changelog §2).",
+                "table_description": "Changelog source with last-seen version checkpoint.",
             },
             bases=["BaseModel"],
         ),

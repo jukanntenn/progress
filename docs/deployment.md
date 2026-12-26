@@ -2,7 +2,7 @@
 
 English | [中文](deployment.zh.md)
 
-Progress ships as a single hardened container: a static Vite SPA served by Caddy, a FastAPI backend, and a supercronic scheduler, all supervised by s6-overlay. This guide covers the Docker deployment and the one-time migration from the legacy (pre-redesign) build.
+Progress ships as a single hardened container: a static Vite SPA served by Caddy and a FastAPI backend, supervised by s6-overlay; scheduled runs execute inside the FastAPI process. This guide covers the Docker deployment and the one-time migration from the legacy build.
 
 ## Docker Quick Start
 
@@ -58,7 +58,7 @@ Progress ships as a single hardened container: a static Vite SPA served by Caddy
       restart: always
    ```
 
-   An existing `data/` owned by another user — an instance started when the image ran under its own uid and the docs asked for `chown 100:101` — needs a one-time handover; neither the image nor any playbook does it for you: stop the container, `sudo chown -R "$(id -u):$(id -g)" data`, start it again.
+   An existing `data/` owned by another user — an instance started when the image ran under its own uid — needs a one-time handover; neither the image nor any playbook does it for you: stop the container, `sudo chown -R "$(id -u):$(id -g)" data`, start it again.
 
 5. Start the container:
 
@@ -87,11 +87,10 @@ docker run -d \
 
 ## Container Architecture
 
-Progress runs as a single non-root container with three internal services managed by [s6-overlay](https://github.com/just-containers/s6-overlay):
+Progress runs as a single non-root container with two internal services managed by [s6-overlay](https://github.com/just-containers/s6-overlay):
 
 - **Caddy** — reverse proxy + static SPA server on port `5000` (external entry point)
-- **FastAPI** — backend API on `127.0.0.1:8000` (internal)
-- **Cron** — [supercronic](https://github.com/aptible/supercronic) scheduler running `progress run` per `PROGRESS_SCHEDULE_CRON`
+- **FastAPI** — backend API on `127.0.0.1:8000` (internal); it also hosts the in-process scheduler
 
 ```text
                     ┌───────────────────────────────────────────────┐
@@ -103,9 +102,10 @@ Progress runs as a single non-root container with three internal services manage
                     │    ├ /readyz     ──► FastAPI                  │
                     │    └ rest        ──► Vite SPA (static dist/)  │
                     │                                               │
-                    │  supercronic ──► progress run (on schedule)   │
+                    │  FastAPI process: scheduled pipeline runs    │
+                    │  in-process (croniter, core.schedule.cron)    │
                     │                                               │
-                    │  s6-overlay manages: caddy, fastapi, cron     │
+                    │  s6-overlay manages: caddy, fastapi           │
                     └───────────────────────────────────────────────┘
 ```
 
@@ -113,18 +113,17 @@ Caddy handles TLS termination, security headers, and request routing (see `docke
 
 ## Scheduled Runs
 
-The pipeline runs on the schedule defined by `PROGRESS_SCHEDULE_CRON`:
+Scheduled pipeline runs execute inside the FastAPI process — croniter, local time, per-entry mutex, no catch-up. The schedule is the `core.schedule.cron` config field, edited at runtime like every other setting (Web UI → Settings, or `PUT /api/v1/config/core`):
 
-```bash
-PROGRESS_SCHEDULE_CRON="0 8 * * *"     # daily at 08:00
-```
-
-- **When set:** supercronic runs `progress run -c /app/config.toml` on the cron schedule. The service does **not** run once on startup (no duplicate runs during parallel operation with the legacy build).
-- **When unset:** the cron service idles (`sleep infinity`). Trigger a run manually:
+- **`core.schedule.cron` set** (e.g. `"0 8 * * *"` for daily at 08:00) — the scheduler fires a full pipeline run on that cron. A change takes effect on the next config reload, with no restart.
+- **Empty** — no scheduled runs. Trigger a run manually:
 
   ```bash
   docker compose exec progress progress run -c /app/config.toml
   ```
+
+- **`PROGRESS_SCHEDULE_CRON`** — the container compatibility fallback, consulted when `core.schedule.cron` is empty (the compose examples above set it).
+- An integration whose config section declares a `schedule_cron` override leaves the global group and runs on its own cadence (`feed` is the first such integration).
 
 The cron expression follows standard 5-field syntax:
 
@@ -140,7 +139,7 @@ The cron expression follows standard 5-field syntax:
 
 ## AI Analysis
 
-Progress uses [Pydantic AI](https://ai.pydantic.dev/) for diff analysis. Configure it through the Web UI (`/config` → `core.analysis`) or the config API after first boot — it is **not** set via `config.toml` or environment variables:
+Progress uses [Pydantic AI](https://ai.pydantic.dev/) for diff analysis. Configure it through the Web UI (`/settings/config` → `core.analysis`) or the config API after first boot — it is **not** set via `config.toml` or environment variables:
 
 - `provider` + `model` — a Pydantic AI model string, e.g. `model = "anthropic:claude-sonnet-4"`.
 - `api_key` — provider API key (stored as a `SecretStr`).
@@ -152,9 +151,9 @@ When `provider`/`api_key` are empty, AI analysis is disabled and diffs fall back
 
 ## Configuration
 
-Application configuration lives in the **database** `config` table, split into sections (`core`, `repo`, `changelog`, `proposal`, `feed`). `config.toml` is Ansible-class and carries **only** `state_home`; everything else is edited at runtime:
+Application configuration lives in the **database** `config` table, split into sections (`core`, `repo`, `changelog`, `proposal`, `feed`, `v2ex`). `config.toml` is Ansible-class and carries **only** `state_home`; everything else is edited at runtime:
 
-- Edit ongoing settings through the web UI (`/config`) or the API (`PUT /api/v1/config/{section}`). The Web UI renders the config form from the server's JSON Schema via RJSF; secret fields are masked with `type="password"` inputs in the browser. Writes are validated with the section's Pydantic model — invalid payloads return 422 and leave the DB untouched.
+- Edit ongoing settings through the web UI (`/settings/config`) or the API (`PUT /api/v1/config/{section}`). The Web UI renders the config form from the server's JSON Schema via RJSF; secret fields are masked with `type="password"` inputs in the browser. Writes are validated with the section's Pydantic model — invalid payloads return 422 and leave the DB untouched.
 - On container startup, after DB migrations, `migrate_config_data()` repairs known-bad structures from the legacy editor (e.g. `core.observability.bugsink` stored as a list, `recipient` containing non-string entries) so the runtime can load the config without falling back to defaults. It is idempotent: healthy data is never touched.
 - For a first deploy or testing, place a `config.db.toml` seed file next to `config.toml`; it is imported into the DB on startup (DB values win over the seed). In production, ensure no `config.db.toml` exists — the DB is the single source of truth.
 
@@ -178,7 +177,7 @@ volumes:
 
 ## Migrating from the Legacy Build
 
-The redesign changed the DB schema (peewee → tortoise-orm) and the config storage model (single `app_config` blob → per-section `config` rows). A one-shot migration script carries over all state tables and configuration losslessly:
+A legacy instance — peewee schema, one `app_config` blob — is carried over by a one-shot migration script that moves all state tables and configuration losslessly onto the tortoise-orm schema and per-section `config` rows:
 
 ```bash
 # On the new server, with the legacy DB copied to ./old/progress.db:

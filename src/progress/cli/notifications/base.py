@@ -1,6 +1,6 @@
-"""Notification channel protocol and shared types (spec 10).
+"""Notification channel protocol and shared types.
 
-Per spec 10, the notification system has three fully orthogonal concerns:
+The notification system has three fully orthogonal concerns:
 
 - **Event** (pure data) — what happened (repo report, proposal event, etc.)
 - **Renderer** (pure function) — render an event into a channel-format payload

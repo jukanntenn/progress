@@ -1,4 +1,4 @@
-"""ASGI middleware stack (spec 12).
+"""ASGI middleware stack.
 
 Order matters (Starlette wraps in reverse-registration order, so the order
 listed here is the order requests hit them):
@@ -9,7 +9,6 @@ listed here is the order requests hit them):
 4. :class:`CORSMiddleware` — **dev only** (``PROGRESS_DEV_CORS=1``).
 5. :class:`TrustedHostMiddleware` — added by caller when not bound to loopback.
 
-Per spec 12:
 - CORS is dead code in production (Caddy single-origin) — gated by env var.
 - HSTS is on by default in ``secure``; the reverse proxy terminates TLS so the
   API just emits the header (browser only honors it on HTTPS responses).
@@ -87,7 +86,7 @@ class LocaleMiddleware:
 
 
 def register_middleware(app: FastAPI, *, dev_cors: bool = False) -> None:
-    """Attach the spec 12 middleware stack to ``app``."""
+    """Attach the middleware stack to ``app``."""
     app.add_middleware(GZipMiddleware, minimum_size=1024)
 
     secure_headers = Secure.with_default_headers()

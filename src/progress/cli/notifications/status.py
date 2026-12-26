@@ -1,4 +1,4 @@
-"""Single source of truth for notification status semantics (spec 10).
+"""Single source of truth for notification status semantics.
 
 Every channel (email HTML, Feishu card JSON, console rich card) renders the
 same status concepts — repo clone status, proposal lifecycle status, proposal

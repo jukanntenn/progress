@@ -1,4 +1,4 @@
-"""Unit tests for ``progress.cli.git.github.list_owner_repos`` (T10 pagination)."""
+"""Unit tests for ``progress.cli.git.github.list_owner_repos``."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def _make_repo_item(
 
 
 class TestListOwnerReposWatermark:
-    """T10 — sort+per_page URL + watermark early termination."""
+    """Sort+per_page URL + watermark early termination."""
 
     async def test_url_contains_sort_per_page(self, monkeypatch: pytest.MonkeyPatch) -> None:
 

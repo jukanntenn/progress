@@ -1,9 +1,9 @@
-"""E2E: changelog incremental multiple new versions (spec 15 §2.6).
+"""E2E: changelog incremental multiple new versions.
 
 Second run where the log gains 3 new versions: the report renders ALL 3, the
 watermark advances to the first (newest), but only ONE ChangelogEvent is emitted
 carrying the single newest. Verifies the "report renders all vs notification
-sends only latest 1" separation (spec changelog §1.5) — the changelog headline.
+sends only latest 1" separation — the changelog headline.
 """
 
 from __future__ import annotations

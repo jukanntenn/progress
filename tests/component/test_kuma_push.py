@@ -1,4 +1,4 @@
-"""Kuma liveness push path (spec: availability monitoring): real localhost HTTP."""
+"""Kuma liveness push path: real localhost HTTP."""
 
 from __future__ import annotations
 

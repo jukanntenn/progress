@@ -1,6 +1,6 @@
-"""Notification channel configuration models + factory (spec 02, 10).
+"""Notification channel configuration models + factory.
 
-Per spec 02, domain config models live in their respective packages.
+Domain config models live in their respective packages.
 NotificationConfig is the classic TOML discriminated union for notification
 channels, owned by ``cli/notifications/``.
 """

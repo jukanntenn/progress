@@ -1,4 +1,4 @@
-"""CLI business orchestration entry point (spec 05; PRFC 2026-08-31 phase 2).
+"""CLI business orchestration entry point (PRFC 2026-08-31 phase 2).
 
 ``run()`` is the e2e-callable thin entry: it boots the composition tree —
 the shared base services, the integrations mounted through the ``@register``

@@ -195,7 +195,7 @@ enabled = true
 # Examples: "http://127.0.0.1:7890"
 proxy = ""
 
-# Top-level config for the ``feed`` integration (spec feed §3).
+# Top-level config for the ``feed`` integration.
 [feed]
 
 # Base URL of the Miniflux instance. Leave empty to disable the feed integration.

@@ -6,7 +6,7 @@
 
 | 工具              | 版本   | 说明                                  | 安装                                                                                                |
 | ----------------- | ------ | ------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Python            | 3.12+  | 后端语言                              | [python.org/downloads](https://www.python.org/downloads/)                                           |
+| Python            | 3.13+  | 后端语言                              | [python.org/downloads](https://www.python.org/downloads/)                                           |
 | uv                | 0.9+   | Python 包／项目管理器                 | [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/)                        |
 | Node.js           | 22+    | 前端运行时                            | [nodejs.org](https://nodejs.org/)                                                                   |
 | pnpm              | 11+    | 前端包管理器                          | [pnpm.io/installation](https://pnpm.io/installation/)                                               |
@@ -77,8 +77,8 @@ pnpm typecheck            # tsc --noEmit
 **后端：**
 
 ```bash
-uv run pytest -v                          # all tests
-uv run pytest tests/test_repo.py -v       # single file
+uv run pytest -v                                        # all tests
+uv run pytest tests/component/test_repo_integration.py -v  # single file
 ```
 
 **前端：**
@@ -103,7 +103,7 @@ docker compose -f docker/docker-compose.local.yml down -v
 
 本地开发**无需** `config.toml`。`state_home` 取自 `PROGRESS_STATE_HOME` 环境变量（由 VS Code 任务设置，默认 `"data"`）。
 
-应用配置（语言、凭据、业务调参）存于数据库的 `config` 表，通过 Web UI（`/config`）或 `PUT /api/v1/config/{section}` 编辑。若配置旁存在 `config.db.toml` 种子文件，则每次启动都会重新导入。
+应用配置（语言、凭据、业务调参）存于数据库的 `config` 表，通过 Web UI（`/settings/config`）或 `PUT /api/v1/config/{section}` 编辑。若配置旁存在 `config.db.toml` 种子文件，则每次启动都会重新导入。
 
 环境变量覆盖以 `PROGRESS_` 为前缀、`__` 表示嵌套：
 
@@ -146,7 +146,7 @@ uv run python scripts/makemessages.py      # extract strings → locales/*.pot +
 uv run python scripts/compile_messages.py  # compile *.po → *.mo
 ```
 
-细节见 [specs/redesign/11-i18n.md](../specs/redesign/11-i18n.md)。
+catalog 位于 `src/progress/locales/` 与各集成自己的 `locales/`。
 
 ## 可观测性
 

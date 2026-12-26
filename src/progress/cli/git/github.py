@@ -1,10 +1,9 @@
-"""GitHub API client (gidgethub aiohttp adapter, spec 07).
+"""GitHub API client (gidgethub aiohttp adapter).
 
 Wraps :class:`gidgethub.aiohttp.GitHubAPI` to expose a small typed API for the
 operations Progress actually needs: repository metadata, releases, README, and
 pull-request titles.
 
-Per spec 07:
 - All GitHub API calls go through gidgethub (replaces PyGithub + ``to_thread``).
 - ``aiohttp.ClientSession`` is owned by the caller (CLI lifespan or API
   lifespan) and passed into :func:`create_github_client`.
@@ -12,7 +11,7 @@ Per spec 07:
 - The token is **never** logged (security fix).
 - Transient failures (5xx ``GitHubBroken``, ``RateLimitExceeded``, network
   ``aiohttp.ClientError``) are retried here via tenacity with exponential
-  backoff (spec 07). 4xx errors and 404s are not retried.
+  backoff. 4xx errors and 404s are not retried.
 """
 
 from __future__ import annotations
@@ -71,7 +70,7 @@ class ProxiedGitHubAPI(GitHubAPI):
 
 @dataclass(frozen=True)
 class Release:
-    """Subset of GitHub release payload we consume (spec repo §6.5)."""
+    """Subset of GitHub release payload we consume."""
 
     tag: str
     name: str | None
@@ -84,7 +83,7 @@ class Release:
 
 @dataclass(frozen=True)
 class RepositoryInfo:
-    """Subset of GitHub repository payload we consume (spec repo §7.4)."""
+    """Subset of GitHub repository payload we consume."""
 
     owner: str
     name: str
@@ -147,10 +146,10 @@ class GitHubClient:
             yield release
 
     async def get_release_commit_sha(self, ref: RepoRef, tag: str) -> str | None:
-        """Resolve the commit SHA a release tag points at (spec repo §6.5).
+        """Resolve the commit SHA a release tag points at.
 
         Returns ``None`` on 404 or missing tag (caller should treat as
-        "no commit hash available"; per spec §6.4 this does NOT block).
+        "no commit hash available"; this does NOT block).
         """
         try:
             data = await self._getitem(f"/repos/{ref.owner}/{ref.name}/git/refs/tags/{tag}")
@@ -249,9 +248,9 @@ async def create_github_client(
 ) -> GitHubClient:
     """Build a :class:`GitHubClient` bound to ``session``.
 
-    Per spec 07, callers own the session; this helper only wraps gidgethub's
+    Callers own the session; this helper only wraps gidgethub's
     constructor. The ``oauth_token`` is required — call sites must downgrade
-    when it is empty (see spec 02 zero-config behaviour).
+    when it is empty (zero-config behaviour).
 
     ``proxy`` is threaded into each GitHub request via :class:`ProxiedGitHubAPI`
     so only GitHub traffic is proxied (env-var-based proxying would leak the

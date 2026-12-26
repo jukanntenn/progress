@@ -1,9 +1,9 @@
-"""E2E: repo integration owner discovery emits DiscoveredRepoEvent (spec 15 §2.5).
+"""E2E: repo integration owner discovery emits DiscoveredRepoEvent.
 
 Configure an owner; aioresponses mocks ``/orgs/{owner}/repos`` (first run → only
 the single newest repo) and the candidate's README. Verifies that a
 DiscoveredRepoEvent is emitted into ``outcome.events``, and crucially that the
-discovered repo is **NOT** inserted into the Repository table (spec repo §7.3).
+discovered repo is **NOT** inserted into the Repository table.
 """
 
 from __future__ import annotations

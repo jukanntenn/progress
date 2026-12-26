@@ -1,4 +1,4 @@
-"""System endpoints: ``/healthz``, ``/readyz``, ``/api/v1/version`` (spec 12).
+"""System endpoints: ``/healthz``, ``/readyz``, ``/api/v1/version``.
 
 - ``/healthz`` is the liveness probe: returns 200 ``{"status": "ok"}`` with no
   DB hit. k8s uses this to decide whether to route traffic.
@@ -25,7 +25,7 @@ router = APIRouter(tags=["system"])
 
 @router.get("/healthz", response_model=HealthResponse, status_code=status.HTTP_200_OK)
 async def healthz() -> HealthResponse:
-    """Liveness probe — no DB hit (spec 12)."""
+    """Liveness probe — no DB hit."""
     return HealthResponse(status="ok")
 
 
@@ -36,7 +36,7 @@ async def healthz() -> HealthResponse:
     responses={status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ReadyResponse}},
 )
 async def readyz(response: Response) -> ReadyResponse:
-    """Readiness probe — pings the DB (spec 12).
+    """Readiness probe — pings the DB.
 
     Returns the ``ReadyResponse`` model on both 200 and 503 so the
     ``response_model`` validation always applies (no raw ``JSONResponse``
@@ -60,7 +60,7 @@ async def readyz(response: Response) -> ReadyResponse:
     tags=["system"],
 )
 async def version() -> VersionResponse:
-    """Runtime version info (spec 12).
+    """Runtime version info.
 
     ``build`` is injected at image build time via the ``VERSION`` build arg —
     the verbatim ``git describe --tags --always`` output of the built commit

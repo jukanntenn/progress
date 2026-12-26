@@ -1,9 +1,9 @@
-"""Component tests for the changelog integration (spec 06 / spec changelog, 15).
+"""Component tests for the changelog integration.
 
 Uses pytest-httpserver to mock the upstream changelog fetch + real SQLite tmp
 file for state. Verifies the full setup → sync → run → teardown lifecycle.
 
-Per the new spec 06/09 architecture: integrations no longer write ``Report``
+Per the new architecture: integrations no longer write ``Report``
 rows directly; they populate ``RunResult.reports`` and ``RunResult.events``.
 The reports pipeline writes the ``Report`` rows from the sections.
 """
@@ -264,7 +264,7 @@ class TestRun:
 
 
 class TestDetectNewEntries:
-    """Spec changelog §5.3 four-branch decision tree."""
+    """Four-branch decision tree."""
 
     def _versions(self, *vers: str):
 

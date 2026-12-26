@@ -1,6 +1,6 @@
 # AGENTS.md — web/
 
-The Vite SPA (spec 13) and the Playwright e2e workspace. Supplements the root [AGENTS.md](../AGENTS.md); never repeats it.
+The Vite SPA and the Playwright e2e workspace. Supplements the root [AGENTS.md](../AGENTS.md); never repeats it.
 
 ## Commands
 
@@ -34,4 +34,4 @@ React 19, TypeScript, Vite, Tailwind CSS v4, @base-ui/react + class-variance-aut
 
 ## Editing these instructions
 
-`CLAUDE.md` beside this file is a byte-identical copy with no primary: edit either file; [scripts/sync_agent_instructions.py](../scripts/sync_agent_instructions.py) copies the newer side over the older. The word ceiling lives in [scripts/doc_budgets.manifest.json](../scripts/doc_budgets.manifest.json).
+`CLAUDE.md` beside this file is a byte-identical copy with no primary: edit either file; [scripts/sync_agent_instructions.py](../scripts/sync_agent_instructions.py) copies the newer side over the other. The word ceiling lives in [.hdsh/docs.manifest.json](../.hdsh/docs.manifest.json).

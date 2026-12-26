@@ -1,4 +1,4 @@
-"""Unit tests for ``progress.utils.markdown`` (spec 09).
+"""Unit tests for ``progress.utils.markdown``.
 
 CommonMark + nh3 sanitize — verify safe output and that dangerous tags are
 stripped.

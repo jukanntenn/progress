@@ -1,10 +1,10 @@
-"""Unit tests for ``progress.cli.ai.agent`` (spec 08).
+"""Unit tests for ``progress.cli.ai.agent``.
 
 Tests the structured output extraction logic without making real model calls.
 ``_validate_with_repair`` is the core invariant: try direct JSON parse, fall
 back to ``json_repair``, then raise ``ModelRetry``.
 
-Pydantic AI's ``TestModel`` is used for the end-to-end agent test (spec 15
+Pydantic AI's ``TestModel`` is used for the end-to-end agent test (
 mock strategy).
 """
 

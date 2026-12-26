@@ -1,6 +1,6 @@
-"""Unit tests for the feed integration config + fetcher helpers (spec feed).
+"""Unit tests for the feed integration config + fetcher helpers.
 
-Covers the pure-function layer (spec 15 unit layer): config schema validation
+Covers the pure-function layer (unit layer): config schema validation
 and the dedup/group/truncate algorithm in
 :mod:`progress.integrations.feed.fetcher`.
 """

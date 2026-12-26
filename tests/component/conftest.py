@@ -1,4 +1,4 @@
-"""Component-test-scoped fixtures (spec 15).
+"""Component-test-scoped fixtures.
 
 Lives in ``tests/component/conftest.py`` so it is visible to every file under
 ``tests/component/`` (including the former ``tests/api/`` suite, now merged
@@ -46,7 +46,7 @@ async def app_client(tmp_state_home: str, tmp_path: Path):
     """Yield ``(app, client)`` with lifespan wired up + DB initialized.
 
     The telemetry backends are stubbed by the autouse
-    ``_stub_observability`` fixture (spec 15: no disk IO in tests, no
+    ``_stub_observability`` fixture (no disk IO in tests, no
     global state pollution across tests).
 
     Auth is **disabled** for this fixture so the existing report/config/integration

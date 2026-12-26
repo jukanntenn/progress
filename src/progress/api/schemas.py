@@ -1,6 +1,6 @@
-"""Shared Pydantic response models (spec 12).
+"""Shared Pydantic response models.
 
-Per spec 12:
+Per:
 - All responses declare a ``response_model`` (Pydantic) for runtime validation
   + complete OpenAPI schema (the frontend's single source of truth).
 - Unified pagination shape: ``{items, page, page_size, total, has_next}``.
@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ErrorDetail(BaseModel):
-    """Error envelope payload (spec 12)."""
+    """Error envelope payload."""
 
     model_config = ConfigDict(extra="forbid")
     code: str
@@ -41,7 +41,7 @@ class PaginationMeta(BaseModel):
 
 
 class PaginatedResponse[T](BaseModel):
-    """Unified paginated response shape (spec 12)."""
+    """Unified paginated response shape."""
 
     model_config = ConfigDict(extra="forbid")
     items: list[T]
@@ -98,7 +98,7 @@ class ReportSummary(BaseModel):
 
 
 class ReportDetail(BaseModel):
-    """Full report including rendered HTML content (spec 12)."""
+    """Full report including rendered HTML content."""
 
     model_config = ConfigDict(extra="forbid", from_attributes=True)
     id: int

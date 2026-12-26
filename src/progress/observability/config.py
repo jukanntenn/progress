@@ -1,6 +1,6 @@
-"""Observability configuration models (spec 02).
+"""Observability configuration models.
 
-Per spec 02, domain config models live in their respective packages:
+Domain config models live in their respective packages:
 - ``BugsinkConfig`` — Bugsink (Sentry-compatible) error tracking DSN
 - ``ObservabilityConfig`` — observability targets aggregation
 

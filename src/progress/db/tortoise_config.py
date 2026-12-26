@@ -1,6 +1,6 @@
 """Tortoise ORM configuration shared by CLI, runtime, and migration CLI.
 
-Per spec 03, CLI ``Tortoise.init`` and the tortoise migration CLI must share the
+CLI ``Tortoise.init`` and the tortoise migration CLI must share the
 same modules list so live schema and migrations never drift.
 
 ``TORTOISE_ORM`` is exposed as a module-level dict for the tortoise CLI
@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 def build_tortoise_config(db_url: str) -> dict[str, Any]:
     """Build a TORTOISE_ORM dict for the given SQLite URL.
 
-    Per spec 03, each app (core + each integration) gets its own app label
+    Each app (core + each integration) gets its own app label
     with its own migrations directory.  This ensures migrations never drift
     between CLI and runtime.
 
@@ -52,7 +52,7 @@ def build_tortoise_config(db_url: str) -> dict[str, Any]:
             importlib.import_module(models_path)
         except ImportError:
             # DB-less integration (a third-party plugin with no state): no app,
-            # no migrations entry. The spec-06 fallback path can only ever
+            # no migrations entry. The derived default path can only ever
             # exist for built-ins — third parties live outside the progress
             # package, so an absent models_module must be legal.
             logger.debug("integration %r ships no models module (%r); skipping DB app", name, models_path)
@@ -72,7 +72,7 @@ def build_tortoise_config(db_url: str) -> dict[str, Any]:
 
 
 def build_db_url(state_home: str) -> str:
-    """Build the SQLite DB URL with hardening pragmas (spec 03)."""
+    """Build the SQLite DB URL with hardening pragmas."""
 
     db_path = pathlib.Path(state_home) / "progress.db"
     db_path.parent.mkdir(parents=True, exist_ok=True)

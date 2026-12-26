@@ -1,4 +1,4 @@
-"""Pure HTML parsing for V2EX pages (spec v2ex §2).
+"""Pure HTML parsing for V2EX pages.
 
 ``parse_tab_page`` turns a tab page's HTML (``GET /?tab=<id>``) into a list of
 :class:`RawTopic` — decoded plain text, no HTML tags. It is a pure function
@@ -124,7 +124,7 @@ _MARKDOWNIFIER = MarkdownConverter(
 
 
 def html_to_markdown(html: str) -> str:
-    """Sanitise topic-content HTML and convert it to markdown (spec v2ex §2)."""
+    """Sanitise topic-content HTML and convert it to markdown."""
     if not html or not html.strip():
         return ""
     cleaned = nh3.clean(

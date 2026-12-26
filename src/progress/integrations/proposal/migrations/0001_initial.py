@@ -54,7 +54,7 @@ class Migration(migrations.Migration):
                 "app": "proposal",
                 "unique_together": (("tracker_id", "number"),),
                 "pk_attr": "id",
-                "table_description": "A single tracked proposal (spec proposal §2).",
+                "table_description": "A single tracked proposal.",
             },
             bases=["BaseModel"],
         ),

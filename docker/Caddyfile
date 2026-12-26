@@ -1,4 +1,4 @@
-# Caddy reverse proxy + static SPA serve (spec 14)
+# Caddy reverse proxy + static SPA serve
 #
 # Two responsibilities:
 #   1. /api/* -> reverse_proxy 127.0.0.1:8000 (FastAPI / uvicorn, s6 longrun)
@@ -23,7 +23,7 @@
 		reverse_proxy 127.0.0.1:8000
 	}
 
-	# Health probes live at the root (spec 12), not under /api, so they need an
+	# Health probes live at the root, not under /api, so they need an
 	# explicit reverse_proxy rule — otherwise the SPA fallback serves index.html
 	# (HTTP 200) and the Docker HEALTHCHECK reports healthy even with FastAPI down.
 	handle /healthz {

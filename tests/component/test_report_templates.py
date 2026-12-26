@@ -1,4 +1,4 @@
-"""Snapshot-style tests for report section templates (spec 09).
+"""Snapshot-style tests for report section templates.
 
 Asserts the structural elements each report template must emit to match the
 pre-refactor (ffd9d3c) layout: repo report badges/release summary/AI fallback,
@@ -130,7 +130,7 @@ class TestRepoReport:
         assert "**AI analysis unavailable**" in out
 
     def test_single_line_commit_renders_div(self, env) -> None:
-        """Feature 2: a bodyless commit renders as a flat <div>, not <details>."""
+        """A bodyless commit renders as a flat <div>, not <details>."""
         out = env.get_template("repo_report.j2").render(
             repo_name="r",
             repo_web_url="https://github.com/r",
@@ -151,7 +151,7 @@ class TestRepoReport:
         assert "<details>" not in out.split("<div>fix: typo</div>")[0].rsplit("<small>", 1)[-1]
 
     def test_multi_line_commit_renders_details(self, env) -> None:
-        """Feature 3: a commit with a body renders as <details><summary>subject</summary>body."""
+        """A commit with a body renders as <details><summary>subject</summary>body."""
         out = env.get_template("repo_report.j2").render(
             repo_name="r",
             repo_web_url="https://github.com/r",
@@ -173,7 +173,7 @@ class TestRepoReport:
         assert "Detailed body line" in out
 
     def test_squash_duplicate_renders_subject_once(self, env) -> None:
-        """Feature 2: a squash-duplicate (body already collapsed) shows the subject once."""
+        """A squash-duplicate (body already collapsed) shows the subject once."""
         out = env.get_template("repo_report.j2").render(
             repo_name="r",
             repo_web_url="https://github.com/r",

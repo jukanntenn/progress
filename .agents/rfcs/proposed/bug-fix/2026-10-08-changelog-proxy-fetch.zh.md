@@ -6,7 +6,7 @@ Status: proposed
 
 ## 问题
 
-Changelog tracker 通过共享的 aiohttp session 拉取任意 URL。[spec 07 的 HTTP 客户端重构](../../../../specs/redesign/07-git-http-clients.md)之后，该 session 以 `trust_env=False` 创建、自身永不做代理：配置的代理（`core.github.proxy`）只被逐请求地注入 GitHub 客户端、git 子进程，以及沿用该先例的 v2ex 客户端。Changelog 的 `_fetch_text` 不传 `proxy=`，于是每一个「不走代理就不可达」的 tracker 每次检查都失败，而单个 tracker 失败就会把整个 integration 降级为 `partial`/`failed`。[changelog spec](../../../../specs/integrations/changelog.md) 此前仍记载着重构前的假设（「代理依赖共享 ClientSession 的环境变量配置」），这条被切断的路径因此从未被发现。已部署的 tracker 集合混合了直连可达的 URL（u-tools.cn、zcode.z.ai）与必须走代理的 URL（raw.githubusercontent.com），「全部走代理」与「全部直连」都不正确。
+Changelog tracker 通过共享的 aiohttp session 拉取任意 URL。redesign 的 spec 07（HTTP 客户端规范）重构之后，该 session 以 `trust_env=False` 创建、自身永不做代理：配置的代理（`core.github.proxy`）只被逐请求地注入 GitHub 客户端、git 子进程，以及沿用该先例的 v2ex 客户端。Changelog 的 `_fetch_text` 不传 `proxy=`，于是每一个「不走代理就不可达」的 tracker 每次检查都失败，而单个 tracker 失败就会把整个 integration 降级为 `partial`/`failed`。changelog 规范此前仍记载着重构前的假设（「代理依赖共享 ClientSession 的环境变量配置」），这条被切断的路径因此从未被发现。已部署的 tracker 集合混合了直连可达的 URL（u-tools.cn、zcode.z.ai）与必须走代理的 URL（raw.githubusercontent.com），「全部走代理」与「全部直连」都不正确。
 
 ## 方案
 

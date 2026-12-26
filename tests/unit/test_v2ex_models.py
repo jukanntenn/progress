@@ -1,4 +1,4 @@
-"""Unit tests for v2ex AI output models (spec v2ex §6/§7).
+"""Unit tests for v2ex AI output models.
 
 The json_repair fallback itself lives in the agent's output validator
 (``_validate_with_repair``); here we cover the model deserialization contract

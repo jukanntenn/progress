@@ -1,4 +1,4 @@
-"""Unit test for the migration watermark advance (spec fix-acceptance-run-issues Fix 4).
+"""Unit test for the migration watermark advance.
 
 Covers:
 - ``advance_owner_watermarks`` overwrites every owner's ``last_tracked_repo``

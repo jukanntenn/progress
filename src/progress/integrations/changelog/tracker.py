@@ -1,12 +1,12 @@
-"""Changelog integration business logic (spec 06 / spec changelog).
+"""Changelog integration business logic.
 
 The tracker fetches each changelog source, parses it into version sections,
-selects the new versions using the four-state ``check`` algorithm (spec
-changelog §5), persists an aggregated :class:`Report` via the reports
-pipeline (one ``changelog`` row per tracker that produced new versions), and
+selects the new versions using the four-state ``check`` algorithm, persists an
+aggregated :class:`Report` via the reports pipeline (one ``changelog`` row per
+tracker that produced new versions), and
 dispatches a :class:`ChangelogEvent` per tracker carrying the latest version.
 
-Feature 6 generalizes parsing: :class:`UniversalChangelogParser` runs a
+:class:`UniversalChangelogParser` generalizes parsing: it runs a
 deterministic-first chain (learned rule → built-in strategies), and only
 falls back to an AI structure analysis when all deterministic paths fail.
 When the AI can emit a reusable :class:`ChangelogRule`, it is persisted to
@@ -61,7 +61,7 @@ FETCH_USER_AGENT: str = "progress"
 
 @dataclass
 class ChangelogCheckResult:
-    """Outcome of one tracker check (spec changelog §5.1).
+    """Outcome of one tracker check.
 
     Four terminal states:
     - ``skipped``: tracker disabled (no field updates).
@@ -410,7 +410,7 @@ class ChangelogIntegration:
         tracker_row: ChangelogTracker,
         session: aiohttp.ClientSession,
     ) -> ChangelogCheckResult:
-        """Run the four-state check algorithm (spec changelog §5)."""
+        """Run the four-state check algorithm."""
         if not tracker_row.enabled:
             return ChangelogCheckResult(status="skipped")
 
@@ -450,7 +450,7 @@ class ChangelogIntegration:
         )
 
     async def _fetch_text(self, session: aiohttp.ClientSession, url: str, *, proxy: str | None = None) -> str:
-        """Fetch the changelog page (spec changelog §9).
+        """Fetch the changelog page.
 
         User-Agent: ``progress``. Total timeout 300s. 4xx/5xx → ExternalServiceException.
         ``aiohttp.ClientError`` wrapped as ExternalServiceException. Retried via
@@ -458,7 +458,7 @@ class ChangelogIntegration:
         hiccup no longer fails the whole tracker. 4xx is not retried — a 404
         changelog URL is a config error, not a transient blip.
         Character-set decoding is delegated to aiohttp's automatic detection
-        with a mojibake-fallback chain (spec §9 allows minor adjustments).
+        with a mojibake-fallback chain.
         ``proxy`` is the tracker's own configured proxy URL, threaded per
         request (the shared session is ``trust_env=False`` and never proxies
         on its own); ``None`` fetches directly. Independent of
@@ -506,7 +506,7 @@ class ChangelogIntegration:
         result: RunResult,
         reports: list[IntegrationReport],
     ) -> list[NotificationEvent]:
-        """Author the aggregated changelog notification (spec 10).
+        """Author the aggregated changelog notification.
 
         One notification per run covering every tracker that produced new
         versions. Each tracker contributes its latest version (matching the
@@ -554,7 +554,7 @@ def detect_new_entries(
     versions: list[ChangelogVersion],
     last_seen: str | None,
 ) -> tuple[list[ChangelogVersion], str | None]:
-    """Identify new versions (spec changelog §5.3).
+    """Identify new versions.
 
     Four branches, evaluated in order:
 
@@ -582,16 +582,12 @@ def detect_new_entries(
 
 
 async def _decode_response(resp: aiohttp.ClientResponse) -> str:
-    """Decode an HTTP response body using the spec changelog §9 strategy.
+    """Decode an HTTP response body.
 
-    Spec mandates: try HTTP header charset first, UTF-8 as last fallback,
-    skip mojibake-detected candidates, and finally fall back to UTF-8 with
-    replacement characters if all candidates fail.
-
-    The user accepted a minor adjustment: use aiohttp's built-in detection
-    (``resp.charset``) when available, then UTF-8 with replacement as the
-    ultimate fallback. aiohttp already attempts the header charset first and
-    degrades gracefully.
+    Candidates are tried in order — the response's declared charset
+    (``resp.charset``), then UTF-8 — and a candidate that fails to decode or
+    looks like mojibake is skipped. When every candidate fails, the body is
+    decoded as UTF-8 with replacement characters.
     """
     raw = await resp.read()
     if not raw:
@@ -612,7 +608,7 @@ async def _decode_response(resp: aiohttp.ClientResponse) -> str:
 
 
 def _looks_like_mojibake(charset: str, text: str) -> bool:
-    """Detect mojibake on iso-8859-1 / latin-1 / windows-1252 decodes (spec §9).
+    """Detect mojibake on iso-8859-1 / latin-1 / windows-1252 decodes.
 
     Returns True when the candidate charset is one of the suspect ones AND the
     decoded text exhibits characteristic UTF-8-as-Latin-1 garbling:

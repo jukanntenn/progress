@@ -1,4 +1,4 @@
-"""Report generation pipeline (spec 09).
+"""Report generation pipeline.
 
 The legacy ``reporting.py`` God function is replaced by a staged pipeline,
 invoked **once per integration** that produced reports:
@@ -9,10 +9,10 @@ invoked **once per integration** that produced reports:
 Each stage is independently testable; ``run()`` only orchestrates.
 Failures are collected into ``ReportOutcome`` rather than silently swallowed.
 
-Per spec 09's landing matrix, each integration's reports become **one**
+Per 's landing matrix, each integration's reports become **one**
 aggregated ``Report`` row (no per-item rows). ``report_type`` and
 ``commit_count`` semantics are integration-specific (see ``_REPORT_TYPE_MAP`` /
-``_commit_count_for``). Per spec 09, every MarkPost batch dispatches one
+``_commit_count_for``). every MarkPost batch dispatches one
 ``ReportEvent`` (carrying ``batch_index`` / ``total_batches`` / etc.) collected
 into ``ReportOutcome.events`` for the notification pipeline.
 """
@@ -74,12 +74,12 @@ _REPORT_TYPE_MAP: dict[str, str] = {
 
 
 def _report_type_for(integration_name: str) -> str:
-    """Map an integration name to its persisted ``report_type`` (spec 09)."""
+    """Map an integration name to its persisted ``report_type``."""
     return _REPORT_TYPE_MAP.get(integration_name, "aggregated")
 
 
 def _commit_count_for(integration_name: str, report_type: str, sections: list[ReportSection]) -> int:
-    """Per-integration commit_count semantics (spec 09 landing matrix).
+    """Per-integration commit_count semantics (landing matrix).
 
     - repo (repo_update): sum of payload's ``commit_count`` across sections
     - repo (repo_new):    0 (discovery carries no commits)
@@ -154,7 +154,7 @@ class ReportContext:
     integration produces two distinct report types (``repo_update`` for tracked
     repo commits/releases and ``repo_new`` for discovered repositories); each
     becomes its own ``ReportContext`` so they aggregate and notify independently
-    (spec 09 landing matrix). Other integrations emit exactly one report type.
+    (landing matrix). Other integrations emit exactly one report type.
     """
 
     outcome: RunOutcome
@@ -178,7 +178,7 @@ class BatchUrl:
 class IntegrationReport:
     """One aggregated ``Report`` produced by the pipeline for one integration.
 
-    Per spec 09/10, this is the per-integration hand-off to the notification
+    This is the per-integration hand-off to the notification
     pipeline: an integration's ``build_notification`` hook receives the list of
     ``IntegrationReport`` instances it produced (one per report_type) and uses
     the AI-generated ``title``/``summary`` plus the published ``markpost_url``
@@ -284,7 +284,7 @@ def _group_repo_sections(sections: list[ReportSection]) -> list[tuple[str, list[
 def render_sections(ctx: ReportContext) -> list[Section]:
     """Stage 2: render each section via the integration's own Jinja2 template.
 
-    Per spec 09, the template lookup convention is ``{integration_name}_report.j2``
+    The template lookup convention is ``{integration_name}_report.j2``
     inside the integration's own ``templates/`` directory. ``section.payload`` is
     expanded into template variables.
     """
@@ -347,7 +347,7 @@ def _pick_section_template(integration_name: str, section: ReportSection | None 
 
     An integration may emit sections of more than one ``report_type`` (e.g. the
     repo integration emits both per-repo ``repo_update`` sections and owner
-    discovery ``repo_new`` sections, spec 09 landing matrix). Each distinct
+    discovery ``repo_new`` sections landing matrix). Each distinct
     ``report_type`` declared in a section's payload selects its own template
     ``{report_type}_report.j2``; absent a ``report_type`` the integration's
     default ``{integration_name}_report.j2`` applies.
@@ -401,7 +401,7 @@ async def generate_title_summary(
 ) -> TitleSummary:
     """Stage 4: ask the AI for a title + summary; fall back on failure.
 
-    Per spec 09, AI failure must NOT block the pipeline — return a downgraded
+    AI failure must NOT block the pipeline — return a downgraded
     ``TitleSummary`` with the default title and an empty summary.
     """
     model_string = build_model_string(cfg.analysis)
@@ -445,7 +445,7 @@ async def persist(
     full_content: str,
     title_summary: TitleSummary,
 ) -> int:
-    """Stage 6: persist one aggregated ``Report`` row (transactional, spec 09)."""
+    """Stage 6: persist one aggregated ``Report`` row (transactional)."""
     commit_count = _commit_count_for(ctx.integration_name, ctx.report_type, ctx.sections_input)
     async with in_transaction():
         report = await Report.create(
@@ -460,7 +460,7 @@ async def persist(
 
 
 def _build_oversize_stub(web_base_url: str, report_id: int) -> str:
-    """Build the WebUI back-link stub body for an oversize report (spec 09)."""
+    """Build the WebUI back-link stub body for an oversize report."""
     return (
         f"> ⚠️ {_('This content is too large to publish here. ')}"
         f"[{_('View the complete report in the WebUI')}]({web_base_url.rstrip('/')}/report/{report_id})."
@@ -476,7 +476,7 @@ async def publish_batches(
     markpost_cfg: MarkpostConfig,
     web_cfg: WebConfig,
 ) -> list[BatchUrl]:
-    """Stage 7: split into batches and upload to MarkPost if enabled (spec 09).
+    """Stage 7: split into batches and upload to MarkPost if enabled.
 
     - ``BATCH_MARGIN = 0.9`` effective limit reserves 10% for summary/template overhead.
     - Each batch dispatches one ``ReportEvent`` (collected into ``ctx.events`` via
@@ -540,7 +540,7 @@ async def publish_batches(
 
 
 async def _persist_batch_rows(report_id: int, clean_title: str, urls: list[BatchUrl]) -> None:
-    """Per spec 09: >1 URL → Batch rows; ==1 URL → Report.markpost_url direct."""
+    """>1 URL → Batch rows; ==1 URL → Report.markpost_url direct."""
     if not urls:
         return
     if len(urls) == 1:

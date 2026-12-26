@@ -1,6 +1,6 @@
-"""Pydantic config schema for the ``v2ex`` integration (spec 02 / spec v2ex §11).
+"""Pydantic config schema for the ``v2ex`` integration.
 
-Per spec v2ex §11 the v2ex integration owns only v2ex-specific knobs:
+The v2ex integration owns only v2ex-specific knobs:
 
     base_url        = "https://www.v2ex.com"
     interest_profile = ""           # free-text; empty → disabled
@@ -8,9 +8,9 @@ Per spec v2ex §11 the v2ex integration owns only v2ex-specific knobs:
     max_summaries   = 8             # 1..20, global top-K
 
 Provider/model/api_key/base_url/language for the AI come from ``[core.analysis]``
-(spec 08 single source); HTTP timeout/retry/UA/jitter are code constants
-(spec 02 P4). Zero-config degrade: an empty ``interest_profile`` (or empty
-``base_url``) disables the integration at ``setup`` time.
+(single source); HTTP timeout/retry/UA/jitter are code constants.
+Zero-config degrade: an empty ``interest_profile`` (or empty ``base_url``)
+disables the integration at ``setup`` time.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ _SUPPORTED_TABS: frozenset[str] = frozenset(
 
 #: Display metadata per tab: ``(Chinese name, emoji)``. V2EX is a Chinese site
 #: so the canonical node/tab names are Chinese; these are code constants (not
-#: i18n-translated) per spec v2ex §9/§11, mirroring how the site labels itself.
+#: i18n-translated) mirroring how the site labels itself.
 _TAB_META: dict[str, tuple[str, str]] = {
     "tech": ("技术", "💻"),
     "creative": ("创意", "💡"),

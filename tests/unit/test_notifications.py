@@ -1,4 +1,4 @@
-"""Unit tests for ``progress.cli.notifications`` (spec 10).
+"""Unit tests for ``progress.cli.notifications``.
 
 Tests the three orthogonal concerns (Event / Renderer / Channel) without IO:
 - ContentType / ChannelPayload / SendResult data shape

@@ -1,4 +1,4 @@
-"""Universal changelog parser (spec changelog §8).
+"""Universal changelog parser.
 
 Deterministic-first parsing chain with AI fallback that learns reusable rules.
 
@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class ChangelogVersion:
-    """A single parsed changelog version (spec §8.1)."""
+    """A single parsed changelog version."""
 
     version: str
     description: str
@@ -67,7 +67,7 @@ _DATE_SEPARATORS_RE = re.compile(r"[\s\-–—]")
 
 
 def _extract_version_number(heading: str) -> str:
-    """Apply the three-step version extraction (spec changelog §8.3).
+    """Apply the three-step version extraction.
 
     1. Strip brackets: ``[…]`` → content between first ``[`` and first ``]``.
     2. Strip ``v``/``V`` prefix if followed by a digit.
@@ -88,7 +88,7 @@ def _extract_version_number(heading: str) -> str:
 
 
 def parse_markdown_heading(text: str) -> list[ChangelogVersion]:
-    """Parse Keep-a-Changelog Markdown ``## [x.y.z]`` headings (spec §8.3).
+    """Parse Keep-a-Changelog Markdown ``## [x.y.z]`` headings.
 
     Only two-hash headings (``## ``) match; one-hash (``# ``) does not.
     Raises :class:`ChangelogParseException` if no headings are found or all

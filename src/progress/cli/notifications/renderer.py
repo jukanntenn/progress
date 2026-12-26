@@ -1,8 +1,8 @@
-"""Jinja2-based event renderer (spec 10).
+"""Jinja2-based event renderer.
 
 The renderer is a pure function: ``Event + ContentType -> ChannelPayload``.
 
-Templates are co-located per spec 06 (self-contained integrations):
+Templates are co-located (self-contained integrations):
 
 - ``cli/notifications/templates/{event_kind}/{content_type}.j2`` — templates
   owned by the notification system itself (the ``report`` kind, which is the
@@ -52,7 +52,7 @@ _NOTIFICATIONS_TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 def _collect_integration_notification_dirs() -> list[Path]:
     """Collect ``templates/notifications/`` dirs from all registered integrations.
 
-    Per spec 06, each integration is self-contained. Event kinds that an
+    Each integration is self-contained. Event kinds that an
     integration owns (e.g. ``proposal``, ``changelog``, ``discovered_repo``)
     have their notification templates inside the integration's own
     ``templates/notifications/<kind>/`` directory. Discovery is registry-driven
@@ -88,7 +88,7 @@ def _get_env() -> Any:
     if _env is None:
         env = create_environment(_collect_integration_notification_dirs())
         env.globals.update({"_": _, "ngettext": ngettext, "npgettext": npgettext, "pgettext": pgettext})  # ty:ignore[no-matching-overload]
-        # Single source of truth for status→color/icon/label (spec 10): expose
+        # Single source of truth for status→color/icon/label: expose
         # the status module's lookup functions to every template so no .j2
         # hardcodes a status dict. Templates call status_color("repo_status",
         # "failed") etc.

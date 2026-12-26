@@ -1,6 +1,6 @@
-"""Unit tests for the plaintext config write/read pipeline (spec 02 redesign).
+"""Unit tests for the plaintext config write/read pipeline.
 
-Pure functions only (spec 15): ``_dump_plaintext`` / ``_unwrap_secrets`` /
+Pure functions only: ``_dump_plaintext`` / ``_unwrap_secrets`` /
 ``_preserve_internal_fields`` / ``_normalize_nulls`` / ``_get_section_model`` /
 ``_format_validation_errors`` / ``merge_db_config``.
 """

@@ -1,13 +1,13 @@
-"""Commit tracking logic for the repo integration (spec repo §5).
+"""Commit tracking logic for the repo integration.
 
-The commit checkpoint and release checkpoint are intentionally orthogonal
-(spec repo §2). This module owns only the commit side:
+The commit checkpoint and release checkpoint are intentionally orthogonal.
+This module owns only the commit side:
 
-1. clone/fetch the repo (with 3 retries on clone failure, spec §5.1)
-2. compute the diff decision tree (spec §5.2):
+1. clone/fetch the repo (with 3 retries on clone failure)
+2. compute the diff decision tree:
    - HEAD unchanged → no new commits
-   - first run → range or recent strategy (spec §5.3)
-   - incremental → checkpoint..HEAD diff, capped at MAX_INCREMENTAL_COMMITS (spec §5.4)
+   - first run → range or recent strategy
+   - incremental → checkpoint..HEAD diff, capped at MAX_INCREMENTAL_COMMITS
 3. return a unified :class:`DiffResult` (or ``None`` for no new commits)
 """
 
@@ -66,7 +66,7 @@ async def _remove_tree(path: Path) -> None:
 
 @dataclass
 class DiffResult:
-    """Unified diff result for one repo (spec repo §5.5)."""
+    """Unified diff result for one repo."""
 
     diff: str
     previous_commit: str
@@ -84,7 +84,7 @@ async def clone_or_fetch(
     state_home: str,
     lookback: int = 3,
 ) -> None:
-    """Clone (first time) or fetch+reset (subsequent runs) — spec repo §5.1.
+    """Clone (first time) or fetch+reset (subsequent runs).
 
     Uses full-history clones (``depth=None``) so the incremental diff
     checkpoint (``old_hash``) is always local and never garbage-collected.
@@ -187,7 +187,7 @@ async def compute_diff(
     old_hash: str | None,
     lookback: int,
 ) -> DiffResult | None:
-    """Compute the diff for one repo (spec repo §5.2 decision tree).
+    """Compute the diff for one repo (decision tree).
 
     Returns ``None`` when there are no new commits. Otherwise returns a
     :class:`DiffResult` with the diff text and metadata.
@@ -215,7 +215,7 @@ async def compute_diff(
 
 
 async def _first_run_diff(*, dest: Path, lookback: int) -> DiffResult | None:
-    """First-run strategy selection (spec repo §5.3).
+    """First-run strategy selection.
 
     - total commits = 0 → return None
     - total > effective_lookback → range strategy (HEAD~N..HEAD)
@@ -231,7 +231,7 @@ async def _first_run_diff(*, dest: Path, lookback: int) -> DiffResult | None:
 
 
 async def _range_strategy(*, dest: Path, lookback: int, total: int) -> DiffResult:
-    """Range strategy: ``HEAD~N..HEAD`` (spec repo §5.3)."""
+    """Range strategy: ``HEAD~N..HEAD``."""
     start_rev = f"HEAD~{lookback}"
     start_hash = await get_commit_hash_at(dest, start_rev)
     if not start_hash:
@@ -250,7 +250,7 @@ async def _range_strategy(*, dest: Path, lookback: int, total: int) -> DiffResul
 
 
 async def _recent_strategy(*, dest: Path, lookback: int) -> DiffResult:
-    """Recent strategy: most recent N commits (spec repo §5.3).
+    """Recent strategy: most recent N commits.
 
     Used when history is too short for ``HEAD~N`` to exist. The starting
     commit is the *oldest* of the N recent commits; ``is_range_check=False``.
@@ -382,7 +382,7 @@ async def _incremental_diff(
 
 
 def is_empty_diff(diff_result: DiffResult) -> bool:
-    """Per spec repo §5.1, an empty diff (after strip) does not advance checkpoint."""
+    """An empty diff (after strip) does not advance the checkpoint."""
     return not (diff_result.diff or "").strip()
 
 

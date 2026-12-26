@@ -2,11 +2,11 @@
 
 Eight events, modes and granularity as public contract. Firing granularity
 is streaming: the integration/report/notification families fire per subject
-as it completes — equivalent to the previous T9 streaming semantics — and
-barrier-style consumption is an accumulating policy listener, not a runner
-mode. ``notification/build`` carries an accumulator filled by the target
-integration (the sole-author contract); serial means in-order within one
-dispatch with short-circuit on the first truthy value, and concurrent
+as it completes, and barrier-style consumption is an accumulating policy
+listener, not a runner mode. ``notification/build`` carries an accumulator
+filled by the target integration (the sole-author contract); serial means
+in-order within one dispatch with short-circuit on the first truthy value,
+and concurrent
 dispatches do not mutually exclude — same as the previous concurrent
 ``build_notification`` calls.
 """

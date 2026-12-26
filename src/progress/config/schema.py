@@ -1,7 +1,7 @@
 """JSON Schema export for the configuration system.
 
 Merges core schema with each registered integration's schema so the frontend
-config editor can render forms server-driven (spec 02, 12).
+config editor can render forms server-driven.
 
 The core schema is stripped of system-internal fields (``state_home``,
 ``auth.secret_key``, ``auth.initial_admin_password``) so they never render in

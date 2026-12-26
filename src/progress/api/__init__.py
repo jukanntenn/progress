@@ -1,8 +1,10 @@
-"""FastAPI app factory + lifespan + middleware registration (spec 12).
+"""FastAPI app factory + lifespan + middleware registration.
 
-The api package is the symmetric HTTP entry point alongside ``cli/``. It is
-**self-contained**: lifespan owns DB / observability / aiohttp session; no
-application-layer auth (per spec 12, network boundary is trusted).
+The api package is the symmetric HTTP entry point alongside ``cli/``: both
+boot the same composition tree, and the ordering knowledge lives in
+``progress.runtime.compose_serve`` as service dependencies. The auth
+subsystem is always active (``progress.runtime.auth``); users and passwords
+are managed per docs/users.md.
 
 ``create_app(config_path)`` is the only public entry; ``api/main.py`` calls it
 at ASGI load time. Importing this module does NOT construct the app — that
@@ -56,8 +58,8 @@ def _config_path_from_env() -> str | None:
 def create_app(config_path: str | None = None) -> FastAPI:
     """Build a FastAPI app. Construction is deferred — no import-time crashes.
 
-    The app's lifespan wires up DB / observability / aiohttp session in the
-    right order (spec 12): observability BEFORE the aiohttp session so OTel's
+    The app's lifespan boots the shared composition tree; the entry order
+    there puts observability BEFORE the aiohttp session so OTel's
     aiohttp instrumentor attaches a TraceConfig to the session.
 
     ``config_path`` defaults to the ``PROGRESS_CONFIG`` env var so the
@@ -131,7 +133,7 @@ def _remove_sighup() -> None:
 
 
 def _dev_cors_enabled() -> bool:
-    """CORS is dev-only (spec 12). Toggled by ``PROGRESS_DEV_CORS=1``."""
+    """CORS is dev-only. Toggled by ``PROGRESS_DEV_CORS=1``."""
     return os.environ.get(DEV_CORS_ENV, "").strip() in {"1", "true", "yes"}
 
 

@@ -20,8 +20,6 @@ This runbook covers bringing the observability feature to production: OpenTeleme
 | Image dependencies | The new image ships the OTel/sentry-sdk dependencies | See the build steps in §3 (the Dockerfile regenerates requirements from `uv.lock` at build time) |
 | Ansible Vault | avpm keyring unlocked for the session (`avpm unlock`); vault-ids `progress-test` / `progress-prod` | See §2 |
 
-> Tip: acceptance already verified end-to-end delivery (HTTP 200) with the DSN `http://98f360b91ad9474d9144c44327913cf0@192.168.5.50:8770/2` (project_id=2). Production can reuse that project as-is or create a dedicated one.
-
 ---
 
 ## 1. Prepare the Bugsink project and DSN
@@ -32,7 +30,6 @@ This runbook covers bringing the observability feature to production: OpenTeleme
    http://<public-key>@192.168.5.50:8770/<project-id>
    ```
    Note down the full DSN (public key and project-id included); it is injected as a secret later.
-3. (Optional) Clean up the test events left over from acceptance: in project 2, resolve/delete the following event_ids: `58210c809fdf426d8b28f5d262e2cb0d`, `98db4309a3b34feab782f3081fe1084b`, `db107e65b17546d9873aa0e825e90e43`, `c9fd1ee92ea3451d948954fd94756ce0`, `e5e9f9ba69a14d8eb9eee53ab729ae22`, `3fd42583bdd242b2a347946ac4b4e03c`.
 
 ---
 
@@ -111,12 +108,14 @@ Commit the code and template changes, then move on to the build.
 
 ## 3. Build and push the image
 
+The build is [deployment.md](deployment.md#building-the-image)'s flow:
+
 ```bash
 # build + push to 192.168.5.200:5001 (the production tag is :main)
 uv run python docker/build.py --push
 ```
 
-Confirm the push succeeded (the `192.168.5.200:5001/progress:main` image is updated). The Dockerfile runs `uv export …` during the build stage, so the new dependencies (opentelemetry-*, sentry-sdk) are baked into the image.
+The Dockerfile runs `uv export …` during the build stage, so the telemetry dependencies (opentelemetry-*, sentry-sdk) are baked into the image.
 
 ---
 
@@ -126,7 +125,7 @@ Confirm the push succeeded (the `192.168.5.200:5001/progress:main` image is upda
 ansible-playbook devops/ansible/main.yml -e target=prod
 ```
 
-The playbook renders the compose file → pulls the new image with `pull: always` → recreates the container. Inside the container, s6-overlay brings up Caddy and the FastAPI service; the schedule runs in-process on the scheduler (`schedule.cron` / `PROGRESS_SCHEDULE_CRON`, currently `30 8,22 * * *`).
+The playbook is [deployment.md](deployment.md#ansible-automation)'s: it renders the compose file, pulls the new image with `pull: always`, and recreates the container. Scheduling runs in-process (`core.schedule.cron` / `PROGRESS_SCHEDULE_CRON`).
 
 ---
 
@@ -136,9 +135,9 @@ The playbook renders the compose file → pulls the new image with `pull: always
 
 ### 5.1 Startup logs confirm initialization
 ```bash
-docker compose logs app 2>&1 | grep -iE "Bugsink error reporting enabled|telemetry"
+docker compose logs progress 2>&1 | grep -iE "bugsink|telemetry"
 ```
-Expect to see `Bugsink error reporting enabled (environment=prod)`. No errors means `sentry-sdk` initialized successfully.
+A healthy start is quiet about Bugsink: the empty-DSN case logs `bugsink dsn empty; error reporting disabled`, and a failed init logs `bugsink initialization failed` — seeing neither means `sentry-sdk` initialized.
 
 ### 5.2 Telemetry files exist (file mode)
 ```bash
@@ -176,8 +175,11 @@ docker exec progress tail -n 20 /app/data/logs/progress.log
 Expect JSON log lines carrying `"trace_id": "…", "span_id": "…"` fields.
 
 ### 5.6 Bugsink receives events
-- Wait for a real check error (if any), or fabricate one temporarily: `python -c "import sentry_sdk; ..."` inside the container is for troubleshooting only;
-- Safer: check the Bugsink project page for a new issue; this acceptance pass already confirmed HTTP 200 through both an independent envelope and the sentry-sdk path.
+To prove delivery without waiting for a real error, send one test event from inside the container with the same DSN, then check the Bugsink project page for the new issue:
+
+```bash
+docker exec progress python -c "import sentry_sdk; sentry_sdk.init('http://<public-key>@192.168.5.50:8770/<project-id>'); sentry_sdk.capture_message('rollout-verify')"
+```
 
 ---
 
@@ -228,7 +230,7 @@ After a rollback, the already-written `*.jsonl` files and the events already sto
 
 | Symptom | Investigation |
 |---|---|
-| No files under `data/observability/` | OTel is always on; the files should appear on their own. Check `docker compose logs app` for instrumentation warnings and confirm the `/app/data/` volume is mounted |
+| No files under `data/observability/` | OTel is always on; the files should appear on their own. Check `docker compose logs progress` for instrumentation warnings and confirm the `/app/data/` volume is mounted |
 | traces.jsonl empty / spans missing | API path: a single HTTP request generates them; CLI path: wait for cron or run `progress run` manually (the short-lived process force-flushes on exit) |
 | Bugsink receives no events | Confirm the DSN is non-empty (`docker exec progress python3 -c "..."` to read the DB config); `curl` connectivity from the production host; confirm the DSN public key and project-id are correct; check whether Bugsink returns 429 (quota); check `progress.log` for a `bugsink dsn empty` warning |
 | `trace_id` empty in the logs | Normal: it means the code is not inside a span context; business logs during a `progress run` should carry a value |
@@ -243,7 +245,7 @@ After a rollback, the already-written `*.jsonl` files and the events already sto
 - [ ] §2 compose template carries the env; code/template changes committed
 - [ ] §3 image pushed successfully via `--push`
 - [ ] §4 Ansible deploy finished, container recreated
-- [ ] §5.1 startup logs show `Bugsink error reporting enabled`
+- [ ] §5.1 startup logs free of Bugsink warnings
 - [ ] §5.2 telemetry files exist
 - [ ] §5.3 after one check, traces carry the full span tree
 - [ ] §5.6 Bugsink receives events

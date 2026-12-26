@@ -1,7 +1,7 @@
 /**
  * BaseInputTemplate: every plain <input> (text/number/email/…) routes through
  * here, reusing the shared ui/Input. Honors ``ui:emptyValue`` so clearing a
- * field produces ``""`` instead of ``null`` (spec 7.2).
+ * field produces ``""`` instead of ``null``.
  */
 
 import type { ChangeEvent } from 'react'

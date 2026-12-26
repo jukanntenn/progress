@@ -1,15 +1,15 @@
-"""Component tests for the repo integration's advanced flows (spec repo §6/7/8).
+"""Component tests for the repo integration's advanced flows.
 
 Covers:
-- Release tracking (spec §6): first-run latest-only, incremental strict->,
+- Release tracking: first-run latest-only, incremental strict->,
   prereleases included / drafts filtered (client-level), published_at parsing,
   release diff truncation, checkpoint independence (release vs commit).
-- Owner discovery (spec §7): first-run latest-only, incremental strict->,
+- Owner discovery: first-run latest-only, incremental strict->,
   fork filtering, dedup against Repository table, README 404 skip,
   discovery events emitted.
-- AI analysis (spec §8): commit diff + release + README analyses, failure
+- AI analysis: commit diff + release + README analyses, failure
   fallback, json_repair.
-- Tracking toggles (T6): track_commits/track_releases toggles + stale reenabled
+- Tracking toggles: track_commits/track_releases toggles + stale reenabled
   lookback window (commit diff count ≤ max_reenabled_lookback_commits when stale).
 
 Uses:
@@ -181,7 +181,7 @@ def _patch_clone_local(monkeypatch: pytest.MonkeyPatch, workspace: Path, bare_pa
 
 
 class TestReleaseTimestampParsing:
-    """Spec repo §6.2 — checkpoint timestamp normalization."""
+    """Checkpoint timestamp normalization."""
 
     def test_z_suffix(self) -> None:
         assert parse_published_at("2024-01-15T00:00:00Z") == datetime(2024, 1, 15, tzinfo=UTC)
@@ -209,7 +209,7 @@ class TestReleaseTimestampParsing:
 
 
 class TestReleaseCheckAlgorithm:
-    """Spec repo §6.2 — release selection via check_releases."""
+    """Release selection via check_releases."""
 
     async def test_first_run_picks_latest_only(
         self,
@@ -506,7 +506,7 @@ class TestReleaseCheckAlgorithm:
 
 
 class TestOwnerDiscovery:
-    """Spec repo §7 — owner auto-discovery."""
+    """Owner auto-discovery."""
 
     async def test_select_candidates_first_run_picks_latest(self) -> None:
 
@@ -669,7 +669,7 @@ class TestOwnerDiscovery:
 
 
 class TestAIAnalysis:
-    """Spec repo §8 — AI analysis failure fallback."""
+    """AI analysis failure fallback."""
 
     async def test_commit_diff_analysis_failure_returns_fallback(
         self,
@@ -838,7 +838,7 @@ async def _empty_releases():
 
 
 class TestTrackingToggles:
-    """T6 — track_commits/track_releases toggles + stale reenabled lookback."""
+    """track_commits/track_releases toggles + stale reenabled lookback."""
 
     async def test_track_commits_false_skips_diff_but_advances_checkpoint(
         self,
@@ -1027,7 +1027,7 @@ class TestTrackingToggles:
 
 
 class TestFeature1EnsureObject:
-    """Feature 1: airflow dead-loop fix — ensure_object + checkpoint fallback."""
+    """Airflow dead-loop fix — ensure_object + checkpoint fallback."""
 
     async def test_incremental_diff_recovers_via_fetch_by_sha(
         self,

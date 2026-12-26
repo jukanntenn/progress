@@ -1,5 +1,5 @@
 """Unit tests for ``progress.utils.http.session_factory`` proxy isolation + the
-GitHub per-request proxy adapter (spec 07).
+GitHub per-request proxy adapter.
 
 The session must never set ``HTTP_PROXY``/``HTTPS_PROXY`` env vars (the old
 approach dragged every HTTP client through the GitHub proxy). Only GitHub

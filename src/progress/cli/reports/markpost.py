@@ -1,4 +1,4 @@
-"""Async MarkPost publishing client (spec 09).
+"""Async MarkPost publishing client.
 
 MarkPost is an external service that hosts rendered markdown reports. The
 pipeline uploads batched content to MarkPost and stores the returned URLs on

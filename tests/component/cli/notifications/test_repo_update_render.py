@@ -1,4 +1,4 @@
-"""Component tests for repo_update notification template rendering (spec 10).
+"""Component tests for repo_update notification template rendering.
 
 Renders the three repo_update channel templates (plain_text / html / card_json)
 with a mixed ``repo_statuses`` dict (15 success + 2 failed + 1 skipped = 18
@@ -37,7 +37,7 @@ def env():
     env = create_environment(_TEMPLATE_DIRS, autoescape=False)
     env.globals.update({"_": _, "ngettext": ngettext, "npgettext": npgettext, "pgettext": pgettext})  # type: ignore
     # Mirror JinjaRenderer._get_env: templates resolve status color/icon/label
-    # from the single source (spec 10).
+    # from the single source.
 
     env.globals.update({"status_color": status_color, "status_icon": status_icon, "status_label": status_label})  # type: ignore
     return env

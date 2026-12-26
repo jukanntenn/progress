@@ -8,7 +8,7 @@ English | [中文](2026-12-14-telemetry-secret-redaction.zh.md)
 
 The GitHub token travels in the authenticated clone URL (`https://x-access-token:<token>@github.com/…`), and it reached four sinks in plaintext. `clone()` logged that URL at DEBUG into `progress.log` on every first clone. A failed clone raised a `CommandException` quoting the full command line, and the repo integration logged it as a warning: file, console and, in OTLP mode, the remote log store. The same exception crossed a span, which recorded it as an exception event and in its status. Reported through `report_severe`, its message survived the Bugsink `before_send` hook.
 
-[Secret redaction](../../../../specs/redesign/04-observability.md) covered one shape only: a value under a secret-named key, or a string that was exactly a URL with credentials. A credential-bearing URL inside a sentence was passed through, a stdlib record reached the OTel logs signal with its attributes untouched, the span-attribute filter spec 04 calls for had no implementation, and the URL check raised `ValueError` on a non-numeric port.
+The redesign's secret-redaction design covered one shape only: a value under a secret-named key, or a string that was exactly a URL with credentials. A credential-bearing URL inside a sentence was passed through, a stdlib record reached the OTel logs signal with its attributes untouched, the span-attribute filter that design calls for had no implementation, and the URL check raised `ValueError` on a non-numeric port.
 
 ## Decision
 
@@ -34,7 +34,7 @@ The GitHub token travels in the authenticated clone URL (`https://x-access-token
 
 **The redaction already in the structlog chain, left as the only one.** It lost: it runs at the producer, so a stdlib record reaching `OtelLogHandler` and an exception crossing a span bypass it — the two paths the leak used.
 
-**An askpass or credential helper instead of a token in the URL.** Deferred, not lost: it also keeps the token out of the process list while git runs, but it changes how every clone authenticates ([spec 07](../../../../specs/redesign/07-git-http-clients.md)) and the recorded leak closes without it.
+**An askpass or credential helper instead of a token in the URL.** Deferred, not lost: it also keeps the token out of the process list while git runs, but it changes how every clone authenticates (the redesign's git-client spec) and the recorded leak closes without it.
 
 **Server-side redaction.** It lost: Bugsink applies none, and a collector-side processor sees only what reaches the collector — not `progress.log`, the console or the JSON-Lines files.
 

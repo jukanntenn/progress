@@ -1,6 +1,6 @@
-"""Unit tests for ``progress.config.loader`` + ``progress.config.root`` (spec 02).
+"""Unit tests for ``progress.config.loader`` + ``progress.config.root``.
 
-Direct construction of CoreConfig (per spec 15) — no factory, no ConfigException
+Direct construction of CoreConfig — no factory, no ConfigException
 test fixture pollution.
 """
 
@@ -150,8 +150,8 @@ class TestMergeDbConfig:
 
     def test_partial_merge_uses_model_defaults(self) -> None:
         """A partial db_core (e.g. {"language": ...}) fills missing fields with
-        model defaults (spec 3.7.1: DB dict is the whole input; no cfg-dump
-        merge). Production DB rows are always full normalized dumps, so a
+        model defaults (the DB dict is the whole input; no cfg-dump merge).
+        Production DB rows are always full normalized dumps, so a
         partial row only occurs transiently (seed bootstrap)."""
         cfg = CoreConfig(
             state_home="/tmp/x",
@@ -238,7 +238,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 class TestExampleConfigFiles:
     """The committed example files must stay valid against the live schemas.
 
-    Guards against drift between docs and code (spec 02 catalog).
+    Guards against drift between docs and code (catalog).
     """
 
     def test_ansible_example_loads(self) -> None:
@@ -263,7 +263,7 @@ class TestExampleConfigFiles:
 
 
 class TestRepoItemConfig:
-    """T6 — repo item defaults and extra-field rejection."""
+    """Repo item defaults and extra-field rejection."""
 
     def test_track_toggles_default_true(self) -> None:
 
@@ -278,7 +278,7 @@ class TestRepoItemConfig:
 
 
 class TestRepoIntegrationConfig:
-    """T6 — integration-level defaults and validation."""
+    """Integration-level defaults and validation."""
 
     def test_defaults(self) -> None:
 

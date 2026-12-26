@@ -1,9 +1,9 @@
-"""E2E: repo integration clone failure → run partial (spec 15 §2.5).
+"""E2E: repo integration clone failure → run partial.
 
 A clone URL with no mock mapping raises FileNotFoundError inside the faked
 ``clone_or_fetch``; ``core.run`` aggregates it into ``outcome.errors`` and the
 process exits 1, with the repo result status partial/failed. Verifies the error
-aggregation contract (spec 06 partial/failed) at the ``core.run`` layer.
+aggregation contract (partial/failed) at the ``core.run`` layer.
 """
 
 from __future__ import annotations

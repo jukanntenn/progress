@@ -6,7 +6,7 @@ English | [简体中文](README.zh.md)
 
 **Trace multi-repo code changes, run AI analysis, and deliver progress reports for the open-source projects you follow.**
 
-[![CI](https://github.com/jukanntenn/progress/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jukanntenn/progress/actions/workflows/ci.yml) [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker)](https://www.docker.com/) [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi)](https://fastapi.tiangolo.com/) [![Vite](https://img.shields.io/badge/Vite-React%2019-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
+[![CI](https://github.com/jukanntenn/progress/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jukanntenn/progress/actions/workflows/ci.yml) [![Python](https://img.shields.io/badge/Python-3.13+-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker)](https://www.docker.com/) [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi)](https://fastapi.tiangolo.com/) [![Vite](https://img.shields.io/badge/Vite-React%2019-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 
 </div>
 
@@ -23,7 +23,7 @@ English | [简体中文](README.zh.md)
 - 🌐 **Web Dashboard** — Browse aggregated reports, edit live config through the UI, and subscribe via RSS
 - 🔭 **Observability** — Structured logging, OpenTelemetry traces, and error capture via [Bugsink](https://www.bugsink.com/)
 - 🌍 **Internationalization** — Babel-extracted message catalogs (English + 简体中文)
-- 🐳 **Single-Container Deploy** — One hardened image (Caddy + FastAPI + Vite SPA, supervised by s6-overlay with a supercronic scheduler), ready in a minute
+- 🐳 **Single-Container Deploy** — One hardened image (Caddy + FastAPI + Vite SPA, supervised by s6-overlay, scheduling in-process), ready in a minute
 
 ## How It Works
 
@@ -82,14 +82,16 @@ For the full guide, see [docs/deployment.md](docs/deployment.md).
    docker compose logs -f
    ```
 
-   When `PROGRESS_SCHEDULE_CRON` is set, Progress runs the pipeline once on startup and then on the given cron schedule. Leave it unset to drive runs manually with `docker compose exec progress progress run`.
+   When `core.schedule.cron` is set, Progress runs the pipeline on that cron schedule inside the container; `PROGRESS_SCHEDULE_CRON` is the container fallback used while that field is empty. With neither set there are no scheduled runs — drive them manually with `docker compose exec progress progress run`.
+
+   The first start creates the initial superuser: set `core.auth.initial_admin_password` in the seed, or read the randomly generated password from `docker compose logs` (it is logged once) — see [docs/users.md](docs/users.md).
 
 ## Configuration
 
 Progress uses a **two-file** config model:
 
 - **`config.toml`** (Ansible-class) — infrastructure only, currently just `state_home` (where `progress.db`, logs, and cloned repos live). See `config.example.toml`.
-- **`config.db.toml`** (DB seed) — application config that is imported into the database on startup. Copy `config.example.db.toml` to seed it. After the first run the **database is the source of truth** — edit ongoing settings through the **web UI** (`/config` page) or the API (`PUT /api/v1/config/{section}`), or edit `config.db.toml` and restart to seed the keys the database does not hold yet.
+- **`config.db.toml`** (DB seed) — application config that is imported into the database on startup. Copy `config.example.db.toml` to seed it. After the first run the **database is the source of truth** — edit ongoing settings through the **web UI** (`/settings/config` page) or the API (`PUT /api/v1/config/{section}`), or edit `config.db.toml` and restart to seed the keys the database does not hold yet.
 
 Priority: **env (`PROGRESS_` prefix) > DB > seed (`config.db.toml`) > code defaults**; the seed only fills keys the database does not hold yet. Missing credentials (`gh_token`, `api_key`) degrade gracefully — the affected integration is disabled with a warning rather than crashing (zero-config).
 
@@ -132,15 +134,15 @@ PROGRESS_STATE_HOME="/app/data"
 
 ## Web Service
 
-The container exposes a web UI and JSON API on port `5000`:
+The container exposes a web UI and JSON API on port `5000`. The UI and the `/api/v1/*` API require login; `/healthz`, `/readyz`, and `/api/v1/rss` are served without authentication:
 
 | Path                          | Description                                            |
 | ----------------------------- | ------------------------------------------------------ |
 | `/healthz`, `/readyz`         | Liveness / readiness probes (k8s-style)                |
 | `/reports`                    | Aggregated report browser (root `/` redirects here)    |
 | `/reports/:id`                | Full content of a single report                        |
-| `/integrations`               | Per-integration status overview                        |
-| `/config`                     | Live configuration editor (writes to the DB)           |
+| `/settings/integrations`      | Per-integration status overview                        |
+| `/settings/config`            | Live configuration editor (writes to the DB)           |
 | `/api/v1/version`             | Build/version info (JSON)                              |
 | `/api/v1/reports`             | Report list and detail (JSON)                          |
 | `/api/v1/integrations`        | Integration status (JSON)                              |
@@ -151,7 +153,7 @@ The container exposes a web UI and JSON API on port `5000`:
 
 ## Development
 
-See [docs/development.md](docs/development.md). Requirements: Python 3.12+ with [uv](https://github.com/astral-sh/uv), Node 22+ with [pnpm](https://pnpm.io/) 11+ for the frontend.
+See [docs/development.md](docs/development.md). Requirements: Python 3.13+ with [uv](https://github.com/astral-sh/uv), Node 22+ with [pnpm](https://pnpm.io/) 11+ for the frontend.
 
 Quality gates (run the same checks locally as CI does):
 
@@ -164,4 +166,4 @@ uv run pytest -m "not e2e or (e2e and not feed)"
 cd web && pnpm install && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
-Further reading in [`docs/`](docs/): [config.md](docs/config.md), [database.md](docs/database.md), [deployment.md](docs/deployment.md), [development.md](docs/development.md), [observability.md](docs/observability.md), [testing.md](docs/testing.md).
+Further reading in [`docs/`](docs/): [architecture.md](docs/architecture.md), [config.md](docs/config.md), [database.md](docs/database.md), [deployment.md](docs/deployment.md), [development.md](docs/development.md), [monitoring.md](docs/monitoring.md), [observability.md](docs/observability.md), [testing.md](docs/testing.md), [users.md](docs/users.md).

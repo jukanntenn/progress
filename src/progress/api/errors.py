@@ -1,6 +1,6 @@
-"""Exception → HTTP mapping + unified error envelope (spec 12).
+"""Exception → HTTP mapping + unified error envelope.
 
-Per spec 12 all errors return:
+All errors return:
 
     {"error": {"code": "...", "message": "...", "details": {...}}}
 

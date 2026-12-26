@@ -1,6 +1,6 @@
-"""Pydantic AI agent for structured output extraction (spec 08).
+"""Pydantic AI agent for structured output extraction.
 
-Per spec 08, AI analysis is a **structured output extraction** task, not an
+AI analysis is a **structured output extraction** task, not an
 agent task. We use Pydantic AI with ``output_type=str`` and an
 ``output_validator`` that parses the model's text response into a Pydantic
 model, with ``json_repair`` as the last-line fallback for malformed JSON.
@@ -11,10 +11,9 @@ casts via ``Any`` internally so the return type is not statically constrained
 to the input type).
 
 Why ``output_type=str`` instead of ``output_type=AnalysisResult``:
-- The spec's example code uses this exact pattern (``output: str -> AnalysisResult``).
 - It works for ALL providers (strong providers like Anthropic/OpenAI AND weak
   providers like local Ollama that lack schema-constrained tool calling).
-- ``json_repair`` is the explicit last-line defense per spec 08.
+- ``json_repair`` is the explicit last-line defense
 - Pydantic AI's built-in retry on ``ModelRetry`` still applies.
 
 The model is configured lazily (``defer_model_check=True``) so the agent can
@@ -61,7 +60,7 @@ _agents: dict[type[BaseModel], Agent[Any, Any]] = {}
 async def _acquire_extraction_slot() -> asyncio.Semaphore:
     """Get (lazily creating) the global AI concurrency semaphore.
 
-    Per spec 02 ``AI_CONCURRENCY = 1`` bounds concurrent AI extractions to 1.
+    ``AI_CONCURRENCY = 1`` bounds concurrent AI extractions to 1.
     The semaphore is created lazily so it binds to the running event loop
     rather than the import-time loop (which may not exist).
     """
@@ -112,12 +111,12 @@ def get_agent(
     base_url: str | None = None,
     instructions: str | None = None,
 ) -> Agent[Any, Any]:
-    """Return the cached singleton agent for ``result_type`` (spec 08).
+    """Return the cached singleton agent for ``result_type``.
 
     The cache is keyed **only** by ``result_type`` (one agent per output type).
     The model is resolved once on first construction — from the ``model`` /
     ``api_key`` / ``base_url`` of whichever caller builds it first (DB-config
-    credentials are injected via :func:`_resolve_model`, per spec 02/08).
+    credentials are injected via :func:`_resolve_model`).
     Subsequent callers' ``model`` / ``api_key`` / ``base_url`` are ignored,
     which is correct because config is seeded once per run.
 
@@ -167,7 +166,7 @@ def _resolve_model(model: Any, api_key: str | None, base_url: str | None = None)
 
     If ``api_key`` is provided and ``model`` is a string like
     ``"anthropic:claude-sonnet-4"``, the provider is constructed with the
-    explicit key so credentials can come from the DB config (spec 02/08)
+    explicit key so credentials can come from the DB config
     rather than only environment variables. Without this, ``infer_model``
     builds the provider with ``api_key=None`` and the SDK falls back to env
     vars — which means a user-set ``analysis.api_key`` in the Web UI would
@@ -263,7 +262,7 @@ async def run_extraction(
     """Run the extraction agent and return the parsed result.
 
     Routes through the active AI handle when one is installed (the service
-    seam); otherwise takes the direct path below. Per spec 02, the run is
+    seam); otherwise takes the direct path below. the run is
     bounded by ``AI_TIMEOUT`` (600s), serialized by ``AI_CONCURRENCY`` (1),
     and retried ``AI_RETRIES`` (3) times with exponential backoff on
     transient failures. Pydantic AI's built-in ``ModelRetry`` for validator

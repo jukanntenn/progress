@@ -1,11 +1,11 @@
-"""Feed integration business logic (spec 06 / spec feed).
+"""Feed integration business logic.
 
-The tracker owns the five lifecycle hooks. Per spec feed:
+The tracker owns the five lifecycle hooks.
 
 - :meth:`setup` reads ``FeedIntegrationConfig`` from the DB config table and
   builds a :class:`MinifluxClient` when ``base_url`` + ``api_key`` are both
   non-empty; otherwise it degrades (``self._client = None``).
-- :meth:`sync` is a no-op (spec feed §4.1): which feeds to track is decided by
+- :meth:`sync` is a no-op: which feeds to track is decided by
   Miniflux, not by config. :class:`FeedTracker` rows are created / updated /
   GC'd inside :meth:`run`.
 - :meth:`run` pulls unread entries, filters by per-feed water mark, runs a
@@ -62,7 +62,7 @@ logger = logging.getLogger(__name__)
 
 
 class EntryAnalysis(BaseModel):
-    """AI analysis for a single entry (spec feed §6.2)."""
+    """AI analysis for a single entry."""
 
     entry_index: int
     analysis: str
@@ -71,7 +71,7 @@ class EntryAnalysis(BaseModel):
 class FeedAnalysis(BaseModel):
     """AI analysis for one feed: feed-level summary + per-entry analysis.
 
-    Used as the Pydantic AI agent's output type (spec feed §6.2).
+    Used as the Pydantic AI agent's output type.
     """
 
     summary: str
@@ -222,7 +222,7 @@ class FeedIntegration:
             return _degraded_analysis(feed, reason=_("AI analysis unavailable"))
 
     async def _maintain_trackers(self, grouped: dict[int, list[RawEntry]]) -> None:
-        """Upsert FeedTracker metadata for every feed Miniflux returned (§4.2).
+        """Upsert FeedTracker metadata for every feed Miniflux returned.
 
         GC happens via :meth:`_gc_trackers` after we know the live feed set.
         """
@@ -245,7 +245,7 @@ class FeedIntegration:
         await self._gc_trackers(set(grouped.keys()))
 
     async def _gc_trackers(self, live_feed_ids: set[int]) -> None:
-        """Delete FeedTracker rows whose feed is no longer in Miniflux (§4.2)."""
+        """Delete FeedTracker rows whose feed is no longer in Miniflux."""
         live_ids_param = list(live_feed_ids)
         existing = [t async for t in FeedTracker.all()]
         for tracker in existing:
@@ -287,7 +287,7 @@ class FeedIntegration:
         *,
         allow_empty: bool = False,
     ) -> tuple[str, str]:
-        """Resolve ``(title, site_url)`` to display for a feed (§4.2 upsert).
+        """Resolve ``(title, site_url)`` to display for a feed.
 
         Miniflux's live metadata (carried on each entry's ``feed`` object) wins
         — the tracker row is the projection of Miniflux's current state, so a
@@ -324,7 +324,7 @@ class FeedIntegration:
         result: RunResult,
         reports: list[IntegrationReport],
     ) -> list[NotificationEvent]:
-        """Author the single aggregated ``feed`` notification (spec feed §8)."""
+        """Author the single aggregated ``feed`` notification."""
         if not reports:
             return []
         feeds_payload: list[dict[str, Any]] = []

@@ -9,16 +9,16 @@
 | 表 | 应用 | 用途 |
 |---|---|---|
 | [`batches`](#batches) | `core` | — |
-| [`changelog_trackers`](#changelog_trackers) | `changelog` | Changelog source with last-seen version checkpoint (spec changelog §2). |
+| [`changelog_trackers`](#changelog_trackers) | `changelog` | Changelog source with last-seen version checkpoint. |
 | [`config`](#config) | `core` | — |
-| [`feed_trackers`](#feed_trackers) | `feed` | One row per Miniflux feed tracked by the feed integration (spec feed §2). |
+| [`feed_trackers`](#feed_trackers) | `feed` | One row per Miniflux feed tracked by the feed integration. |
 | [`github_owners`](#github_owners) | `repo` | GitHub owner (organization or user) monitored for new repositories. |
 | [`proposal_tracker_states`](#proposal_tracker_states) | `proposal` | Checkpoint row for one proposal kind (e.g. `eip`). |
-| [`proposals`](#proposals) | `proposal` | A single tracked proposal (spec proposal §2). |
+| [`proposals`](#proposals) | `proposal` | A single tracked proposal. |
 | [`reports`](#reports) | `core` | — |
-| [`repositories`](#repositories) | `repo` | Tracked GitHub repository with commit/release checkpoints (spec repo §2). |
+| [`repositories`](#repositories) | `repo` | Tracked GitHub repository with commit/release checkpoints. |
 | [`users`](#users) | `core` | — |
-| [`v2ex_trackers`](#v2ex_trackers) | `v2ex` | One row per tracked V2EX source (spec v2ex §5). |
+| [`v2ex_trackers`](#v2ex_trackers) | `v2ex` | One row per tracked V2EX source. |
 
 ## 外键
 
@@ -96,7 +96,7 @@
 
 模型 `ChangelogTracker` · [`src/progress/integrations/changelog/models.py`](../src/progress/integrations/changelog/models.py)
 
-Changelog source with last-seen version checkpoint (spec changelog §2).
+Changelog source with last-seen version checkpoint.
 
 | 列 | ORM 字段 | SQLite 类型 | 可空 | 默认值 | 数据库默认值 | 约束 |
 |---|---|---|---|---|---|---|
@@ -121,9 +121,9 @@ Changelog source with last-seen version checkpoint (spec changelog §2).
 
 模型 `FeedTracker` · [`src/progress/integrations/feed/models.py`](../src/progress/integrations/feed/models.py)
 
-One row per Miniflux feed tracked by the feed integration (spec feed §2).
+One row per Miniflux feed tracked by the feed integration.
 
-`feed_id` is the identity key (the Miniflux feed id, stable inside Miniflux). `last_entry_id` is the monotonic dedup water mark: the next run only processes entries with id greater than it (spec feed §1 rule 2). `last_check_time` is stamped on every run that sees this feed.
+`feed_id` is the identity key (the Miniflux feed id, stable inside Miniflux). `last_entry_id` is the monotonic dedup water mark: the next run only processes entries with id greater than it. `last_check_time` is stamped on every run that sees this feed.
 
 | 列 | ORM 字段 | SQLite 类型 | 可空 | 默认值 | 数据库默认值 | 约束 |
 |---|---|---|---|---|---|---|
@@ -146,7 +146,7 @@ One row per Miniflux feed tracked by the feed integration (spec feed §2).
 
 Checkpoint row for one proposal kind (e.g. `eip`).
 
-`last_seen_commit` is a git commit hash (not a proposal number) — the incremental detection compares HEAD against this hash via `git diff` (spec proposal §2).
+`last_seen_commit` is a git commit hash (not a proposal number) — the incremental detection compares HEAD against this hash via `git diff`
 
 | 列 | ORM 字段 | SQLite 类型 | 可空 | 默认值 | 数据库默认值 | 约束 |
 |---|---|---|---|---|---|---|
@@ -161,7 +161,7 @@ Checkpoint row for one proposal kind (e.g. `eip`).
 
 模型 `Proposal` · [`src/progress/integrations/proposal/models.py`](../src/progress/integrations/proposal/models.py)
 
-A single tracked proposal (spec proposal §2).
+A single tracked proposal.
 
 | 列 | ORM 字段 | SQLite 类型 | 可空 | 默认值 | 数据库默认值 | 约束 |
 |---|---|---|---|---|---|---|
@@ -203,7 +203,7 @@ GitHub owner (organization or user) monitored for new repositories.
 
 模型 `Repository` · [`src/progress/integrations/repo/models.py`](../src/progress/integrations/repo/models.py)
 
-Tracked GitHub repository with commit/release checkpoints (spec repo §2).
+Tracked GitHub repository with commit/release checkpoints.
 
 | 列 | ORM 字段 | SQLite 类型 | 可空 | 默认值 | 数据库默认值 | 约束 |
 |---|---|---|---|---|---|---|
@@ -230,9 +230,9 @@ Tracked GitHub repository with commit/release checkpoints (spec repo §2).
 
 模型 `V2exTracker` · [`src/progress/integrations/v2ex/models.py`](../src/progress/integrations/v2ex/models.py)
 
-One row per tracked V2EX source (spec v2ex §5).
+One row per tracked V2EX source.
 
-`source` is the identity key, generalised beyond tabs (`tab:jobs` / `tab:creative` today; `node:<slug>` / `member:<name>` later without a rename). `last_topic_id` is the monotonic dedup water mark: the next run only processes topics whose id is greater (spec v2ex §4). Advanced only after a source's new topics have been classified (processed), covering every new topic — not just the selected top-K — so unselected but interested topics are not re-classified every run.
+`source` is the identity key, generalised beyond tabs (`tab:jobs` / `tab:creative` today; `node:<slug>` / `member:<name>` later without a rename). `last_topic_id` is the monotonic dedup water mark: the next run only processes topics whose id is greater. Advanced only after a source's new topics have been classified (processed), covering every new topic — not just the selected top-K — so unselected but interested topics are not re-classified every run.
 
 | 列 | ORM 字段 | SQLite 类型 | 可空 | 默认值 | 数据库默认值 | 约束 |
 |---|---|---|---|---|---|---|

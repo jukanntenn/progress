@@ -1,4 +1,4 @@
-"""Unit tests for the integration protocol layer (spec 06).
+"""Unit tests for the integration protocol layer.
 
 Verifies the protocol-level fixes:
 - ``ReportSection.payload`` carries structured template data.

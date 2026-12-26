@@ -6,7 +6,7 @@ English | [中文](development.zh.md)
 
 | Tool              | Version | Description                                     | Install                                                                                             |
 | ----------------- | ------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Python            | 3.12+   | Backend language                                | [python.org/downloads](https://www.python.org/downloads/)                                           |
+| Python            | 3.13+   | Backend language                                | [python.org/downloads](https://www.python.org/downloads/)                                           |
 | uv                | 0.9+    | Python package / project manager                | [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/)                        |
 | Node.js           | 22+     | Frontend runtime                                | [nodejs.org](https://nodejs.org/)                                                                   |
 | pnpm              | 11+     | Frontend package manager                        | [pnpm.io/installation](https://pnpm.io/installation/)                                               |
@@ -77,8 +77,8 @@ pnpm typecheck            # tsc --noEmit
 **Backend:**
 
 ```bash
-uv run pytest -v                          # all tests
-uv run pytest tests/test_repo.py -v       # single file
+uv run pytest -v                                        # all tests
+uv run pytest tests/component/test_repo_integration.py -v  # single file
 ```
 
 **Frontend:**
@@ -103,7 +103,7 @@ See [docs/testing.md](testing.md) for test-layer conventions.
 
 Local dev needs **no** `config.toml`. `state_home` is taken from the `PROGRESS_STATE_HOME` env var (set by the VS Code tasks, defaults to `"data"`).
 
-Application config (language, credentials, business tuning) lives in the **database** `config` table — edit it via the web UI (`/config`) or `PUT /api/v1/config/{section}`. A `config.db.toml` seed file next to your config is re-imported on every startup if present.
+Application config (language, credentials, business tuning) lives in the **database** `config` table — edit it via the web UI (`/settings/config`) or `PUT /api/v1/config/{section}`. A `config.db.toml` seed file next to your config is re-imported on every startup if present.
 
 Env-var overrides use the `PROGRESS_` prefix with `__` for nesting:
 
@@ -146,7 +146,7 @@ uv run python scripts/makemessages.py      # extract strings → locales/*.pot +
 uv run python scripts/compile_messages.py  # compile *.po → *.mo
 ```
 
-See [specs/redesign/11-i18n.md](../specs/redesign/11-i18n.md) for details.
+The catalogs live under `src/progress/locales/` plus each integration's own `locales/`.
 
 ## Observability
 

@@ -1,9 +1,8 @@
 """Database initialization, connection management, and config-table CRUD.
 
-Per spec 03:
 - Use tortoise-orm's built-in migrations (per-app ``migrations/`` directories).
 - ``init_db`` initializes the connection and applies migrations.
-- Config table read/write API (spec 02) is implemented here on top of the
+- Config table read/write API is implemented here on top of the
   ``Config`` tortoise model.
 
 Config writes (``set_config``) validate the submitted payload with the
@@ -58,7 +57,7 @@ def _is_environment_db_error(exc: Exception) -> bool:
 async def init_db(state_home: str, *, run_migrations: bool = True) -> None:
     """Initialize the DB connection and apply migrations.
 
-    The DB file lives at ``<state_home>/progress.db`` (spec 02 derived path).
+    The DB file lives at ``<state_home>/progress.db`` (derived path).
     Raises DBUnavailableException when the database cannot be opened at all.
     """
     db_url = build_db_url(state_home)
@@ -87,7 +86,7 @@ async def _apply_migrations(config: dict[str, Any]) -> None:
     the migration system), it is fake-applied (marked as applied without
     running) so subsequent migrations can proceed. All other errors are logged
     and recorded as metrics but never raised - the program degrades, never
-    crashes (spec 03 invariant). The one exception: environment-class DB
+    crashes (invariant). The one exception: environment-class DB
     errors (unwritable/missing file) are re-raised - see
     ``_is_environment_db_error`` for why continuing is not survivable there.
     """

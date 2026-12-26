@@ -1,4 +1,4 @@
-"""Config endpoints (spec 12).
+"""Config endpoints.
 
 Three Web-class concerns surfaced over HTTP:
 
@@ -12,7 +12,7 @@ Three Web-class concerns surfaced over HTTP:
 - ``POST /api/v1/config/reload`` — re-read DB config into ``app.state.cfg``
   so config edits take effect without a restart.
 
-Plaintext round-trip (spec 02 redesign): the DB stores normalized plaintext;
+Plaintext round-trip: the DB stores normalized plaintext;
 ``model_validate`` validates on write; ``model_dump`` re-normalizes on store.
 No sentinel masking anywhere in the chain.
 """
@@ -237,7 +237,7 @@ async def test_notifications(request: Request) -> TestNotificationResponse:
     ``LocaleMiddleware``) and dispatches via the same ``Dispatcher`` the report
     pipeline uses.
     """
-    hub = getattr(request.app.state.ctx, "notifications", None) if hasattr(request.app.state, "ctx") else None
+    hub = request.app.state.ctx.notifications
     if hub is None or not hub.channels:
         return TestNotificationResponse(results=[], summary="no_channels")
     event = TestNotificationEvent()

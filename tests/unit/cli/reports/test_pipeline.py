@@ -1,11 +1,11 @@
-"""Unit tests for the reports pipeline fixes (spec fix-acceptance-run-issues).
+"""Unit tests for the reports pipeline fixes.
 
 Covers:
-- Fix 3: ``collect_outcome`` builds ``repo_statuses`` from
+- ``collect_outcome`` builds ``repo_statuses`` from
   ``section.payload["status"]`` (falling back to ``result.status``), so a
   ``partial`` integration with per-section ``failed``/``success`` statuses is
   not flattened to all-``partial``.
-- Fix 7: ``render_sections`` skips ``status="skipped"`` sections so they do
+- ``render_sections`` skips ``status="skipped"`` sections so they do
   not appear in the aggregated markdown detail (but ``repo_statuses`` still
   includes them for the stats row).
 """

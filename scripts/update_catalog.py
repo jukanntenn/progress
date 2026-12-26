@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Initialize or update a .po catalog from a .pot template (spec 11).
+"""Initialize or update a .po catalog from a .pot template.
 
 Why not ``pybabel update`` / ``pybabel init``?
 -----------------------------------------------
 The CLI infers the locale from the directory name and calls
 ``Locale.parse(name)``, which rejects BCP-47 lowercase names like ``zh-hans``
-(spec 11 mandates lowercase). This helper uses Babel's Python API directly
+(mandates lowercase). This helper uses Babel's Python API directly
 (``read_po``/``write_po``) with ``locale=None`` to sidestep the parse step
 while producing the same .po format.
 

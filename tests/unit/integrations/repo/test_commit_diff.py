@@ -1,4 +1,4 @@
-"""Unit tests for the repo commit diff decision tree (spec repo §5).
+"""Unit tests for the repo commit diff decision tree.
 
 Covers the bad-object handling in ``_incremental_diff``: with full-history
 clones ``old_hash`` is always local, so a missing-object error indicates a

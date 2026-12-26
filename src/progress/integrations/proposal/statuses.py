@@ -1,8 +1,8 @@
-"""Proposal status handling (spec proposal §10).
+"""Proposal status handling.
 
-Twelve normalized statuses (§10.1), a terminal set and a notify set (§10.2),
-per-kind raw → normalized mappings (§10.3), the normalization rule (§10.4),
-the notify filter (§10.5), and the template selector (§10.6).
+Twelve normalized statuses, a terminal set and a notify set, per-kind raw →
+normalized mappings, the normalization rule, the notify filter, and the
+template selector.
 
 Mappings are case- and whitespace-sensitive: the lookup is a literal
 ``dict.get`` on the raw string. Unknown / misspelled statuses normalize to
@@ -93,7 +93,7 @@ _STATUS_MAPS: dict[str, dict[str, str]] = {
 
 
 def normalize(raw_status: str, kind: str) -> str:
-    """Normalize a raw status string per spec proposal §10.4.
+    """Normalize a raw status string.
 
     RFC is special-cased: always normalizes to ``accepted`` (RFC has no status
     field). All other kinds look up the literal raw status in their per-kind
@@ -106,7 +106,7 @@ def normalize(raw_status: str, kind: str) -> str:
 
 
 def should_notify(old_status: str | None, new_status: str) -> bool:
-    """Notify filter (spec proposal §10.5).
+    """Notify filter.
 
     | Scenario | Notify? |
     | new proposal (old None) | yes (even draft) |
@@ -143,7 +143,7 @@ _STATUS_CHANGE_TEMPLATES = {
 
 
 def select_template(old_status: str | None, new_status: str) -> str:
-    """Pick the AI prompt template per spec proposal §10.6.
+    """Pick the AI prompt template.
 
     Independent of :func:`should_notify` — e.g. Draft → Stagnant produces a
     status-change analysis but does NOT send a notification.

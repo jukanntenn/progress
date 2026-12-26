@@ -1,4 +1,4 @@
-"""Feishu webhook channel (spec 10).
+"""Feishu webhook channel.
 
 The ``card_json.j2`` template for each event kind renders the **complete**
 Feishu interactive card as a JSON document (header + elements array, with real
@@ -7,7 +7,7 @@ parses that JSON once (``json.loads``) and POSTs it to the webhook — no
 Pydantic card model and no string-to-single-div flattening in between. The
 template is the single source of truth for the card's structure.
 
-Per spec 10, ``send`` does NOT swallow exceptions — the Dispatcher collects
+``send`` does NOT swallow exceptions — the Dispatcher collects
 failures into ``DispatchOutcome``.
 """
 

@@ -1,4 +1,4 @@
-"""E2E golden path 2: second run with repo increment (spec 15 §2.2.1).
+"""E2E golden path 2: second run with repo increment.
 
 Same cfg as golden path 1, but the second run pushes a new commit to repo only;
 changelog and proposal are no-op. Verifies that repo's report and the no-op

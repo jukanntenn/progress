@@ -57,8 +57,8 @@ export function parseServerErrors(detail: string): {
 }
 
 /**
- * Unwrap the backend error envelope ("{error: {code, message, details}}",
- * spec 12) plus the raw network Error into the human-readable detail string.
+ * Unwrap the backend error envelope ("{error: {code, message, details}}")
+ * plus the raw network Error into the human-readable detail string.
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function extractServerDetail(e: unknown): string | null {

@@ -1,4 +1,4 @@
-"""Unit tests for ``RunOutcome`` (spec 05/10)."""
+"""Unit tests for ``RunOutcome``."""
 
 from __future__ import annotations
 

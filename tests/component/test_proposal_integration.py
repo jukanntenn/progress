@@ -1,4 +1,4 @@
-"""Component tests for the proposal integration tracker (spec proposal §5-8, 11-12, 15).
+"""Component tests for the proposal integration tracker.
 
 Covers the main flow:
 - setup (no/with token)
@@ -364,7 +364,7 @@ class TestIncrementalRun:
         git_helper,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Spec proposal §11 — snapshot vs notify separation."""
+        """Snapshot vs notify separation."""
         repo = git_helper.make_repo(
             workspace,
             "eips_snap",

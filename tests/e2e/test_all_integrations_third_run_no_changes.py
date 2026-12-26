@@ -1,4 +1,4 @@
-"""E2E golden path 3: third run with changelog increment (spec 15 §2.2.1).
+"""E2E golden path 3: third run with changelog increment.
 
 Same cfg, but the second run adds versions to the changelog only; repo and
 proposal are no-op (idempotent). Verifies changelog's increment is reflected

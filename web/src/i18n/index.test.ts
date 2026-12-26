@@ -19,7 +19,7 @@ describe('locale catalogs', () => {
     expect(Object.keys(en).length).toBeGreaterThan(0)
   })
 
-  it('zh-hans.json is non-empty (T11 regression guard)', () => {
+  it('zh-hans.json is non-empty', () => {
     expect(Object.keys(zhHans).length).toBeGreaterThan(0)
   })
 })

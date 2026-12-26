@@ -22,7 +22,7 @@ class Migration(migrations.Migration):
                 "table": "v2ex_trackers",
                 "app": "v2ex",
                 "pk_attr": "id",
-                "table_description": "One row per tracked V2EX source (spec v2ex §5).",
+                "table_description": "One row per tracked V2EX source.",
             },
             bases=["BaseModel"],
         ),

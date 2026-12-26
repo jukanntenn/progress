@@ -1,4 +1,4 @@
-"""Business metrics helpers (spec 04).
+"""Business metrics helpers.
 
 ``observe_span`` wraps a block in an OTel span and records a duration
 histogram and a failure counter under the same name;

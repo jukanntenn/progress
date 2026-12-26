@@ -1,6 +1,6 @@
-"""Root conftest — shared across all four test layers (spec 15 §2.4.1).
+"""Root conftest — shared across all four test layers.
 
-Responsibilities (spec 15 §2.4.1):
+Responsibilities:
 - uvloop policy (works around aiosqlite hanging on the default asyncio loop).
 - Shared fixtures used by both ``tests/`` and ``e2e/``: ``tmp_state_home`` /
   ``workspace`` / ``git_helper`` / ``patch_clone_local`` / ``core_cfg`` /
@@ -11,7 +11,7 @@ Responsibilities (spec 15 §2.4.1):
 - autouse ``_disable_real_model_requests`` — set pydantic-ai's
   ``ALLOW_MODEL_REQUESTS=False`` so a stray un-mocked agent can never make a real
   LLM call. Tests opt into a mock explicitly via ``agent.override(model=...)``.
-- ``pytest_collection_modifyitems`` — auto-tag tests by directory (spec 15 §1.3),
+- ``pytest_collection_modifyitems`` — auto-tag tests by directory,
   so case files never need a hand-written ``@pytest.mark.xxx``.
 """
 
@@ -38,7 +38,7 @@ asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())  # ty: ignore[deprecated
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Auto-add layer markers by test file path (spec 15 §1.3)."""
+    """Auto-add layer markers by test file path."""
     for item in items:
         path = str(item.fspath)
         if "/tests/e2e/" in path or path.startswith("tests/e2e/"):
@@ -51,7 +51,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 @pytest.fixture(autouse=True)
 def _stub_observability(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Stub the telemetry backends to no-ops (spec 15 §2.4.1).
+    """Stub the telemetry backends to no-ops.
 
     The telemetry rows and the webserver row bind the backend functions
     into their own module namespaces through
@@ -78,7 +78,7 @@ def _stub_observability(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def _disable_real_model_requests(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Globally forbid real LLM calls (spec 15 §2.4.1).
+    """Globally forbid real LLM calls.
 
     Sets pydantic-ai's ``ALLOW_MODEL_REQUESTS=False``; a real ``Model.run`` would
     raise ``RuntimeError``. Tests opt into a fake model explicitly via
@@ -118,7 +118,7 @@ def core_cfg(tmp_state_home: str) -> CoreConfig:
 
 @pytest.fixture
 def test_cfg(tmp_state_home: str) -> CoreConfig:
-    """Alias of core_cfg named per spec 15 §2.4.1 (e2e cases reference ``test_cfg``)."""
+    """Alias of ``core_cfg`` (e2e cases reference ``test_cfg``)."""
     return CoreConfig(state_home=tmp_state_home)
 
 
@@ -250,7 +250,7 @@ class _GitHelper:
 def git_helper() -> Any:
     """Expose git subprocess helpers for tests that build real local repos.
 
-    Real git is used (spec 15) so the tests exercise the same code path as
+    Real git is used so the tests exercise the same code path as
     production; only the remote URL is replaced with a local file:// path.
     """
     return _GitHelper()
@@ -260,7 +260,7 @@ def git_helper() -> Any:
 def patch_clone_local() -> Any:
     """Return a callable that patches the repo tracker's bound ``clone_or_fetch``.
 
-    Spec 15: tests use a real local git subprocess (not a mock) and only replace
+    Tests use a real local git subprocess (not a mock) and only replace
     the remote URL with a local file:// path. ``clone_or_fetch`` is imported by
     name into ``progress.integrations.repo.tracker`` (from
     ``progress.integrations.repo.commit``), so patching the tracker module's

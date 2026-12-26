@@ -2,23 +2,13 @@
 
 English | [中文](proposal_tracking.zh.md)
 
-Progress can track proposal repositories such as EIPs, Rust RFCs, PEPs, and Django DEPs. It parses proposal metadata, detects lifecycle events from git history, stores events in the database, and sends notifications for high-priority events.
+Progress can track proposal repositories such as EIPs, Rust RFCs, PEPs, and Django DEPs. It parses proposal metadata, reconciles proposal states from git history, persists `Proposal` and tracker-state rows in the database, and sends notifications for the notify-worthy statuses.
 
-## Event Types
+## Statuses
 
-- `created`: A new proposal file was added.
-- `status_changed`: The proposal status changed but does not match a more specific category.
-- `accepted`: The status indicates acceptance/finalization.
-- `rejected`: The status indicates rejection.
-- `withdrawn`: The status indicates withdrawal/abandonment, or a draft proposal file was deleted.
-- `postponed`: The status indicates postponement/deferment.
-- `content_modified`: The proposal file changed without a detected status change.
-- `resurrected`: The status indicates resurrection.
-- `superseded`: The status indicates supersession.
+Proposal states normalize to twelve statuses (`src/progress/integrations/proposal/statuses.py`): `draft`, `review`, `accepted`, `final`, `active`, `stagnant`, `deferred`, `withdrawn`, `rejected`, `superseded`, `moved`, `unknown`. Each tracker kind (EIP, ERC, PEP, RFC, DEP) maps its source statuses onto this set.
 
-High-priority events that trigger notifications by default:
-
-- `created`, `accepted`, `rejected`, `withdrawn`
+`NOTIFY_STATUSES` — `final`, `active`, `accepted`, `withdrawn`, `rejected` — trigger notifications by default; every other state change is recorded without notifying.
 
 ## Troubleshooting
 

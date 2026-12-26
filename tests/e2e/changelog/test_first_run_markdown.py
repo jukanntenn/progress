@@ -1,4 +1,4 @@
-"""E2E: changelog integration first-run markdown (spec 15 §2.6).
+"""E2E: changelog integration first-run markdown.
 
 First run with the ``markdown_heading`` parser reports only the single newest
 version and advances the watermark to it. Verifies the markdown path + the

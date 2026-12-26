@@ -1,4 +1,4 @@
-"""API tests for the RSS feed endpoint (spec 12, 15)."""
+"""API tests for the RSS feed endpoint."""
 
 from __future__ import annotations
 
