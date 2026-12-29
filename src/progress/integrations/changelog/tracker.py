@@ -29,7 +29,7 @@ from progress.cli.notifications.events import ChangelogEvent, NotificationEvent
 from progress.cli.reports.prompts import render_prompt
 from progress.config.root import AnalysisConfig, CoreConfig
 from progress.db import get_config
-from progress.errors import ExternalServiceException, ProgressException
+from progress.errors import ChangelogParseException, ExternalServiceException, ProgressException
 from progress.integrations.base import (
     Components,
     ReportSection,
@@ -134,6 +134,12 @@ class UniversalChangelogParser:
                         "progress.changelog.strategy_failed",
                         attributes={"strategy": "learned_rule", "reason": "no_versions_matched"},
                     )
+                except ChangelogParseException as e:
+                    span.add_event("learned_rule_failed", {"reason": str(e)[:200]})
+                    record_business_event(
+                        "progress.changelog.strategy_failed",
+                        attributes={"strategy": "learned_rule", "reason": "no_versions_matched"},
+                    )
                 except Exception as e:
                     span.add_event("learned_rule_failed", {"reason": str(e)[:200]})
                     report_severe(e)
@@ -173,6 +179,12 @@ class UniversalChangelogParser:
                         "progress.changelog.strategy_failed",
                         attributes={"strategy": strategy_name, "reason": "no_match"},
                     )
+                except ChangelogParseException as e:
+                    span.add_event("strategy_no_match", {"strategy": strategy_name, "error": str(e)[:200]})
+                    record_business_event(
+                        "progress.changelog.strategy_failed",
+                        attributes={"strategy": strategy_name, "reason": "no_match"},
+                    )
                 except Exception as e:
                     span.add_event("strategy_error", {"strategy": strategy_name, "error": str(e)[:200]})
                     report_severe(e)
@@ -206,6 +218,8 @@ class UniversalChangelogParser:
                             attributes={"path": "ai_learned_rule", "url": url},
                         )
                         return versions
+                except ChangelogParseException as e:
+                    span.add_event("ai_rule_apply_failed", {"error": str(e)[:200]})
                 except Exception as e:
                     span.add_event("ai_rule_apply_failed", {"error": str(e)[:200]})
                     report_severe(e)

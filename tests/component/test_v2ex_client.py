@@ -98,9 +98,27 @@ class TestErrorHandling:
 
         httpserver.expect_request("/").respond_with_handler(_handler)
         _fast_retry(monkeypatch)
-        with pytest.raises(ProgressException):
+        with pytest.raises(ProgressException) as caught:
             await _client(session, httpserver).fetch_tab("jobs")
         assert calls["n"] == 1  # 403 not retried
+        assert str(caught.value) == "v2ex fetch tab jobs failed: HTTP 403"
+
+    async def test_403_served_by_a_cloudflare_challenge_names_it(
+        self,
+        session: aiohttp.ClientSession,
+        httpserver: HTTPServer,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        httpserver.expect_request("/").respond_with_data(
+            "<!DOCTYPE html><html><head><title>Just a moment...</title></head></html>",
+            status=403,
+            content_type="text/html; charset=UTF-8",
+            headers={"Cf-Mitigated": "challenge", "Server": "cloudflare"},
+        )
+        _fast_retry(monkeypatch)
+        with pytest.raises(ProgressException) as caught:
+            await _client(session, httpserver).fetch_tab("jobs")
+        assert str(caught.value) == "v2ex fetch tab jobs failed: HTTP 403 (cloudflare challenge)"
 
     async def test_503_retried_then_raises(
         self,
