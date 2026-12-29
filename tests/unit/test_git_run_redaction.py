@@ -9,7 +9,7 @@ import unittest.mock
 
 import pytest
 
-from progress.cli.git.local import CommandException, _run_git, clone
+from progress.cli.git.local import CommandException, _run_git, _subprocess_env, clone
 
 AUTHENTICATED_URL = "https://x-access-token:ghp_TOPSECRET@github.com/acme/app.git"
 CLEAN_URL = "https://github.com/acme/app.git"
@@ -69,3 +69,31 @@ async def test_clone_log_line_does_not_carry_the_url(tmp_path, caplog: pytest.Lo
     assert f"git clone -> {tmp_path / 'repo'}" in caplog.text
     assert AUTHENTICATED_URL not in caplog.text
     assert "ghp_TOPSECRET" not in caplog.text
+
+
+def test_subprocess_environment_is_not_a_frame_local(monkeypatch) -> None:
+    """PROGRESS-7: ``CommandException`` is captured to Bugsink with the locals
+    of ``_run_git``, and its ``env`` local — the whole process environment
+    plus the proxy — carried the OTLP bearer token along."""
+    monkeypatch.setattr("progress.cli.git.local._GIT_PROXY", "http://192.168.5.101:7890")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=Bearer%20secret")
+
+    env = _subprocess_env()
+    assert env is not None
+    assert env["HTTPS_PROXY"] == "http://192.168.5.101:7890"
+    assert env["HTTP_PROXY"] == "http://192.168.5.101:7890"
+    assert env["OTEL_EXPORTER_OTLP_HEADERS"] == "Authorization=Bearer%20secret"
+
+    monkeypatch.setattr("progress.cli.git.local._GIT_PROXY", None)
+    assert _subprocess_env() is None
+
+
+async def test_failure_traceback_carries_no_environment() -> None:
+    with _git(_Process()), pytest.raises(CommandException) as caught:
+        await _run_git(["fetch"], timeout=5)
+
+    frame = caught.value.__traceback__
+    while frame is not None and frame.tb_frame.f_code.co_name != "_run_git":
+        frame = frame.tb_next
+    assert frame is not None
+    assert "env" not in frame.tb_frame.f_locals

@@ -43,6 +43,19 @@ def set_git_proxy(proxy: str | None) -> None:
     _GIT_PROXY = proxy or None
 
 
+def _subprocess_env() -> dict[str, str] | None:
+    """The environment of a git subprocess, or ``None`` to inherit the process one.
+
+    Built at the call rather than kept in a local of :func:`_run_git`: a
+    ``CommandException`` raised there is captured to Bugsink with the frame's
+    locals, and the process environment carries the OTLP and Bugsink
+    credentials.
+    """
+    if not _GIT_PROXY:
+        return None
+    return {**os.environ, "HTTPS_PROXY": _GIT_PROXY, "HTTP_PROXY": _GIT_PROXY}
+
+
 async def _run_git(
     args: list[str],
     *,
@@ -62,9 +75,6 @@ async def _run_git(
         raise CommandException(f"git binary not found on PATH ({GIT_BINARY!r})")
 
     cmd = [binary, *args]
-    env: dict[str, str] | None = None
-    if _GIT_PROXY:
-        env = {**os.environ, "HTTPS_PROXY": _GIT_PROXY, "HTTP_PROXY": _GIT_PROXY}
     cmd_name = args[0] if args else "git"
     async with observe_span(
         "progress.git.op",
@@ -74,7 +84,7 @@ async def _run_git(
             proc = await asyncio.create_subprocess_exec(
                 *cmd,
                 cwd=str(cwd) if cwd is not None else None,
-                env=env,
+                env=_subprocess_env(),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
