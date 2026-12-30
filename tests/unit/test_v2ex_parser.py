@@ -1,127 +1,142 @@
-"""Unit tests for the V2EX HTML parser.
+"""Unit tests for the V2EX API list parser.
 
-Pure-function: ``parse_tab_page`` turns a tab page into ``RawTopic`` records.
-Uses the sanitized real V2EX jobs fixture for selector realism, plus a crafted
-synthetic cell for the 0-reply / missing-field edges (the captured fixtures
-happen to contain no 0-reply topic).
+Pure-function: ``parse_topic_list`` turns a topic-list response into ``RawTopic``
+records. Uses a sanitized capture of the real ``jobs`` node response for field
+realism, plus crafted items for the deleted / malformed edges.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
+import json
 from pathlib import Path
+from typing import Any
 
-from progress.integrations.v2ex.parser import parse_tab_page
+from progress.integrations.v2ex.parser import html_to_markdown, parse_topic_list
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "v2ex"
 
 
-def _jobs_html() -> str:
-    return (FIXTURES / "jobs.html").read_text(encoding="utf-8")
+def _jobs_items() -> list[dict[str, Any]]:
+    return json.loads((FIXTURES / "topics_jobs.json").read_text(encoding="utf-8"))
 
 
 class TestRealFixture:
-    def test_parses_fifty_topics(self) -> None:
-        topics = parse_tab_page(_jobs_html(), source="tab:jobs")
-        assert len(topics) == 50
+    def test_parses_ten_topics(self) -> None:
+        topics = parse_topic_list(_jobs_items(), source="tab:jobs")
+        assert len(topics) == 10
 
     def test_first_topic_fields(self) -> None:
-        topics = parse_tab_page(_jobs_html(), source="tab:jobs")
-        first = topics[0]
+        first = parse_topic_list(_jobs_items(), source="tab:jobs")[0]
         assert first.source == "tab:jobs"
-        assert first.topic_id > 0
-        assert first.title  # non-empty, decoded plain text
-        assert first.node_slug == "career"
-        assert first.node_name == "职场话题"
-        assert first.author.startswith("user_")  # sanitized
-        assert first.replies >= 0
-        assert first.url == f"https://www.v2ex.com/t/{first.topic_id}"
-        assert first.created_at.tzinfo is not None  # aware
+        assert first.topic_id == 1268557
+        assert first.title == "产品数据分析师 远程"
+        assert first.node_slug == "jobs"
+        assert first.node_name == "酷工作"
+        assert first.author.startswith("user_")
+        assert first.replies == 1
+        assert first.last_replier.startswith("user_")
+        assert first.url == "https://www.v2ex.com/t/1268557"
+        assert first.body_html.startswith("<p>岗位职责</p>")
+        assert first.created_at == datetime(2026, 12, 29, 9, 53, 15, tzinfo=UTC)
 
     def test_timestamps_are_utc_aware(self) -> None:
-        topics = parse_tab_page(_jobs_html(), source="tab:jobs")
-        for t in topics:
+        for t in parse_topic_list(_jobs_items(), source="tab:jobs"):
             assert t.created_at.tzinfo == UTC
 
-    def test_html_entities_decoded(self) -> None:
-        # the captured fixture contains titles with full-width quotes / ampersands;
-        # parser must yield plain text, never raw HTML entities or tags.
-        topics = parse_tab_page(_jobs_html(), source="tab:jobs")
-        for t in topics:
-            assert "&amp;" not in t.title
-            assert "&quot;" not in t.title
-            assert "<" not in t.title
+    def test_zero_reply_has_empty_last_replier(self) -> None:
+        topics = parse_topic_list(_jobs_items(), source="tab:jobs")
+        assert [t.last_replier for t in topics if t.replies == 0] == [""] * 6
+        assert all(t.last_replier.startswith("user_") for t in topics if t.replies > 0)
 
-    def test_last_replier_present_when_replies(self) -> None:
-        topics = parse_tab_page(_jobs_html(), source="tab:jobs")
-        replied = [t for t in topics if t.replies > 0]
-        assert replied, "fixture expected to contain replied topics"
-        for t in replied:
-            assert t.last_replier.startswith("user_")
+    def test_body_converts_to_the_same_markdown_as_the_topic_page(self) -> None:
+        topics = parse_topic_list(_jobs_items(), source="tab:jobs")
+        markdown = html_to_markdown(topics[0].body_html)
+        assert markdown.startswith("岗位职责\n\n1. 与产品")
+        assert "<p>" not in markdown
 
 
-SYNTHETIC_PAGE = """\
-<html><body>
-<div class="cell item">
-  <table><tr>
-    <td><span class="item_title"><a href="/t/1000001#reply0" class="topic-link" id="topic-link-1000001">零回复的帖子</a></span>
-      <span class="topic_info"><a class="node" href="/go/jobs">酷工作</a> •
-      <strong><a href="/member/user_010">user_010</a></strong> •
-      <span title="2026-08-12 09:00:00 +08:00">刚刚</span></span></td>
-  </tr></table>
-</div>
-<div class="cell item">
-  <table><tr>
-    <td><span class="item_title"><a href="/t/1000002#reply3" class="topic-link" id="topic-link-1000002">有回复的帖子</a></span>
-      <span class="topic_info"><a class="node" href="/go/career">职场话题</a> •
-      <strong><a href="/member/user_011">user_011</a></strong> •
-      <span title="2026-08-12 09:05:00 +08:00">5 分钟前</span> •
-      最后回复来自 <strong><a href="/member/user_012">user_012</a></strong></span></td>
-    <td><a href="/t/1000002#reply3" class="count_livid">3</a></td>
-  </tr></table>
-</div>
-</body></html>
-"""
+SYNTHETIC_ITEMS = [
+    {
+        "id": 1000001,
+        "title": "零回复的帖子",
+        "content_rendered": "",
+        "replies": 0,
+        "created": 1786000000,
+        "node": {"name": "jobs", "title": "酷工作"},
+        "member": {"username": "user_010"},
+        "deleted": 0,
+    },
+    {
+        "id": "1000002",
+        "title": "  有回复的帖子  ",
+        "content_rendered": "<p>body</p>",
+        "replies": "3",
+        "created": 1786000300,
+        "last_reply_by": "user_012",
+        "node": {"name": "career", "title": "职场话题"},
+        "member": {"username": "user_011"},
+        "deleted": 0,
+    },
+    {
+        "id": 1000003,
+        "title": "已删除",
+        "content_rendered": "<p>x</p>",
+        "replies": 0,
+        "created": 1786000300,
+        "node": {},
+        "member": {},
+        "deleted": 1,
+    },
+]
 
 
 class TestSyntheticEdges:
-    def test_zero_reply_has_empty_last_replier(self) -> None:
-        topics = parse_tab_page(SYNTHETIC_PAGE, source="tab:jobs")
-        zero = next(t for t in topics if t.topic_id == 1000001)
+    def test_numeric_fields_accept_strings_and_strip_text(self) -> None:
+        topics = parse_topic_list(SYNTHETIC_ITEMS, source="tab:jobs")
+        assert [t.topic_id for t in topics] == [1000001, 1000002]
+        replied = topics[1]
+        assert replied.title == "有回复的帖子"
+        assert replied.replies == 3
+        assert replied.last_replier == "user_012"
+        assert replied.body_html == "<p>body</p>"
+
+    def test_deleted_topics_are_dropped(self) -> None:
+        assert len(parse_topic_list(SYNTHETIC_ITEMS, source="tab:jobs")) == 2
+
+    def test_zero_reply_has_empty_last_replier_and_body(self) -> None:
+        zero = parse_topic_list(SYNTHETIC_ITEMS, source="tab:jobs")[0]
         assert zero.replies == 0
         assert zero.last_replier == ""
         assert zero.author == "user_010"
-
-    def test_replied_topic_parses_last_replier(self) -> None:
-        topics = parse_tab_page(SYNTHETIC_PAGE, source="tab:jobs")
-        replied = next(t for t in topics if t.topic_id == 1000002)
-        assert replied.replies == 3
-        assert replied.last_replier == "user_012"
+        assert zero.body_html == ""
 
     def test_custom_base_url_used_in_url(self) -> None:
-        topics = parse_tab_page(SYNTHETIC_PAGE, source="tab:jobs", base_url="http://httpserver:1234")
+        topics = parse_topic_list(SYNTHETIC_ITEMS, source="tab:jobs", base_url="http://httpserver:1234")
         assert topics[0].url == "http://httpserver:1234/t/1000001"
 
-    def test_empty_page_returns_empty(self) -> None:
-        assert parse_tab_page("<html></html>", source="tab:jobs") == []
+    def test_empty_list_returns_empty(self) -> None:
+        assert parse_topic_list([], source="tab:jobs") == []
 
-    def test_cell_without_topic_id_is_skipped(self) -> None:
-        page = (
-            '<html><body><div class="cell item">'
-            '<span class="item_title"><a href="/t/abc">no id</a></span>'
-            "</div></body></html>"
-        )
-        assert parse_tab_page(page, source="tab:jobs") == []
+    def test_item_without_topic_id_or_title_is_skipped(self) -> None:
+        items = [
+            {"id": "abc", "title": "no id"},
+            {"id": 55, "title": "  "},
+            {"title": "no id either"},
+            "not an object",
+            None,
+        ]
+        assert parse_topic_list(items, source="tab:jobs") == []
+
+    def test_missing_node_member_and_fields_default_to_empty(self) -> None:
+        topics = parse_topic_list([{"id": 7, "title": "bare"}], source="tab:jobs")
+        assert topics[0].node_slug == ""
+        assert topics[0].node_name == ""
+        assert topics[0].author == ""
+        assert topics[0].replies == 0
+        assert topics[0].body_html == ""
 
     def test_timestamp_parse_failure_falls_back_to_now(self) -> None:
-        page = (
-            '<html><body><div class="cell item">'
-            '<span class="item_title"><a href="/t/55#reply1" id="topic-link-55" class="topic-link">t</a></span>'
-            '<span class="topic_info"><span title="not-a-date">x</span></span>'
-            "</div></body></html>"
-        )
-        topics = parse_tab_page(page, source="tab:jobs")
-        assert len(topics) == 1
+        topics = parse_topic_list([{"id": 55, "title": "t", "created": "not-a-timestamp"}], source="tab:jobs")
         assert topics[0].created_at.tzinfo == UTC
-        # fallback "now" is very recent
         assert (datetime.now(UTC) - topics[0].created_at).total_seconds() < 5

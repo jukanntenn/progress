@@ -9,11 +9,13 @@ The tracker owns the five lifecycle hooks.
   unlike feed (where AI is an accessory) an unconfigured AI disables the
   integration rather than running noisy partials.
 - :meth:`sync` reconciles :class:`V2exTracker` rows with the configured
-  ``tabs`` (config-driven, like changelog).
-- :meth:`run` scrapes each tab (HTML), dedups new topics by monotonic topic id,
-  classifies the union in one AI call, picks a global top-K, fetches only those
-  bodies, summarizes them in one AI call, and emits one ``ReportSection`` per
-  tab that has selected posts.
+  ``tabs`` (config-driven, like changelog); the retired multi-node tabs have
+  no API and get no row.
+- :meth:`run` reads each tab's topic list from the API (one request per tab,
+  every body included), dedups new topics by monotonic topic id, classifies
+  the union in one AI call, picks a global top-K, summarizes the selected
+  bodies in one AI call, and emits one ``ReportSection`` per tab that has
+  selected posts.
 - :meth:`build_notification` authors one aggregated ``v2ex``
   :class:`NotificationEvent` from the pipeline's :class:`IntegrationReport`.
 - :meth:`teardown` drops references (the shared session is owned by the
@@ -26,9 +28,7 @@ deterministic and never reads content semantically.
 
 from __future__ import annotations
 
-import asyncio
 import logging
-import random
 from typing import TYPE_CHECKING, Any, TypeVar
 
 import aiohttp
@@ -48,12 +48,8 @@ from progress.integrations.base import (
     strip_unknown_config_keys,
 )
 from progress.integrations.registry import register
-from progress.integrations.v2ex.client import (
-    V2EX_REQUEST_MAX_DELAY,
-    V2EX_REQUEST_MIN_DELAY,
-    V2exClient,
-)
-from progress.integrations.v2ex.config import V2exIntegrationConfig, tab_display
+from progress.integrations.v2ex.client import V2exClient
+from progress.integrations.v2ex.config import V2exIntegrationConfig, retired_tabs, served_tabs, tab_display, tab_url
 from progress.integrations.v2ex.fetcher import (
     ClassifiedPost,
     filter_new_topics,
@@ -63,7 +59,7 @@ from progress.integrations.v2ex.fetcher import (
     v2ex_content_limit,
 )
 from progress.integrations.v2ex.models import V2exTracker
-from progress.integrations.v2ex.parser import RawTopic, html_to_markdown, parse_tab_page
+from progress.integrations.v2ex.parser import RawTopic, html_to_markdown, parse_topic_list
 from progress.observability import observe_span, record_business_event, report_severe
 from progress.utils.markdown import downgrade_headings
 from progress.utils.timezone import now_utc
@@ -117,7 +113,7 @@ class V2exSummaryResult(BaseModel):
 
 @register("v2ex")
 class V2exIntegration:
-    """Track V2EX tabs: scrape → AI interest-filter → summarize → report."""
+    """Track V2EX sources: topic lists from the API → AI interest-filter → summarize → report."""
 
     name = "v2ex"
     config_schema = V2exIntegrationConfig
@@ -154,19 +150,23 @@ class V2exIntegration:
             return
         proxy = (self._cfg.github.proxy if self._cfg else None) or None
         self._client = V2exClient(ctx.session, base_url, proxy)
+        retired = retired_tabs(self._plugin_cfg.tabs)
+        if retired:
+            logger.warning("v2ex tabs without an API, skipped: %s", ", ".join(retired))
         logger.info(
             "v2ex integration enabled: tabs=%s base_url=%s proxy=%s",
-            self._plugin_cfg.tabs,
+            served_tabs(self._plugin_cfg.tabs),
             base_url,
             "on" if proxy else "off",
         )
 
     async def sync(self) -> SyncResult:
         result = SyncResult()
-        desired = {source_key(tab) for tab in self._plugin_cfg.tabs}
+        tabs = served_tabs(self._plugin_cfg.tabs)
+        desired = {source_key(tab) for tab in tabs}
         existing = {row.source: row async for row in V2exTracker.all()}
 
-        for tab in self._plugin_cfg.tabs:
+        for tab in tabs:
             src = source_key(tab)
             if src not in existing:
                 await V2exTracker.create(source=src)
@@ -185,7 +185,7 @@ class V2exIntegration:
         return result
 
     async def run(self, *, concurrency: int = 1) -> RunResult:
-        del concurrency  # v2ex scrapes serially with jitter; concurrency is intentionally ignored
+        del concurrency  # v2ex makes one request per tab; concurrency is intentionally ignored
         result = RunResult(name="v2ex")
         client = self._client
         if client is None:
@@ -195,10 +195,10 @@ class V2exIntegration:
         base_url = self._plugin_cfg.base_url
 
         new_by_source: dict[str, list[RawTopic]] = {}
-        for tab in self._plugin_cfg.tabs:
+        for tab in served_tabs(self._plugin_cfg.tabs):
             src = source_key(tab)
             try:
-                html = await client.fetch_tab(tab)
+                items = await client.fetch_tab(tab)
             except (ExternalServiceException, ProgressException) as e:
                 report_severe(e)
                 if self._is_forbidden(e):
@@ -207,7 +207,7 @@ class V2exIntegration:
                     logger.warning("v2ex fetch failed for tab %s: %s", tab, e)
                 result.errors.append(e)
                 continue
-            topics = parse_tab_page(html, source=src, base_url=base_url)
+            topics = parse_topic_list(items, source=src, base_url=base_url)
             water_mark = await self._load_water_mark(src)
             new_by_source[src] = filter_new_topics(topics, last_topic_id=water_mark)
             logger.info(
@@ -263,35 +263,24 @@ class V2exIntegration:
             self._plugin_cfg.max_summaries,
         )
         bodies: dict[int, str] = {}
-        if winners:
-            logger.info("v2ex: fetching %d topic body(ies) serially with jitter", len(winners))
         content_limit = v2ex_content_limit(self._plugin_cfg.max_summaries)
         for winner in winners:
-            await asyncio.sleep(random.uniform(V2EX_REQUEST_MIN_DELAY, V2EX_REQUEST_MAX_DELAY))
-            try:
-                raw = await client.fetch_topic_body(winner.topic.topic_id)
-            except (ExternalServiceException, ProgressException) as e:
-                result.errors.append(e)
-                logger.warning("v2ex: body fetch failed for topic %d: %s", winner.topic.topic_id, e)
-                report_severe(e)
-                continue
-            markdown = html_to_markdown(raw)
+            markdown = html_to_markdown(winner.topic.body_html)
             winner.content = markdown[:content_limit]
             winner.content_truncated = len(markdown) > content_limit
             bodies[winner.topic.topic_id] = winner.content
-            logger.info("v2ex: fetched topic body %d (%d chars markdown)", winner.topic.topic_id, len(markdown))
+            logger.debug("v2ex: topic body %d (%d chars markdown)", winner.topic.topic_id, len(markdown))
 
-        summarize_input = [w for w in winners if w.topic.topic_id in bodies]
-        if summarize_input:
-            logger.info("v2ex: summarizing %d topic body(ies)", len(summarize_input))
-        takeaways = await self._summarize(summarize_input, bodies, analysis)
+        if winners:
+            logger.info("v2ex: summarizing %d topic body(ies)", len(winners))
+        takeaways = await self._summarize(winners, bodies, analysis)
         for winner in winners:
             winner.takeaway = takeaways.get(winner.topic.topic_id) or winner.reason
 
         winners_by_source: dict[str, list[ClassifiedPost]] = {}
         for winner in winners:
             winners_by_source.setdefault(winner.topic.source, []).append(winner)
-        for tab in self._plugin_cfg.tabs:
+        for tab in served_tabs(self._plugin_cfg.tabs):
             src = source_key(tab)
             section_winners = winners_by_source.get(src, [])
             if not section_winners:
@@ -532,7 +521,7 @@ class V2exIntegration:
                 "tab": tab,
                 "tab_title": display,
                 "tab_icon": icon,
-                "tab_url": f"{self._plugin_cfg.base_url}/?tab={tab}",
+                "tab_url": tab_url(self._plugin_cfg.base_url, tab),
                 "scanned": len(new_topics),
                 "posts": posts_payload,
             },

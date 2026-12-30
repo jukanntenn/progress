@@ -1,6 +1,14 @@
-"""Async HTTP client for V2EX.
+"""Async HTTP client for the V2EX API.
 
-Native aiohttp on the shared ``ClientSession`` owned by the lifespan.
+Native aiohttp on the shared ``ClientSession`` owned by the lifespan, one
+request per configured source: ``hot`` → ``/api/topics/hot.json``, ``all`` →
+``/api/topics/latest.json``, any other id → ``/api/topics/show.json?node_name=``
+(the ten most recently created topics of that node). Every item carries its
+rendered body, so no per-topic request is made. The HTML pages sit behind a
+Cloudflare managed challenge that this client cannot pass; the JSON API is the
+route RSSHub's v2ex feeds take, and v2ex serves it CDN-cached (120 s) under a
+limit of 600 requests per hour per IP.
+
 Two deliberate deviations from the changelog HTTP template, both flagged with
 inline comments:
 
@@ -9,25 +17,26 @@ inline comments:
   ``ProxiedGitHubAPI``). V2EX must likewise pass ``proxy=`` on each
   ``session.get`` so a user behind a proxy can still reach the site, reusing the
   project's single ``cfg.github.proxy`` setting (no new config field).
-- **Real browser User-Agent.** changelog identifies as ``"progress"``; V2EX runs
-  aggressive anti-bot, and honestly identifying as a bot on a public-content
+- **Real browser User-Agent.** changelog identifies as ``"progress"``; V2EX
+  runs aggressive anti-bot, and honestly identifying as a bot on a public-content
   scrape invites blocking faster. RSSHub's v2ex route sets no custom UA either.
 
 Retry policy: transient ``429``/``503`` + network/timeout errors
 retry via :func:`progress.utils.http.retry_async` (pure exponential jitter,
 aligned with changelog). ``403`` and other 4xx raise a NON-retried
 ``ProgressException`` — 403 is a rate-control/ban signal and retrying it only
-worsens the ban. The two-type split (``ExternalServiceException`` retried vs
-``ProgressException`` not) mirrors changelog's ``_fetch_text``.
+worsens the ban; a Cloudflare challenge and the API's own error message are
+quoted in the exception. The two-type split (``ExternalServiceException``
+retried vs ``ProgressException`` not) mirrors changelog's ``_fetch_text``.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+from typing import Any
 
 import aiohttp
-import lxml.html
 
 from progress.errors import ExternalServiceException, ProgressException
 from progress.utils.http import retry_async
@@ -38,11 +47,10 @@ V2EX_TIMEOUT: int = 30
 V2EX_USER_AGENT: str = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
-V2EX_REQUEST_MIN_DELAY: float = 3.0
-V2EX_REQUEST_MAX_DELAY: float = 8.0
 
 _HEADERS = {
     "User-Agent": V2EX_USER_AGENT,
+    "Accept": "application/json",
     "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
 }
 
@@ -50,41 +58,48 @@ _RETRY_STATUSES: frozenset[int] = frozenset({429, 503})
 
 
 class V2exClient:
-    """Fetch V2EX tab pages + topic bodies over the shared aiohttp session."""
+    """Fetch V2EX topic lists over the shared aiohttp session."""
 
     def __init__(self, session: aiohttp.ClientSession, base_url: str, proxy: str | None) -> None:
         self._session = session
         self._base_url = base_url.rstrip("/")
         self._proxy = proxy
 
-    async def fetch_tab(self, tab: str) -> str:
-        """GET ``{base_url}/?tab={tab}`` → tab page HTML."""
-        return await self._get(f"{self._base_url}/?tab={tab}", what=f"tab {tab}")
+    async def fetch_tab(self, tab: str) -> list[dict[str, Any]]:
+        """Fetch one source's topic list as the API returns it (JSON items)."""
+        path, params = _listing(tab)
+        return await self._get_json(path, params, what=f"tab {tab}")
 
-    async def fetch_topic_body(self, topic_id: int) -> str:
-        """GET ``{base_url}/t/{topic_id}`` → the ``topic_content`` element HTML.
-
-        Only the topic's own content is extracted (replies are out of scope).
-        Returns the raw element HTML (wrapper included);
-        sanitisation + markdown conversion happen once, in
-        :func:`progress.integrations.v2ex.parser.html_to_markdown`.
-        """
-        html = await self._get(f"{self._base_url}/t/{topic_id}", what=f"topic {topic_id}")
-        return _extract_topic_content(html)
-
-    async def _get(self, url: str, *, what: str) -> str:
+    async def _get_json(
+        self,
+        path: str,
+        params: dict[str, str] | None,
+        *,
+        what: str,
+    ) -> list[dict[str, Any]]:
         timeout = aiohttp.ClientTimeout(total=V2EX_TIMEOUT)
+        url = f"{self._base_url}{path}"
 
-        async def _do_get() -> str:
+        async def _do_get() -> list[dict[str, Any]]:
             try:
-                async with self._session.get(url, headers=_HEADERS, proxy=self._proxy, timeout=timeout) as resp:
+                async with self._session.get(
+                    url, params=params, headers=_HEADERS, proxy=self._proxy, timeout=timeout
+                ) as resp:
                     status = resp.status
                     if status in _RETRY_STATUSES:
                         raise ExternalServiceException(f"v2ex fetch {what} failed: HTTP {status}")
                     if status >= 400:
                         # 403/4xx are not retried: 403 is a ban/rate-control signal.
-                        raise ProgressException(f"v2ex fetch {what} failed: HTTP {status}{_challenge_suffix(resp)}")
-                    return await resp.text()
+                        raise ProgressException(f"v2ex fetch {what} failed: HTTP {status}{await _error_detail(resp)}")
+                    try:
+                        payload = await resp.json(content_type=None)
+                    except ValueError as e:
+                        raise ProgressException(
+                            f"v2ex fetch {what} returned a non-JSON body ({resp.content_type}){_challenge_suffix(resp)}"
+                        ) from e
+                    if not isinstance(payload, list):
+                        raise ProgressException(f"v2ex fetch {what} returned {type(payload).__name__}, expected a list")
+                    return payload
             except aiohttp.ClientError as e:
                 raise ExternalServiceException(f"v2ex fetch {what} network error: {e}") from e
             except TimeoutError as e:
@@ -96,24 +111,32 @@ class V2exClient:
         )
 
 
+def _listing(tab: str) -> tuple[str, dict[str, str] | None]:
+    """The topic-list endpoint of a source: a list id is a fixed path, a node is a query."""
+    if tab == "hot":
+        return "/api/topics/hot.json", None
+    if tab == "all":
+        return "/api/topics/latest.json", None
+    return "/api/topics/show.json", {"node_name": tab}
+
+
 def _challenge_suffix(resp: aiohttp.ClientResponse) -> str:
     if resp.headers.get("Cf-Mitigated", "").strip().lower() == "challenge":
         return " (cloudflare challenge)"
     return ""
 
 
-def _extract_topic_content(html: str) -> str:
-    """Pull the ``div.topic_content`` element HTML out of a topic page."""
-    tree = lxml.html.fromstring(html)
-    nodes = tree.xpath('//div[contains(@class, "topic_content")]')
-    if not nodes:
-        return ""
-    return lxml.html.tostring(nodes[0], encoding="unicode").strip()
+async def _error_detail(resp: aiohttp.ClientResponse) -> str:
+    challenge = _challenge_suffix(resp)
+    try:
+        payload = await resp.json(content_type=None)
+    except ValueError:
+        return challenge
+    message = payload.get("message") if isinstance(payload, dict) else None
+    return f"{challenge} ({message})" if message else challenge
 
 
 __all__ = [
-    "V2EX_REQUEST_MAX_DELAY",
-    "V2EX_REQUEST_MIN_DELAY",
     "V2EX_TIMEOUT",
     "V2EX_USER_AGENT",
     "V2exClient",

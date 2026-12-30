@@ -270,11 +270,12 @@ base_url = "https://www.v2ex.com"
 # filtering).
 interest_profile = ""
 
-# Which V2EX tabs to scan. Valid: ['all', 'apple', 'city', 'creative', 'deals', 'hot', 'jobs',
-# 'play', 'qna', 'r2', 'tech'].
-# Examples: ["jobs", "creative"]
-tabs = ["jobs", "creative"]
+# Which V2EX sources to scan: `hot` (热门), `all` (最新), or any node name (`jobs`, `create`, `tech`,
+# `programmer`, …), each one API call. A node yields its ten most recent topics. The HTML-only tabs
+# `creative`, `city` and `r2` have no API and are skipped with a warning.
+# Examples: ["jobs", "create"]
+tabs = ["jobs", "create"]
 
-# Global top-K cap: bounds both body-fetch requests and report length.
+# Global top-K cap: bounds how many posts are summarized and how long the report gets.
 # Range: 1–20
 max_summaries = 8

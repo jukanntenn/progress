@@ -77,8 +77,8 @@ def parse_source(key: str) -> str:
 def filter_new_topics(topics: list[RawTopic], *, last_topic_id: int | None) -> list[RawTopic]:
     """Keep topics with ``topic_id > last_topic_id``.
 
-    ``last_topic_id is None`` (first run for this source) → keep all. The tab
-    page sorts by last-active, not by id, so this scans every topic on the page.
+    ``last_topic_id is None`` (first run for this source) → keep all. A list is
+    ordered by creation or by rank, not by id, so this scans every topic in it.
     """
     if last_topic_id is None:
         return list(topics)
