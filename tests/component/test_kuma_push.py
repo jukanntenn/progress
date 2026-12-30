@@ -6,6 +6,7 @@ from typing import Any
 
 from aiohttp import test_utils, web
 
+from progress.observability import scrub_secrets
 from progress.runtime.scheduled_run import build_kuma_push_url, push_run_heartbeat
 
 
@@ -66,6 +67,17 @@ async def test_push_server_error_is_non_fatal():
 async def test_push_unreachable_is_non_fatal():
     ok = await push_run_heartbeat("http://127.0.0.1:1/api/push/none", alive=True, message="x", retention=60)
     assert ok is False
+
+
+async def test_push_url_is_registered_for_redaction():
+    recorder = _Recorder()
+    server = await _serve(recorder)
+    async with server:
+        base = str(server.make_url("/api/push/push-token-1234"))
+        origin = str(server.make_url("/")).rstrip("/")
+        await push_run_heartbeat(base, alive=True, message="x", retention=60)
+    assert scrub_secrets(f"GET {base}?status=up") == f"GET {origin}/api/push/[REDACTED]?status=up"
+    assert scrub_secrets("push-token-1234") == "[REDACTED]"
 
 
 async def test_url_builder_matches_pushed_params():

@@ -108,6 +108,8 @@ Grab the `trace_id` from a log line and reconstruct the full trace from `traces.
 
 Every sink redacts secrets before data leaves the process. The value of a field whose name is a secret key becomes `[REDACTED]`: the sentry-sdk denylist plus `webhook_url` and `dsn`, and any name containing `token`, `secret`, `password`, `api_key` or `apikey`. Credentials (`user:password@`) are stripped from URLs wherever they appear in a string, including inside a longer message, and so is a credential carried inside a string value: an `Authorization` header or header-list entry, a `Bearer` token (percent-encoded included), or a `token=` / `api_key=` / `secret=` / `password=` assignment. One set of rules covers the file and console log sinks, the OTel logs signal, the attributes passed to `observe_span` and `record_business_event`, and Bugsink events.
 
+Configured secrets are registered when their configuration is read and hidden wherever their value appears, a token in a URL path included: a webhook, push or publishing URL leaves as `https://host/api/push/[REDACTED]`, its origin, public path and query string kept. Registration covers `CoreConfig` (`SecretStr` fields, reloads included), the DB config sections (by key name) and the Kuma push URL from `PROGRESS_KUMA_PUSH_URL`; a value shorter than eight characters is not registered.
+
 The authenticated clone URL relies on this: its token is stripped from every error message that quotes it, and the clone itself logs only the destination.
 
 ```

@@ -11,6 +11,8 @@ Responsibilities:
 - autouse ``_disable_real_model_requests`` — set pydantic-ai's
   ``ALLOW_MODEL_REQUESTS=False`` so a stray un-mocked agent can never make a real
   LLM call. Tests opt into a mock explicitly via ``agent.override(model=...)``.
+- autouse ``_empty_secret_registry`` — start each test with no registered secret,
+  so the process-wide redaction registry never leaks from one test into another.
 - ``pytest_collection_modifyitems`` — auto-tag tests by directory,
   so case files never need a hand-written ``@pytest.mark.xxx``.
 """
@@ -100,6 +102,17 @@ def _reset_ai_agent_cache() -> Any:
     ai_agent._agents.clear()
     yield
     ai_agent._agents.clear()
+
+
+@pytest.fixture(autouse=True)
+def _empty_secret_registry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Start every test with no registered secret.
+
+    ``register_secrets`` fills a process-wide registry whenever configuration
+    is loaded, so a secret registered by one test would otherwise redact the
+    same text in every later test.
+    """
+    monkeypatch.setattr("progress.observability.scrub._known_secrets", {})
 
 
 @pytest.fixture

@@ -17,12 +17,14 @@ Domain config models live in their respective packages
 
 from __future__ import annotations
 
+from typing import Any, override
 from zoneinfo import available_timezones
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings
 
 from progress.cli.notifications.config import NotificationConfig
+from progress.observability import register_secrets
 from progress.observability.config import ObservabilityConfig
 
 
@@ -252,6 +254,10 @@ class CoreConfig(BaseSettings):
     web: WebConfig = Field(default_factory=WebConfig)
     auth: AuthConfig = Field(default_factory=AuthConfig)
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)
+
+    @override
+    def model_post_init(self, _context: Any, /) -> None:
+        register_secrets(self)
 
     @field_validator("timezone", mode="before")
     @classmethod

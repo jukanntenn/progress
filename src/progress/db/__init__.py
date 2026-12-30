@@ -28,7 +28,7 @@ from progress.db.models.config import Config
 from progress.db.tortoise_config import build_db_url, build_tortoise_config
 from progress.errors import ConfigException, DBUnavailableException
 from progress.integrations.registry import discover_integrations
-from progress.observability import record_business_event, report_severe
+from progress.observability import record_business_event, register_secrets, report_severe
 
 logger = logging.getLogger(__name__)
 
@@ -179,7 +179,9 @@ async def get_config(section: str) -> dict[str, Any]:
     if row is None:
         return {}
     data = row.data
-    return dict(data) if isinstance(data, dict) else {}
+    payload = dict(data) if isinstance(data, dict) else {}
+    register_secrets(payload)
+    return payload
 
 
 async def set_config(section: str, data: dict[str, Any]) -> None:
@@ -209,6 +211,7 @@ async def set_config(section: str, data: dict[str, Any]) -> None:
     except ValidationError as e:
         raise ConfigException(_format_validation_errors(section, e)) from e
 
+    register_secrets(validated)
     payload = _dump_plaintext(validated)
     await Config.update_or_create(section=section, defaults={"data": payload})
 
@@ -364,6 +367,7 @@ async def get_all_config() -> dict[str, dict[str, Any]]:
     async for row in Config.all():
         data = row.data
         out[row.section] = dict(data) if isinstance(data, dict) else {}
+    register_secrets(out)
     return out
 
 

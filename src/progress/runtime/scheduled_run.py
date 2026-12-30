@@ -63,7 +63,7 @@ from croniter import croniter
 
 from progress.cli.outcome import EXIT_CONFIG_ERROR
 from progress.kernel import Entry
-from progress.observability import observe_gauge, record_business_event
+from progress.observability import observe_gauge, record_business_event, register_secrets
 from progress.utils.cron import is_valid_cron_expression
 
 if TYPE_CHECKING:
@@ -211,6 +211,7 @@ async def push_run_heartbeat(base_url: str, *, alive: bool, message: str, retent
     push is logged and swallowed, never raised into the run path."""
     import aiohttp  # noqa: PLC0415
 
+    register_secrets(base_url)
     url = build_kuma_push_url(base_url, alive=alive, message=message, retention=retention)
     try:
         timeout = aiohttp.ClientTimeout(total=10)
