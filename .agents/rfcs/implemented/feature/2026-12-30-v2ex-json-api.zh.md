@@ -16,11 +16,13 @@ v2ex 集成为每个配置的 tab 抓取 HTML 板块页（`/?tab=<id>`），并�
 
 **三个多节点 tab 退役，而不是拒绝。** `creative`、`city` 与 `r2` 各自聚合多个节点，没有对应的 API。仍列出它们的已存储配置可以通过校验——该配置的其余部分照常生效——`setup` 对跳过的 id 警告一次，`sync` 不为它们建行并移除旧行，`run` 不请求它们。
 
+**被截断的节点列表会被报告，而不是静默。** 一个节点只列出固定数量的近期主题；当列出的每一篇都新于水位线——该列表与上一次运行不再有重叠——较早的新主题可能已在水位线之上被截掉。`run` 为该节点记一条 warning 并记录 `progress.v2ex.window_gap{tab, new}`。排行的 `hot` 列表、`all` 以及首次运行不触发。
+
 **错误保持原有形态。** `429`/`503` 与网络错误经 `retry_async` 重试；`403` 与其他 4xx 抛出不重试的 `ProgressException`，并引用 Cloudflare 质询与 API 自己的错误消息；非 JSON 的响应体（以 200 下发的质询页）与 JSON 错误对象属于同一类失败。
 
 ## Verification
 
-`tests/component/test_v2ex_client.py` 用 pytest-httpserver 提供各个端点，固定路由、重试的分界、被引用的消息以及 `proxy=` 关键字参数；`tests/unit/test_v2ex_parser.py` 读取一份经过脱敏的真实 `jobs` 节点响应捕获；`tests/component/test_v2ex_integration.py` 与 `tests/e2e/v2ex/` 在 JSON 响应上驱动整条管线，包括退役 tab 的路径。2026-12-29 对真实 API 的验证：客户端与解析器在直连与经代理两种情况下都读到了 `jobs` 与 `create`（各十篇，正文齐全）、`hot`（九篇）与 `all`（39 篇），不存在的节点回答 `HTTP 404 (Object Not Found)`。
+`tests/component/test_v2ex_client.py` 用 pytest-httpserver 提供各个端点，固定路由、重试的分界、被引用的消息以及 `proxy=` 关键字参数；`tests/unit/test_v2ex_parser.py` 读取一份经过脱敏的真实 `jobs` 节点响应捕获；`tests/component/test_v2ex_integration.py` 与 `tests/e2e/v2ex/` 在 JSON 响应上驱动整条管线，包括退役 tab 的路径与窗口断层信号。2026-12-29 对真实 API 的验证：客户端与解析器在直连与经代理两种情况下都读到了 `jobs` 与 `create`（各十篇，正文齐全）、`hot`（九篇）与 `all`（39 篇），不存在的节点回答 `HTTP 404 (Object Not Found)`。
 
 ## Alternatives considered
 
@@ -37,6 +39,6 @@ v2ex 集成为每个配置的 tab 抓取 HTML 板块页（`/?tab=<id>`），并�
 ## Consequences
 
 - 一次运行对每个配置的来源发出一次请求，对入选帖子不再发请求；v2ex 每 IP 每小时 600 次的限制与 120 秒的 CDN 缓存远在其上。
-- 一个节点给出其最近创建的十篇主题，没有第二页；`hot` 是一份很短的排行列表（核对时为九篇）。两次运行之间新增超过十篇的节点，会在该次运行中丢掉较早的那些——`qna` 一天约五十篇，`jobs` 约五篇。
+- 一个节点给出其最近创建的十篇主题，没有第二页；`hot` 是一份很短的排行列表（核对时为九篇）。两次运行之间新增超过十篇的节点，会在该次运行中丢掉较早的那些——`qna` 一天约五十篇，`jobs` 约五篇——而 `window_gap` 警告与事件会说明何时发生了这种情况。
 - HTML 板块页按最后活跃列出五十篇；追踪键（`tab:jobs`、`tab:hot`……）不变，既有水位线得以沿用。因本次变更而改名的来源——`creative` 改为 `create`——从空水位线开始，会把它的前十篇报告为新主题。
 - HTML 夹具与单元格解析器随其所测的抓取一同移除；把 `content_rendered` 转为 markdown 的，正是当初处理 `topic_content` 的那个脱敏器。

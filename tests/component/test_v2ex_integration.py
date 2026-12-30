@@ -477,6 +477,55 @@ class TestRunIncremental:
         assert result.reports[0].payload["posts"][0]["title"] == "NEW"
         assert (await V2exTracker.get(source="tab:jobs")).last_topic_id == 101
 
+    @pytest.mark.parametrize(
+        ("tabs", "path", "water_mark", "ids"),
+        [
+            (["jobs"], "/api/topics/show.json", 100, [101, 102, 103]),
+            (["programmer"], "/api/topics/show.json", None, [7, 8]),
+            (["hot"], "/api/topics/hot.json", 100, [101, 102, 103]),
+            (["all"], "/api/topics/latest.json", 100, [101, 102, 103]),
+        ],
+        ids=["node", "first-run", "hot", "all"],
+    )
+    async def test_window_gap_is_reported_only_for_a_cut_node_list(
+        self,
+        db: str,
+        session: aiohttp.ClientSession,
+        monkeypatch,
+        httpserver,
+        caplog,
+        tabs: list[str],
+        path: str,
+        water_mark: int | None,
+        ids: list[int],
+    ) -> None:
+        """A node lists a fixed number of recent topics. When the whole list is
+        newer than the water mark, older new topics may have been cut above it;
+        the ranked hot list, the latest list and a first run say nothing."""
+        _patch_ai(monkeypatch, classify=_classification(*[(i, False, 0) for i in range(len(ids))]))
+        if water_mark is not None:
+            await V2exTracker.create(source=f"tab:{tabs[0]}", last_topic_id=water_mark)
+        httpserver.expect_request(path).respond_with_data(
+            _list(*[_item(i, f"t{i}", body="b") for i in ids]), content_type="application/json"
+        )
+        events: list[tuple[str, dict[str, Any]]] = []
+        monkeypatch.setattr(
+            "progress.integrations.v2ex.tracker.record_business_event",
+            lambda name, **kw: events.append((name, kw)),
+        )
+
+        with caplog.at_level(logging.WARNING):
+            integration = await _make(db, session, plugin_cfg=_configured(httpserver, tabs=tabs))
+            await integration.run()
+
+        gaps = [kw for name, kw in events if name == "progress.v2ex.window_gap"]
+        if tabs == ["jobs"]:
+            assert gaps == [{"attributes": {"tab": "jobs", "new": "3"}}]
+            assert "v2ex node jobs: all 3 listed topics are newer than the water mark" in caplog.text
+        else:
+            assert gaps == []
+            assert "newer than the water mark" not in caplog.text
+
 
 class TestRunZeroNew:
     async def test_zero_new_skips_ai_and_stamps_check_time(

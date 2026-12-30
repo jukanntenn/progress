@@ -49,7 +49,14 @@ from progress.integrations.base import (
 )
 from progress.integrations.registry import register
 from progress.integrations.v2ex.client import V2exClient
-from progress.integrations.v2ex.config import V2exIntegrationConfig, retired_tabs, served_tabs, tab_display, tab_url
+from progress.integrations.v2ex.config import (
+    _LIST_TABS,
+    V2exIntegrationConfig,
+    retired_tabs,
+    served_tabs,
+    tab_display,
+    tab_url,
+)
 from progress.integrations.v2ex.fetcher import (
     ClassifiedPost,
     filter_new_topics,
@@ -209,14 +216,24 @@ class V2exIntegration:
                 continue
             topics = parse_topic_list(items, source=src, base_url=base_url)
             water_mark = await self._load_water_mark(src)
-            new_by_source[src] = filter_new_topics(topics, last_topic_id=water_mark)
+            fresh = filter_new_topics(topics, last_topic_id=water_mark)
+            new_by_source[src] = fresh
             logger.info(
                 "v2ex tab %s: parsed %d topics, %d new after dedup (water_mark=%s)",
                 tab,
                 len(topics),
-                len(new_by_source[src]),
+                len(fresh),
                 water_mark,
             )
+            if topics and water_mark is not None and len(fresh) == len(topics) and tab not in _LIST_TABS:
+                # A node lists a fixed number of recent topics: when none of them
+                # is older than the water mark, the list may have been cut above it.
+                logger.warning(
+                    "v2ex node %s: all %d listed topics are newer than the water mark; older new topics may be cut",
+                    tab,
+                    len(fresh),
+                )
+                record_business_event("progress.v2ex.window_gap", attributes={"tab": tab, "new": str(len(fresh))})
 
         all_new = [topic for topics in new_by_source.values() for topic in topics]
         if not all_new:

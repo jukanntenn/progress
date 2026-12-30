@@ -16,11 +16,13 @@ The v2ex integration scraped the HTML tab page (`/?tab=<id>`) for each configure
 
 **The three multi-node tabs are retired, not rejected.** `creative`, `city` and `r2` aggregate several nodes and have no API. A stored config that still lists them validates — the rest of that config keeps working — `setup` warns once which ids it skips, `sync` gives them no row and removes an old one, and `run` does not request them.
 
+**A cut node list is reported, not silent.** A node lists a fixed number of recent topics; when every listed topic is newer than the water mark — the list no longer overlaps the previous run — older new topics may have been cut above it. `run` logs a warning and records `progress.v2ex.window_gap{tab, new}` for that node. The ranked `hot` list, `all` and a first run say nothing.
+
 **Errors keep the shape they had.** `429`/`503` and network errors retry through `retry_async`; `403` and other 4xx raise a non-retried `ProgressException` that quotes a Cloudflare challenge and the API's own error message; a non-JSON body (a challenge page served as 200) and a JSON error object are the same kind of failure.
 
 ## Verification
 
-`tests/component/test_v2ex_client.py` serves each endpoint from pytest-httpserver and pins the routing, the retry split, the quoted messages and the `proxy=` kwarg; `tests/unit/test_v2ex_parser.py` reads a sanitized capture of the real `jobs` node response; `tests/component/test_v2ex_integration.py` and `tests/e2e/v2ex/` drive the whole pipeline on JSON responses, the retired-tab path included. Against the live API on 2026-12-29, the client and the parser read `jobs` and `create` (ten topics each, every body present), `hot` (nine) and `all` (39) on a direct connection and through the proxy, and an unknown node answered `HTTP 404 (Object Not Found)`.
+`tests/component/test_v2ex_client.py` serves each endpoint from pytest-httpserver and pins the routing, the retry split, the quoted messages and the `proxy=` kwarg; `tests/unit/test_v2ex_parser.py` reads a sanitized capture of the real `jobs` node response; `tests/component/test_v2ex_integration.py` and `tests/e2e/v2ex/` drive the whole pipeline on JSON responses, the retired-tab path and the window-gap signal included. Against the live API on 2026-12-29, the client and the parser read `jobs` and `create` (ten topics each, every body present), `hot` (nine) and `all` (39) on a direct connection and through the proxy, and an unknown node answered `HTTP 404 (Object Not Found)`.
 
 ## Alternatives considered
 
@@ -37,6 +39,6 @@ The v2ex integration scraped the HTML tab page (`/?tab=<id>`) for each configure
 ## Consequences
 
 - A run makes one request per configured source and none per selected post; v2ex's limit of 600 requests per hour per IP and its 120-second CDN cache sit far above that.
-- A node yields its ten most recently created topics and no second page, and `hot` is a short ranked list (nine when checked). A node that gains more than ten topics between two runs loses the older ones for that run — `qna` moves at about fifty a day, `jobs` at about five.
+- A node yields its ten most recently created topics and no second page, and `hot` is a short ranked list (nine when checked). A node that gains more than ten topics between two runs loses the older ones for that run — `qna` moves at about fifty a day, `jobs` at about five — and the `window_gap` warning and event say when it does.
 - The HTML tab page listed fifty topics by last-active; the tracker keys (`tab:jobs`, `tab:hot`, …) are unchanged, so existing water marks carry over. A source renamed by this change — `creative` to `create` — starts from an empty water mark and reports its first ten topics as new.
 - The HTML fixtures and the cell parser are gone with the scrape they tested; the sanitizer that turns `content_rendered` into markdown is the one that handled `topic_content`.
