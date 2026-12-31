@@ -110,7 +110,7 @@ def test_unique_index_and_unique_together(schema: Schema) -> None:
     assert _column_of(schema, "users", "username").constraints == ("UNIQUE", "INDEX")
     assert _column_of(schema, "changelog_trackers", "url").constraints == ("UNIQUE",)
     assert _table_of(schema, "batches").indexes == ("UNIQUE (`report_id`, `seq`)",)
-    assert _table_of(schema, "reports").indexes == ()
+    assert _table_of(schema, "reports").indexes == ("INDEX (`repo_id`, `created_at`)", "INDEX (`created_at`)")
 
 
 def test_python_default_and_db_default_are_reported_separately(schema: Schema) -> None:
