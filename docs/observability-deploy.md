@@ -79,6 +79,12 @@ The value looks like `http://<public-key>@192.168.5.50:8770/<project-id>`.
 {% if kuma_push_url is defined %}
       - PROGRESS_KUMA_PUSH_URL={{ kuma_push_url }}
 {% endif %}
+{% if progress_extra_hosts is defined %}
+    extra_hosts:
+{% for entry in progress_extra_hosts %}
+      - "{{ entry }}"
+{% endfor %}
+{% endif %}
 ```
 
 Both `progress_otlp_endpoint` and `progress_otlp_token` defined → OTLP mode (all three signals ship to the collector); either missing → the app falls back to local file exporters, which is the deployment-level degradation path. The endpoint lives in plain `group_vars/<env>/env.yml`; the token and the kuma push URL are vault secrets:
@@ -87,6 +93,8 @@ Both `progress_otlp_endpoint` and `progress_otlp_token` defined → OTLP mode (a
 ssh <nas> 'grep ^PROGRESS_OTLP_TOKEN_STAGING= ~/docker/otelcol/.env | cut -d= -f2-' \
   | uv run python scripts/vault.py set staging progress_otlp_token --stdin
 ```
+
+The DSN host is a LAN name, and the only resolver the hosts know is the public `114.114.114.114`, so every Bugsink call first waited on a public answer for an address on the container's own network — a resolver hiccup surfaced as an 11.7 s `EAI_AGAIN` retry during a config save. `progress_extra_hosts` (plain `group_vars/<env>/env.yml`) pins such names into the container's `/etc/hosts`, so the name never leaves the host; both environments carry `bugsink.lan.bytehome.fun:192.168.5.50`. After a deploy, `docker exec progress grep bugsink /etc/hosts` shows the pinned address.
 
 The collector side (token admission) is infra work on the observability NAS. Grafana provisioning is not: the dashboards and the alert rules are files in this repository, pushed by `devops/ansible/grafana.yml` — see [`monitoring.md`](./monitoring.md) for the layout, the push procedure, and the acceptance drills, including the unplug drill that proves the file fallback.
 
@@ -233,6 +241,7 @@ After a rollback, the already-written `*.jsonl` files and the events already sto
 | No files under `data/observability/` | OTel is always on; the files should appear on their own. Check `docker compose logs progress` for instrumentation warnings and confirm the `/app/data/` volume is mounted |
 | traces.jsonl empty / spans missing | API path: a single HTTP request generates them; CLI path: wait for cron or run `progress run` manually (the short-lived process force-flushes on exit) |
 | Bugsink receives no events | Confirm the DSN is non-empty (`docker exec progress python3 -c "..."` to read the DB config); `curl` connectivity from the production host; confirm the DSN public key and project-id are correct; check whether Bugsink returns 429 (quota); check `progress.log` for a `bugsink dsn empty` warning |
+| Bugsink reports `EAI_AGAIN` / `NameResolutionError` | The DSN host must resolve from `/etc/hosts`, not DNS: `docker exec progress grep bugsink /etc/hosts` shows the `progress_extra_hosts` entry (§2.2); if it is missing, the deployed compose file predates the pin — redeploy |
 | `trace_id` empty in the logs | Normal: it means the code is not inside a span context; business logs during a `progress run` should carry a value |
 | Disk usage grows fast | See §6.1: configure logrotate |
 

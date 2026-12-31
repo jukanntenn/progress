@@ -79,6 +79,12 @@ ansible-vault encrypt_string --vault-id progress-test@~/.local/bin/avpm-client \
 {% if kuma_push_url is defined %}
       - PROGRESS_KUMA_PUSH_URL={{ kuma_push_url }}
 {% endif %}
+{% if progress_extra_hosts is defined %}
+    extra_hosts:
+{% for entry in progress_extra_hosts %}
+      - "{{ entry }}"
+{% endfor %}
+{% endif %}
 ```
 
 `progress_otlp_endpoint` 与 `progress_otlp_token` 都定义 → OTLP 模式（三个信号全部送往 collector）；任一缺失 → 应用回退到本地文件 exporter，即部署层面的降级路径。endpoint 放在明文 `group_vars/<env>/env.yml`；token 与 kuma push URL 是 vault secret：
@@ -87,6 +93,8 @@ ansible-vault encrypt_string --vault-id progress-test@~/.local/bin/avpm-client \
 ssh <nas> 'grep ^PROGRESS_OTLP_TOKEN_STAGING= ~/docker/otelcol/.env | cut -d= -f2-' \
   | uv run python scripts/vault.py set staging progress_otlp_token --stdin
 ```
+
+DSN 的主机名是一个局域网名字，而这些主机唯一知道的解析器是公网的 `114.114.114.114`，于是每一次 Bugsink 调用都要先等公网回答一个与容器同网段的地址——解析器的一次抖动表现为一次配置保存中 11.7 s 的 `EAI_AGAIN` 重试。`progress_extra_hosts`（明文 `group_vars/<env>/env.yml`）把这类名字钉进容器的 `/etc/hosts`，名字从此不出主机；两套环境都带着 `bugsink.lan.bytehome.fun:192.168.5.50`。部署之后，`docker exec progress grep bugsink /etc/hosts` 能看到钉住的地址。
 
 collector 侧（token 准入）是可观测性 NAS 上的基础设施工作。Grafana 预配置则不是：仪表盘与告警规则是本仓库中的文件，由 `devops/ansible/grafana.yml` 推送——布局、推送步骤与验收演练（包括证明文件回退有效的断连演练）见 [`monitoring.zh.md`](./monitoring.zh.md)。
 
@@ -233,6 +241,7 @@ docker exec progress python -c "import sentry_sdk; sentry_sdk.init('http://<publ
 | `data/observability/` 无文件 | OTel 始终开启，文件应自动生成；`docker compose logs progress` 查看是否有 instrumentation 警告；确认 `/app/data/` 卷已挂载 |
 | traces.jsonl 为空 / span 缺失 | API 路径：发一个 HTTP 请求即可生成；CLI 路径：需等 cron 或手动 `progress run`（短驻进程在退出时 force_flush） |
 | Bugsink 收不到事件 | 确认 DSN 非空（`docker exec progress python3 -c "..."` 查 DB config）；在生产机 `curl` 验证连通；确认 DSN 公钥与 project-id 正确；查 Bugsink 是否返回 429（配额）；查 `progress.log` 是否有 `bugsink dsn empty` 警告 |
+| Bugsink 报 `EAI_AGAIN` / `NameResolutionError` | DSN 的主机名必须由 `/etc/hosts` 而不是 DNS 解析：`docker exec progress grep bugsink /etc/hosts` 应显示 `progress_extra_hosts` 条目（§2.2）；若缺失，说明部署的 compose 文件早于这次钉定——重新部署 |
 | 日志里 `trace_id` 为空 | 正常——表示当前不在 span 上下文中；在 `progress run` 运行期间的业务日志应有值 |
 | 磁盘占用增长快 | 见 §6.1，配置 logrotate |
 
