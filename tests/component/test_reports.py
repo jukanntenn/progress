@@ -2,6 +2,21 @@
 
 from __future__ import annotations
 
+import re
+
+import pytest
+from tortoise import Tortoise
+
+from progress.api.routes.reports import _list_queryset
+from progress.api.schemas import ReportSummary
+from progress.db.models.report import Report
+
+
+async def _query_plan(query) -> list[str]:
+    sql = query.sql(params_inline=True)
+    rows = await Tortoise.get_connection("default").execute_query_dict("EXPLAIN QUERY PLAN " + sql)
+    return [row["detail"] for row in rows]
+
 
 class TestListReports:
     async def test_empty_returns_200(self, client) -> None:
@@ -49,6 +64,27 @@ class TestListReports:
         assert resp.status_code == 422
         resp = await client.get("/api/v1/reports", params={"page_size": 101})
         assert resp.status_code == 422
+
+    async def test_list_reads_summary_columns_only(self, client) -> None:
+        """The list never shows ``content``, so it must not carry the report bodies through the sorter."""
+        sql = _list_queryset(None).sql(params_inline=True)
+        select_list = sql.split("FROM")[0]
+        assert "content" not in select_list
+        columns = set(re.findall(r'"(\w+)"', select_list))
+        assert columns == set(ReportSummary.model_fields)
+
+    @pytest.mark.parametrize("report_type", [None, "changelog_update"])
+    async def test_list_query_is_answered_by_the_index_without_a_sorter(self, client, report_type) -> None:
+        """Without the index this is a full scan plus a sorter over every report body."""
+        plan = await _query_plan(_list_queryset(report_type))
+        assert any("USING INDEX" in step for step in plan), plan
+        assert not any("TEMP B-TREE" in step for step in plan), plan
+
+    async def test_newest_first_queries_use_the_created_at_index(self, client) -> None:
+        """The RSS feed's ``ORDER BY created_at DESC LIMIT n`` must not sort every report body either."""
+        plan = await _query_plan(Report.all().order_by("-created_at").limit(20))
+        assert any("USING INDEX" in step for step in plan), plan
+        assert not any("TEMP B-TREE" in step for step in plan), plan
 
 
 class TestGetReport:

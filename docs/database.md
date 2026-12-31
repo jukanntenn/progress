@@ -73,6 +73,9 @@ Model `Report` · [`src/progress/db/models/report.py`](../src/progress/db/models
 | `content` | `TextField` | `TEXT` | yes | — | — |  |
 | `created_at` | `DatetimeField` | `TIMESTAMP` | no | now_utc() | — |  |
 
+- INDEX (`repo_id`, `created_at`)
+- INDEX (`created_at`)
+
 ### `users`
 
 Model `User` · [`src/progress/db/models/user.py`](../src/progress/db/models/user.py)

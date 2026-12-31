@@ -73,6 +73,9 @@
 | `content` | `TextField` | `TEXT` | 是 | — | — |  |
 | `created_at` | `DatetimeField` | `TIMESTAMP` | 否 | now_utc() | — |  |
 
+- INDEX (`repo_id`, `created_at`)
+- INDEX (`created_at`)
+
 ### `users`
 
 模型 `User` · [`src/progress/db/models/user.py`](../src/progress/db/models/user.py)
