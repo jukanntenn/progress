@@ -17,6 +17,7 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from tortoise.queryset import QuerySet
 
 from progress.api.auth import get_current_user
 from progress.api.markdown import render_markdown
@@ -33,6 +34,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["reports"], dependencies=[Depends(get_current_user)])
 
+_SUMMARY_FIELDS = tuple(ReportSummary.model_fields)
+
 
 @router.get(
     "/reports",
@@ -47,9 +50,7 @@ async def list_reports(
     report_type: Annotated[str | None, Query()] = None,
 ) -> PaginatedResponse[ReportSummary]:
     """Paginated list of report summaries (newest first)."""
-    qs = Report.filter(repo_id__isnull=True).order_by("-created_at")
-    if report_type:
-        qs = qs.filter(report_type=report_type)
+    qs = _list_queryset(report_type)
     total = await qs.count()
     offset = (page - 1) * page_size
     rows = await qs.offset(offset).limit(page_size)
@@ -97,6 +98,19 @@ async def get_report_raw(request: Request, report_id: int) -> RawMarkdownRespons
         title=row.title,
         markdown=row.content or "",
     )
+
+
+def _list_queryset(report_type: str | None) -> QuerySet[Report]:
+    """The newest-first page of top-level reports, fetching only the summary columns.
+
+    ``content`` holds tens of megabytes across the table and the list never shows
+    it; without ``only`` the sorter carries every report body just to pick a page.
+    The ``(repo_id, created_at)`` index answers both the count and the ordering.
+    """
+    qs = Report.filter(repo_id__isnull=True).only(*_SUMMARY_FIELDS).order_by("-created_at")
+    if report_type:
+        qs = qs.filter(report_type=report_type)
+    return qs
 
 
 def _serialize_row(row: Report) -> dict:  # ty:ignore[missing-type-argument]

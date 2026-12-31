@@ -18,6 +18,7 @@ class Report(BaseModel):
 
     class Meta:
         table = "reports"
+        indexes = (("repo_id", "created_at"), ("created_at",))
 
 
 __all__ = ["Report"]
