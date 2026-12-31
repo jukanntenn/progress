@@ -1,0 +1,7 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob
+# hash of each side as of the last confirmed-consistent state. Both
+# languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   hdsh pairing record .agents/rfcs/implemented/bug-fix/2026-12-31-pin-bugsink-host-in-container-hosts.md
+2026-12-31-pin-bugsink-host-in-container-hosts.md: f0691ff6f6dc64943f482a74f98d622fbb94aa8b
+2026-12-31-pin-bugsink-host-in-container-hosts.zh.md: 1ab7dab39cb1aa5e2502fad68752d03ffa920537

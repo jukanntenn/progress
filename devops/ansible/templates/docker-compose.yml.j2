@@ -27,6 +27,14 @@ services:
 {% if kuma_push_url is defined %}
       - PROGRESS_KUMA_PUSH_URL={{ kuma_push_url }}
 {% endif %}
+{% if progress_extra_hosts is defined %}
+    # LAN names pinned into /etc/hosts: the hosts' only resolver is a public
+    # one, and a LAN address must not wait on it.
+    extra_hosts:
+{% for entry in progress_extra_hosts %}
+      - "{{ entry }}"
+{% endfor %}
+{% endif %}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:5000/readyz"]
       interval: 30s
