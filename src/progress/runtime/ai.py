@@ -72,7 +72,7 @@ def make_ai_entry(handle: AiHandle | ReplayAiHandle | None = None) -> Entry:
 
         ctx.effect(_teardown)
 
-    return Entry(id="ai", plugin=_apply, inject=["config"])
+    return Entry(id="ai", plugin=_apply, inject=["config"], config_keys=())
 
 
 __all__ = ["AiHandle", "AiService", "ReplayAiHandle", "make_ai_entry"]

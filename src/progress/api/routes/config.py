@@ -8,7 +8,8 @@ Three Web-class concerns surfaced over HTTP:
   config editor (internal fields stripped).
 - ``PUT /api/v1/config/{section}`` — write a section's payload after Pydantic
   validation (atomic single-row upsert; a failed validation returns 422 and
-  leaves the DB untouched).
+  leaves the DB untouched), then apply it live: the rows that read what
+  changed restart, and a plugin section restarts only its own integration.
 - ``POST /api/v1/config/reload`` — re-read DB config into ``app.state.cfg``
   so config edits take effect without a restart.
 
@@ -169,7 +170,7 @@ async def put_section(
     composer = getattr(request.app.state, "composer", None)
     if composer is not None:
         try:
-            await composer.reload_config()
+            await composer.reload_config(section=section)
         except Exception as e:
             logger.warning("live config reload failed; keeping current tree: %s", e)
             report_severe(e)

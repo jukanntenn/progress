@@ -15,6 +15,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from progress.integrations.registry import invalidate_entry_points
 from progress.kernel import Entry, Fiber, assert_active
 from progress.kernel.context import Context
 from progress.kernel.errors import BootError
@@ -51,6 +52,7 @@ def entries_to_rows(entries: list[Entry]) -> list[Row]:
                 config=dict(entry.config) if isinstance(entry.config, dict) else {},
                 inject=inject,
                 disabled=bool(entry.disabled),
+                config_keys=entry.config_keys,
             )
         )
     return rows
@@ -139,15 +141,20 @@ __all__ = [
 class Composer:
     """Live composition driver for a running tree: L0 config reload, L1 diff.
 
-    L0 (``reload_config``): re-merge the layered config, swap the value
-    inside the ``config`` implementation in place, restart every fiber that
-    injects ``config`` (row-precise: fibers that inject no volatile section
-    stay untouched), and re-evaluate ``_py`` rows whose disabled/config
-    changed — channel or language edits take effect live.
+    L0 (``reload_config``) re-merges the layered config and swaps the value
+    inside the ``config`` implementation in place. A row that injects
+    ``config`` restarts only when a ``CoreConfig`` field it reads changed (its
+    ``config_keys``; undeclared rows restart on any core change), so a
+    channel or language edit takes effect live without re-running the
+    telemetry, HTTP session or scheduler rows that never read those fields.
+    Writing a plugin section leaves ``CoreConfig`` untouched and restarts
+    that integration's fiber alone; ``_py`` rows are undeclared, so they
+    re-evaluate on every core change.
 
-    L1 (``recompose``): re-read the patch layers, then a transactional diff —
+    L1 (``recompose``) re-reads the patch layers, then a transactional diff —
     create all new rows first, remove stale rows after, roll the whole batch
-    back if any created row fails to activate.
+    back if any created row fails to activate. It is also where a plugin
+    install becomes visible: the entry-point scan is invalidated first.
     """
 
     def __init__(
@@ -179,25 +186,43 @@ class Composer:
         assert_active(list(self.mounted.values()))
         self._rows_by_id = {row.id: row for row in mounted_rows}
 
-    async def reload_config(self) -> bool:
-        """L0: re-merge + restart config-injecting fibers + re-evaluate _py rows."""
+    async def reload_config(self, *, section: str | None = None) -> bool:
+        """L0: re-merge, swap the config value, restart the rows that read what changed.
+
+        ``section`` names the section that was written: a plugin section
+        restarts that integration's fiber (its ``setup`` reads the section),
+        ``None`` assumes any part of the layered config may have moved.
+        """
         from progress.config.loader import apply_db_and_seed, load_config  # noqa: PLC0415
 
         fresh = load_config(self._config_path()) if self._config_path() else self.cfg
         merged = await apply_db_and_seed(fresh, self._config_path())
+        previous = self.ctx.get("config")
         self.cfg = fresh
         self.ctx.reflect.replace(self.ctx.isolate_chain, "config", merged)
 
         restarted = False
-        for fiber in list(self.mounted.values()):
-            if "config" in fiber.inject:
+        for row_id, fiber in list(self.mounted.items()):
+            if "config" in fiber.inject and _reads_change(self._rows_by_id.get(row_id), previous, merged):
                 await fiber.update(fiber.raw_config)
                 restarted = True
+        if section is not None and section != "core":
+            restarted = await self._restart_integration(section) or restarted
         await self.ctx.fiber.settle_tree()
         return restarted
 
+    async def _restart_integration(self, section: str) -> bool:
+        """Re-run one integration child fiber so its ``setup`` reads the section just written."""
+        name = f"integration-{section}"
+        fiber = next((fiber for fiber in self.ctx.fiber.walk() if fiber.name == name), None)
+        if fiber is None:
+            return False
+        await fiber.update(fiber.raw_config)
+        return True
+
     async def recompose(self) -> list[str]:
         """L1: transactional diff over the current patch layers."""
+        invalidate_entry_points()
         new_rows = [r for r in self.rows() if r.disabled is not True]
         new_by_id = {r.id: r for r in new_rows}
         created: list[tuple[str, Fiber]] = []
@@ -252,3 +277,12 @@ def _row_changed(old: Row | None, new: Row) -> bool:
     if old is None:
         return True
     return (old.disabled != new.disabled) or (old.config != new.config) or (old.inject != new.inject)
+
+
+def _reads_change(row: Row | None, previous: Any, merged: Any) -> bool:
+    """Whether a config-injecting row sees a different value: one of the ``CoreConfig`` fields it
+    declared, or the whole config when it declared none."""
+    keys = None if row is None else row.config_keys
+    if keys is None:
+        return previous != merged
+    return any(getattr(previous, key, None) != getattr(merged, key, None) for key in keys)

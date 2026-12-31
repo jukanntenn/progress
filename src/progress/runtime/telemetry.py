@@ -10,7 +10,9 @@ marker and ``http`` injects it by name.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
+from functools import partial
 import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -110,9 +112,14 @@ def make_telemetry_otel_entry() -> Entry:
             environment=effective_environment(cfg.observability.bugsink.environment),
         )
         ctx.provide(TelemetryOtel, True)
-        ctx.effect(flush_telemetry)
+        ctx.effect(partial(_flush_off_loop, flush_telemetry))
 
-    return Entry(id="telemetry-otel", plugin=_apply, inject=["config", "telemetry"])
+    return Entry(
+        id="telemetry-otel",
+        plugin=_apply,
+        inject=["config", "telemetry"],
+        config_keys=("state_home", "observability"),
+    )
 
 
 def make_telemetry_bugsink_entry(component: str = "cli") -> Entry:
@@ -126,9 +133,14 @@ def make_telemetry_bugsink_entry(component: str = "cli") -> Entry:
             __version__,
             component,
         )
-        ctx.effect(flush_bugsink)
+        ctx.effect(partial(_flush_off_loop, flush_bugsink))
 
-    return Entry(id="telemetry-bugsink", plugin=_apply, inject=["config", "telemetry"])
+    return Entry(
+        id="telemetry-bugsink",
+        plugin=_apply,
+        inject=["config", "telemetry"],
+        config_keys=("observability",),
+    )
 
 
 def make_telemetry_logfile_entry() -> Entry:
@@ -142,7 +154,17 @@ def make_telemetry_logfile_entry() -> Entry:
         cfg: CoreConfig = ctx.config
         configure_structlog(Path(cfg.state_home) / "logs")
 
-    return Entry(id="telemetry-logfile", plugin=_apply, inject=["config", "telemetry"])
+    return Entry(
+        id="telemetry-logfile",
+        plugin=_apply,
+        inject=["config", "telemetry"],
+        config_keys=("state_home",),
+    )
+
+
+async def _flush_off_loop(flush: Callable[[], None]) -> None:
+    """An SDK flush is a blocking network round trip, and a fiber disposer runs on the event loop."""
+    await asyncio.to_thread(flush)
 
 
 __all__ = [

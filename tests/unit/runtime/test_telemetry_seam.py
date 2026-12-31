@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 from unittest.mock import patch
+
+import pytest
 
 from progress.config.root import CoreConfig
 from progress.kernel import Entry, boot
 from progress.kernel.events import _report_background_error
 from progress.observability import metrics as metrics_module, record_business_event
-from progress.runtime.telemetry import TelemetryService, make_telemetry_entry
+from progress.runtime.telemetry import TelemetryService, make_telemetry_entry, make_telemetry_otel_entry
 
 TOKEN_URL = "https://x-access-token:ghp_SECRET@github.com/acme/app.git"
 CLEAN_URL = "https://github.com/acme/app.git"
@@ -106,3 +109,16 @@ async def test_funnel_and_sinks_are_released_on_dispose(tmp_state_home: str) -> 
         assert len(sink.events) == 1
     finally:
         metrics_module.set_active_hub(previous)
+
+
+async def test_backend_flush_leaves_the_event_loop(tmp_state_home: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An SDK flush is a blocking network round trip; a reloading row must not stall the loop with it."""
+    threads: list[int] = []
+    monkeypatch.setattr("progress.runtime.telemetry.flush_telemetry", lambda: threads.append(threading.get_ident()))
+    cfg = CoreConfig(state_home=tmp_state_home)
+
+    async with boot([_config_entry(cfg), make_telemetry_entry(), make_telemetry_otel_entry()]):
+        loop_thread = threading.get_ident()
+
+    assert len(threads) == 1
+    assert threads[0] != loop_thread

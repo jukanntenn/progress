@@ -10,4 +10,4 @@ def make_i18n_entry() -> Entry:
     async def _apply(ctx, config) -> None:
         set_locale(ctx.config.language)
 
-    return Entry(id="i18n", plugin=_apply, inject=["config"])
+    return Entry(id="i18n", plugin=_apply, inject=["config"], config_keys=("language",))

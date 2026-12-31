@@ -465,3 +465,54 @@ class TestLanguage:
     async def test_put_invalid_body_returns_422(self, client) -> None:
         resp = await client.put("/api/v1/config/language", json={"not_language": "x"})
         assert resp.status_code == 422
+
+
+class TestLiveReloadPrecision:
+    """A save restarts only the rows that read what changed; everything else keeps running."""
+
+    @staticmethod
+    def _spy_restarts(monkeypatch) -> list[str]:
+        from progress.kernel.fiber import Fiber  # noqa: PLC0415
+
+        loads: list[str] = []
+        original = Fiber._reload
+
+        async def _reload(self):
+            loads.append(self.name)
+            return await original(self)
+
+        monkeypatch.setattr(Fiber, "_reload", _reload)
+        return loads
+
+    async def test_plugin_section_save_restarts_only_its_integration(self, app_client, monkeypatch) -> None:
+        _app, client = app_client
+        loads = self._spy_restarts(monkeypatch)
+
+        resp = await client.put("/api/v1/config/feed", json={"data": {}})
+
+        assert resp.status_code == 200
+        assert loads == ["integration-feed"]
+
+    async def test_core_save_restarts_only_the_rows_that_read_the_changed_field(self, app_client, monkeypatch) -> None:
+        app, client = app_client
+        loads = self._spy_restarts(monkeypatch)
+        core = (await client.get("/api/v1/config")).json()["core"]
+        core["language"] = "zh-Hans"
+
+        resp = await client.put("/api/v1/config/core", json={"data": core})
+
+        assert resp.status_code == 200
+        assert sorted(loads) == ["i18n", "webserver"]
+        assert app.state.cfg.language == "zh-Hans"
+
+    async def test_repeated_save_with_identical_values_restarts_nothing(self, app_client, monkeypatch) -> None:
+        _app, client = app_client
+        loads = self._spy_restarts(monkeypatch)
+        core = (await client.get("/api/v1/config")).json()["core"]
+        resp = await client.put("/api/v1/config/core", json={"data": core})
+        assert resp.status_code == 200
+
+        resp = await client.put("/api/v1/config/core", json={"data": core})
+
+        assert resp.status_code == 200
+        assert loads == []

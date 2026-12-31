@@ -8,7 +8,7 @@ from typing import Any
 from progress.config.root import CoreConfig
 from progress.kernel import Entry, boot
 from progress.kernel.patches import PyExpr, Row
-from progress.runtime.composition import effective_rows, rows_to_entries
+from progress.runtime.composition import effective_rows, entries_to_rows, rows_to_entries
 
 
 def _config_entry(cfg: CoreConfig) -> Entry:
@@ -100,3 +100,18 @@ def _git_proxy_entry() -> Entry:
 
     _apply.name = "git-proxy"
     return Entry(id="git-proxy", plugin=_apply)
+
+
+def test_rows_carry_the_config_keys_their_entries_declare(tmp_state_home: str):
+    """A row declares the ``CoreConfig`` fields it reads so a reload can tell what it needs to see."""
+    declared, undeclared, ordering_only = (
+        Entry(id="i18n", plugin=None, inject=["config"], config_keys=("language",)),
+        Entry(id="webserver", plugin=None, inject=["config"]),
+        Entry(id="ai", plugin=None, inject=["config"], config_keys=()),
+    )
+
+    rows = {row.id: row for row in entries_to_rows([declared, undeclared, ordering_only])}
+
+    assert rows["i18n"].config_keys == ("language",)
+    assert rows["webserver"].config_keys is None
+    assert rows["ai"].config_keys == ()

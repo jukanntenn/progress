@@ -214,6 +214,40 @@ async def test_registry_changed_re_arms_with_new_members(tmp_state_home: str):
     assert subsets[-1] == frozenset({"repo"})
 
 
+async def test_registry_change_during_teardown_is_a_no_op(tmp_state_home: str, monkeypatch: pytest.MonkeyPatch):
+    """A re-arm already awaiting the DB when its fiber starts unloading must stop there instead of
+    reading services from an inactive context (which used to surface as a captured AttributeError)."""
+    from progress.kernel.events import set_background_error_handler  # noqa: PLC0415
+    from progress.runtime import scheduled_run as module  # noqa: PLC0415
+
+    cfg = CoreConfig(state_home=tmp_state_home)
+    cfg.schedule = type(cfg.schedule)(cron="0 6 * * *")
+    instances = [_FakeIntegration("feed", FeedIntegrationConfig)]
+    errors: list[BaseException] = []
+    set_background_error_handler(lambda event, exc: errors.append(exc))
+    reading = asyncio.Event()
+    release = asyncio.Event()
+
+    async def slow_overrides(_instances: Any) -> dict[str, str]:
+        reading.set()
+        await release.wait()
+        return {}
+
+    try:
+        async with boot(_tree(cfg, instances) + [make_scheduled_run_entry()]) as ctx:  # noqa: RUF005
+            fiber = next(fiber for fiber in ctx.fiber.walk() if fiber.name == "scheduled-run")
+            monkeypatch.setattr(module, "resolve_schedule_overrides", slow_overrides)
+            await ctx.emit("integration/registry-changed", RegistryChangedPayload(names=["feed"]))
+            await reading.wait()
+
+            await fiber.dispose()
+            release.set()
+            await _drain_emit()
+    finally:
+        set_background_error_handler(None)
+    assert errors == []
+
+
 async def _fire_once(
     tmp_state_home: str,
     monkeypatch: pytest.MonkeyPatch,
