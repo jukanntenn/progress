@@ -107,9 +107,10 @@ async def set_language(body: LanguageUpdateRequest, request: Request) -> Languag
     """Update ``core.language`` atomically (used by the language switcher).
 
     Merges the new value into the existing ``[core]`` section so the rest of
-    the core config (tokens, markpost url, …) is preserved, then refreshes
-    ``app.state.cfg`` so the LocaleMiddleware picks up the new language on the
-    very next request — no restart needed.
+    the core config (tokens, markpost url, …) is preserved, then applies it
+    live like any other core save: the reload restarts the rows that read
+    ``language``, and the webserver row republishes ``app.state.cfg`` so the
+    LocaleMiddleware picks up the new language on the very next request.
     """
     new_language = _normalize_bcp47(body.language.strip()) if body.language else "en"
     core = await get_config("core")
@@ -121,12 +122,7 @@ async def set_language(body: LanguageUpdateRequest, request: Request) -> Languag
         await set_config("core", core)
     except ConfigException as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
-    cfg: CoreConfig = request.app.state.cfg
-    try:
-        request.app.state.cfg = cfg.model_copy(update={"language": new_language})
-    except Exception as e:
-        logger.warning("language update merge failed; keeping current cfg: %s", e)
-        report_severe(e)
+    await _apply_live(request, "core")
     record_business_event(
         "progress.config.language_changed",
         attributes={"language": new_language},
@@ -167,21 +163,7 @@ async def put_section(
     except ConfigException as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 
-    composer = getattr(request.app.state, "composer", None)
-    if composer is not None:
-        try:
-            await composer.reload_config(section=section)
-        except Exception as e:
-            logger.warning("live config reload failed; keeping current tree: %s", e)
-            report_severe(e)
-    elif section == "core":
-        db_core = await get_config("core")
-        if db_core:
-            try:
-                request.app.state.cfg = merge_db_config(request.app.state.cfg, db_core)
-            except Exception as e:
-                logger.warning("config refresh after PUT failed; keeping current cfg: %s", e)
-                report_severe(e)
+    await _apply_live(request, section)
 
     record_business_event(
         "progress.config.updated",
@@ -251,6 +233,34 @@ async def test_notifications(request: Request) -> TestNotificationResponse:
     results = [TestChannelResult(channel=r.channel, ok=r.ok, error=r.error) for r in outcome.results]
     summary = "ok" if outcome.ok else "partial_failure"
     return TestNotificationResponse(results=results, summary=summary)
+
+
+async def _apply_live(request: Request, section: str) -> None:
+    """Propagate a written section to the running tree; the row is already persisted.
+
+    With the composer up this is the L0 reload (rows that read a changed field
+    restart, a plugin section restarts its integration). Without it — a tree
+    booted outside the lifespan — the published ``app.state.cfg`` is re-merged
+    from the DB for the core section. A failed reload keeps the current tree:
+    the save succeeded, and the next reload or restart converges.
+    """
+    composer = getattr(request.app.state, "composer", None)
+    if composer is not None:
+        try:
+            await composer.reload_config(section=section)
+        except Exception as e:
+            logger.warning("live config reload failed; keeping current tree: %s", e)
+            report_severe(e)
+        return
+    if section != "core":
+        return
+    db_core = await get_config("core")
+    if db_core:
+        try:
+            request.app.state.cfg = merge_db_config(request.app.state.cfg, db_core)
+        except Exception as e:
+            logger.warning("config refresh after write failed; keeping current cfg: %s", e)
+            report_severe(e)
 
 
 def _get_section_model(section: str) -> type[BaseModel] | None:
