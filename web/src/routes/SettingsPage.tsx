@@ -1,11 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Eye, EyeOff, AlertCircle } from 'lucide-react'
+import { Eye, EyeOff, AlertCircle, Unlink } from 'lucide-react'
+import { $api, fetchClient } from '@/api/client'
+import { ProviderIcon } from '@/components/brand/ProviderIcon'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { Label } from '@/components/ui/Label'
-import { fetchClient } from '@/api/client'
+import { Spinner } from '@/components/ui/Spinner'
+import { useToast } from '@/components/providers/useToast'
 import { useAuth } from '@/auth/useAuth'
 
 function PasswordField({
@@ -36,6 +40,7 @@ function PasswordField({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           error={!!error}
+          autoComplete={id === 'currentPassword' ? 'current-password' : 'new-password'}
           className="pr-10"
         />
         <button
@@ -52,9 +57,119 @@ function PasswordField({
   )
 }
 
+function IdentityCard() {
+  const { t } = useTranslation()
+  const { toast } = useToast()
+  const { user, refreshUser } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const providersQuery = $api.useQuery('get', '/api/v1/auth/providers')
+  const linkMutation = $api.useMutation('post', '/api/v1/auth/oidc/link')
+  const unlinkMutation = $api.useMutation('delete', '/api/v1/auth/oidc/identity')
+  const sso = providersQuery.data?.oidc ?? null
+
+  useEffect(() => {
+    const linked = searchParams.get('link')
+    const failure = searchParams.get('link_error')
+    if (!linked && !failure) return
+    if (linked === 'ok') {
+      const provider = sso?.name ?? 'Single sign-on'
+      toast({ title: t('settings.linkDone', { provider }), variant: 'success' })
+    } else if (failure) {
+      const reason = t(`settings.linkErrors.${failure}`, {
+        defaultValue: t('settings.linkErrors.unknown'),
+      })
+      toast({ title: t('settings.linkFailed'), description: reason, variant: 'error' })
+    }
+    setSearchParams({}, { replace: true })
+  }, [])
+
+  if (!user) return null
+  const provider = sso?.name ?? user.oidc_issuer ?? ''
+  const linked = Boolean(user.oidc_issuer)
+
+  return (
+    <Card data-testid="identity-card">
+      <CardHeader>
+        <CardTitle>{t('settings.identity')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {linked ? (
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="bg-foreground text-background mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg p-1.5">
+                <ProviderIcon kind={sso?.kind ?? 'oidc'} className="h-full w-full" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-foreground text-sm font-medium">
+                  {t('settings.identityLinked', { provider })}
+                </p>
+                <p className="text-muted-foreground truncate font-mono text-xs">
+                  {user.oidc_issuer}
+                </p>
+                <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+                  {user.has_password
+                    ? t('settings.identityLinkedHint', { provider })
+                    : t('settings.identityNoPassword')}
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!user.has_password || unlinkMutation.isPending}
+              onClick={() =>
+                unlinkMutation.mutate(undefined, {
+                  onSuccess: async () => {
+                    await refreshUser()
+                    toast({ title: t('settings.unlinkDone'), variant: 'success' })
+                  },
+                  onError: () => toast({ title: t('settings.linkFailed'), variant: 'error' }),
+                })
+              }
+            >
+              {unlinkMutation.isPending ? (
+                <Spinner className="h-4 w-4" />
+              ) : (
+                <Unlink className="h-4 w-4" />
+              )}
+              {t('settings.unlink')}
+            </Button>
+          </div>
+        ) : sso ? (
+          <div className="space-y-3">
+            <p className="text-muted-foreground text-sm">{t('settings.identityNone')}</p>
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              {t('settings.linkProviderHint', { provider })}
+            </p>
+            <Button
+              className="w-full sm:w-auto"
+              disabled={linkMutation.isPending}
+              onClick={() =>
+                linkMutation.mutate(undefined, {
+                  onSuccess: (result) => {
+                    if (result.url) window.location.assign(result.url)
+                  },
+                  onError: () => toast({ title: t('settings.linkFailed'), variant: 'error' }),
+                })
+              }
+            >
+              <span className="bg-foreground text-background flex h-5 w-5 shrink-0 items-center justify-center rounded-md p-0.5">
+                <ProviderIcon kind={sso.kind} className="h-full w-full" />
+              </span>
+              {t('settings.linkProvider', { provider })}
+            </Button>
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-sm">{t('settings.identityNoProvider')}</p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export default function SettingsPage() {
   const { t } = useTranslation()
-  const { user } = useAuth()
+  const { user, refreshUser } = useAuth()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -63,17 +178,15 @@ export default function SettingsPage() {
   const [success, setSuccess] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  const needsFirstPassword = user?.has_password === false
   const passwordsMatch = newPassword === confirmPassword
   const sameAsCurrent = newPassword.length > 0 && newPassword === currentPassword
   const confirmError =
     confirmPassword.length > 0 && !passwordsMatch ? t('settings.passwordMismatch') : null
   const newError = sameAsCurrent ? t('settings.passwordSameAsCurrent') : null
+  const currentFilled = needsFirstPassword || currentPassword.length > 0
   const canSubmit =
-    currentPassword.length > 0 &&
-    newPassword.length >= 8 &&
-    passwordsMatch &&
-    !sameAsCurrent &&
-    !submitting
+    currentFilled && newPassword.length >= 8 && passwordsMatch && !sameAsCurrent && !submitting
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -103,7 +216,8 @@ export default function SettingsPage() {
         }
         return
       }
-      setSuccess(t('settings.passwordChanged'))
+      await refreshUser()
+      setSuccess(needsFirstPassword ? t('settings.passwordSet') : t('settings.passwordChanged'))
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
@@ -115,60 +229,73 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <h2 className="text-muted-foreground font-mono text-sm font-semibold tracking-wide uppercase">
-        {t('settings.changePassword')}
-      </h2>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('settings.changePassword')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="text-muted-foreground text-sm">
-              {t('settings.userLabel', { username: user?.username ?? '' })}
-            </div>
+    <div className="space-y-6">
+      <IdentityCard />
 
-            {globalError && (
-              <div className="border-destructive/30 bg-destructive/10 flex items-start gap-2 rounded-lg border p-3">
-                <AlertCircle className="text-destructive mt-0.5 h-4 w-4 shrink-0" />
-                <p className="text-destructive text-sm">{globalError}</p>
+      <div className="space-y-4">
+        <h2 className="text-muted-foreground font-mono text-sm font-semibold tracking-wide uppercase">
+          {needsFirstPassword ? t('settings.setPassword') : t('settings.changePassword')}
+        </h2>
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {needsFirstPassword ? t('settings.setPassword') : t('settings.changePassword')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="text-muted-foreground text-sm">
+                {t('settings.userLabel', { username: user?.username ?? '' })}
               </div>
-            )}
+              {needsFirstPassword && (
+                <p className="text-muted-foreground text-sm leading-relaxed">
+                  {t('settings.setPasswordHint')}
+                </p>
+              )}
 
-            <PasswordField
-              id="currentPassword"
-              label={t('settings.currentPassword')}
-              value={currentPassword}
-              onChange={setCurrentPassword}
-              error={fieldError}
-            />
+              {globalError && (
+                <div className="border-destructive/30 bg-destructive/10 flex items-start gap-2 rounded-lg border p-3">
+                  <AlertCircle className="text-destructive mt-0.5 h-4 w-4 shrink-0" />
+                  <p className="text-destructive text-sm">{globalError}</p>
+                </div>
+              )}
 
-            <PasswordField
-              id="newPassword"
-              label={t('settings.newPassword')}
-              value={newPassword}
-              onChange={setNewPassword}
-              placeholder={t('settings.newPasswordPlaceholder')}
-              error={newError}
-            />
+              {!needsFirstPassword && (
+                <PasswordField
+                  id="currentPassword"
+                  label={t('settings.currentPassword')}
+                  value={currentPassword}
+                  onChange={setCurrentPassword}
+                  error={fieldError}
+                />
+              )}
 
-            <PasswordField
-              id="confirmPassword"
-              label={t('settings.confirmPassword')}
-              value={confirmPassword}
-              onChange={setConfirmPassword}
-              error={confirmError}
-            />
+              <PasswordField
+                id="newPassword"
+                label={t('settings.newPassword')}
+                value={newPassword}
+                onChange={setNewPassword}
+                placeholder={t('settings.newPasswordPlaceholder')}
+                error={newError ?? (needsFirstPassword ? fieldError : null)}
+              />
 
-            {success && <p className="text-sm text-green-600">{success}</p>}
+              <PasswordField
+                id="confirmPassword"
+                label={t('settings.confirmPassword')}
+                value={confirmPassword}
+                onChange={setConfirmPassword}
+                error={confirmError}
+              />
 
-            <Button type="submit" disabled={!canSubmit} className="w-full">
-              {submitting ? t('settings.changing') : t('settings.submit')}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+              {success && <p className="text-sm text-green-600">{success}</p>}
+
+              <Button type="submit" disabled={!canSubmit} className="w-full">
+                {submitting ? t('settings.changing') : t('settings.submit')}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }

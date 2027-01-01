@@ -6,6 +6,15 @@ export interface AuthUser {
   email: string
   is_active: boolean
   is_superuser: boolean
+  display_name: string
+  avatar_url: string
+  has_password: boolean
+  oidc_issuer?: string | null
+}
+
+export interface SignInTokens {
+  access_token: string
+  refresh_token: string
 }
 
 export interface AuthContextValue {
@@ -15,6 +24,8 @@ export interface AuthContextValue {
   isAuthenticated: boolean
   isLoading: boolean
   login: (username: string, password: string) => Promise<void>
+  completeSignIn: (tokens: SignInTokens) => Promise<void>
+  refreshUser: () => Promise<void>
   logout: () => void
 }
 

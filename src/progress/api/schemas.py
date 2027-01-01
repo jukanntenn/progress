@@ -9,7 +9,7 @@ Per:
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -203,8 +203,118 @@ class LanguageUpdateRequest(BaseModel):
     language: str
 
 
+ProviderKind = Literal["pocket-id", "oidc"]
+
+
+class TokenResponse(BaseModel):
+    """A JWT pair; ``return_to`` rides along when single sign-on issues it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    return_to: str = ""
+
+
+class RefreshRequest(BaseModel):
+    """Body for ``POST /api/v1/auth/refresh``."""
+
+    model_config = ConfigDict(extra="forbid")
+    refresh_token: str = Field(min_length=1)
+
+
+class UserResponse(BaseModel):
+    """The authenticated user's profile and how it can sign in."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    id: int
+    username: str
+    email: str
+    is_active: bool
+    is_superuser: bool
+    display_name: str
+    avatar_url: str
+    has_password: bool
+    oidc_issuer: str | None = None
+
+
+class PasswordProvider(BaseModel):
+    """Whether the username and password form is offered."""
+
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool
+
+
+class OidcProviderInfo(BaseModel):
+    """The configured single sign-on provider as the sign-in page renders it."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    kind: ProviderKind
+    start_url: str
+
+
+class AuthProvidersResponse(BaseModel):
+    """Sign-in methods offered by ``GET /api/v1/auth/providers``."""
+
+    model_config = ConfigDict(extra="forbid")
+    password: PasswordProvider
+    oidc: OidcProviderInfo | None = None
+
+
+class OidcHandoffRequest(BaseModel):
+    """Body for ``POST /api/v1/auth/oidc/token``: the one-time code the callback carried."""
+
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(min_length=1, max_length=512)
+
+
+class OidcLinkStartResponse(BaseModel):
+    """Where the browser goes to start linking the signed-in account."""
+
+    model_config = ConfigDict(extra="forbid")
+    url: str
+
+
+class OidcDiscoverRequest(BaseModel):
+    """Body for ``POST /api/v1/auth/oidc/discover``; an empty issuer asks only for the redirect URI."""
+
+    model_config = ConfigDict(extra="forbid")
+    issuer_url: str = Field(default="", max_length=2048)
+
+
+class OidcProviderDiscovery(BaseModel):
+    """What the setup wizard shows about a reachable provider."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    kind: ProviderKind
+    issuer: str
+    authorization_endpoint: str
+    token_endpoint: str
+    userinfo_endpoint: str = ""
+    jwks_uri: str
+    end_session_endpoint: str = ""
+    scopes: list[str] = Field(default_factory=list)
+    signing_algs: list[str] = Field(default_factory=list)
+    client_setup_url: str
+
+
+class OidcDiscoveryResponse(BaseModel):
+    """Outcome of the setup wizard's connection check."""
+
+    model_config = ConfigDict(extra="forbid")
+    redirect_uri: str
+    provider: OidcProviderDiscovery | None = None
+    error_code: str | None = None
+    error: str | None = None
+
+
 __all__ = [
     "AllConfigResponse",
+    "AuthProvidersResponse",
     "ConfigReloadResponse",
     "ConfigSchemaResponse",
     "ConfigSectionResponse",
@@ -215,13 +325,24 @@ __all__ = [
     "IntegrationSummary",
     "LanguageResponse",
     "LanguageUpdateRequest",
+    "OidcDiscoverRequest",
+    "OidcDiscoveryResponse",
+    "OidcHandoffRequest",
+    "OidcLinkStartResponse",
+    "OidcProviderDiscovery",
+    "OidcProviderInfo",
     "PaginatedResponse",
     "PaginationMeta",
+    "PasswordProvider",
+    "ProviderKind",
     "RawMarkdownResponse",
     "ReadyResponse",
+    "RefreshRequest",
     "ReportDetail",
     "ReportSummary",
     "TestChannelResult",
     "TestNotificationResponse",
+    "TokenResponse",
+    "UserResponse",
     "VersionResponse",
 ]

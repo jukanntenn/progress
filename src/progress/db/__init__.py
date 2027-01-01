@@ -14,6 +14,7 @@ back with a plain ``model_validate``.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable, Sequence
 import logging
 from pathlib import Path
 from typing import Any
@@ -182,12 +183,19 @@ async def get_config(section: str) -> dict[str, Any]:
     return dict(data) if isinstance(data, dict) else {}
 
 
-async def set_config(section: str, data: dict[str, Any]) -> None:
+async def set_config(
+    section: str,
+    data: dict[str, Any],
+    *,
+    validators: Sequence[Callable[[Any], Awaitable[None]]] = (),
+) -> None:
     """Upsert a config section after Pydantic validation.
 
     校验失败抛 ConfigException（调用方转 422），DB 不变。
     core 段的内部字段（state_home / auth.secret_key / auth.initial_admin_password）
-    始终保留 DB 原值，不从前端提交覆盖。
+    始终保留 DB 原值，不从前端提交覆盖。``validators`` run on the validated
+    model after the schema check and before the upsert, so a caller can refuse
+    a payload that needs database state to judge.
     """
     if not isinstance(data, dict):
         raise ConfigException(f"config section '{section}' payload must be a JSON object")
@@ -208,6 +216,9 @@ async def set_config(section: str, data: dict[str, Any]) -> None:
         validated = model.model_validate(data)
     except ValidationError as e:
         raise ConfigException(_format_validation_errors(section, e)) from e
+
+    for validate in validators:
+        await validate(validated)
 
     payload = _dump_plaintext(validated)
     await Config.update_or_create(section=section, defaults={"data": payload})

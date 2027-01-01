@@ -15,6 +15,7 @@ from progress.api.routes import (
     auth as auth_routes,
     config as config_routes,
     integrations as integration_routes,
+    oidc as oidc_routes,
     reports as report_routes,
     rss as rss_routes,
     system as system_routes,
@@ -31,6 +32,7 @@ def register_routers(app: FastAPI) -> None:
 
     app.include_router(system_routes.router)
     app.include_router(auth_routes.router, prefix=API_PREFIX)
+    app.include_router(oidc_routes.router, prefix=API_PREFIX)
     app.include_router(report_routes.router, prefix=API_PREFIX)
     app.include_router(config_routes.router, prefix=API_PREFIX)
     app.include_router(integration_routes.router, prefix=API_PREFIX)

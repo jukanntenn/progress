@@ -76,9 +76,12 @@ def test_every_configured_app_is_documented(schema: Schema) -> None:
 
 def test_tables_are_sorted_and_carry_their_code_location(schema: Schema) -> None:
     core = schema.apps[0]
-    assert [table.name for table in core.tables] == ["batches", "config", "reports", "users"]
+    assert [table.name for table in core.tables] == ["auth_handoffs", "batches", "config", "reports", "users"]
     assert (core.models_module, core.migrations) == ("progress.db.models", Path("src/progress/db/migrations"))
-    assert (core.tables[0].model, core.tables[0].source) == ("Batch", Path("src/progress/db/models/batch.py"))
+    assert (core.tables[0].model, core.tables[0].source) == (
+        "AuthHandoff",
+        Path("src/progress/db/models/auth_handoff.py"),
+    )
 
 
 def test_generated_primary_key_is_the_sqlite_autoincrement_rowid(schema: Schema) -> None:
@@ -111,6 +114,8 @@ def test_unique_index_and_unique_together(schema: Schema) -> None:
     assert _column_of(schema, "changelog_trackers", "url").constraints == ("UNIQUE",)
     assert _table_of(schema, "batches").indexes == ("UNIQUE (`report_id`, `seq`)",)
     assert _table_of(schema, "reports").indexes == ()
+    assert _table_of(schema, "users").indexes == ("UNIQUE (`oidc_issuer`, `oidc_sub`)",)
+    assert _column_of(schema, "auth_handoffs", "token_hash").constraints == ("UNIQUE", "INDEX")
 
 
 def test_python_default_and_db_default_are_reported_separately(schema: Schema) -> None:

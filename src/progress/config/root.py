@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from zoneinfo import available_timezones
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 from progress.cli.notifications.config import NotificationConfig
@@ -143,12 +143,113 @@ class WebConfig(BaseModel):
     )
 
 
+class OidcConfig(BaseModel):
+    """OpenID Connect single sign-on (Web class).
+
+    Progress is the relying party of one OpenID Connect provider (Pocket ID,
+    Authentik, Keycloak, …). ``enabled`` switches it on together with
+    ``issuer_url`` and ``client_id``; an empty ``client_secret`` makes Progress
+    a public client that authenticates with PKCE alone.
+    """
+
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"ui_widget": "oidc-setup"})
+
+    enabled: bool = Field(
+        default=False,
+        title="Enable Single Sign-On",
+        description="Let users sign in through the OpenID Connect provider configured here.",
+    )
+    issuer_url: str = Field(
+        default="",
+        title="Issuer URL",
+        description="Base URL of the identity provider, without a trailing slash. Progress reads "
+        "`/.well-known/openid-configuration` from it.",
+        examples=["https://id.example.com"],
+    )
+    client_id: str = Field(
+        default="",
+        title="Client ID",
+        description="Client identifier the provider issued for Progress.",
+    )
+    client_secret: SecretStr = Field(
+        default=SecretStr(""),
+        title="Client Secret",
+        description="Secret of a confidential client. Leave empty for a public client, which "
+        "authenticates with PKCE alone.",
+    )
+    redirect_url: str = Field(
+        default="",
+        title="Redirect URL",
+        description="Callback URL registered at the provider. Leave empty to derive it from the public web base URL.",
+        examples=["https://progress.example.com/api/v1/auth/oidc/callback"],
+    )
+    scopes: str = Field(
+        default="openid profile email",
+        title="Scopes",
+        description="Space-separated scopes requested from the provider. `openid` is required.",
+        examples=["openid profile email", "openid profile email groups"],
+    )
+    provider_name: str = Field(
+        default="",
+        title="Provider Name",
+        description="Label on the sign-in button. Leave empty to use the provider's detected name.",
+        examples=["Pocket ID"],
+    )
+    auto_provision: bool = Field(
+        default=True,
+        title="Create Accounts Automatically",
+        description="Create a local account on a user's first sign-in. When off, only accounts "
+        "provisioned ahead of time or linked from the Account page can sign in.",
+    )
+    link_by_email: bool = Field(
+        default=False,
+        title="Link by Verified Email",
+        description="On a first sign-in, attach the provider identity to the existing local account "
+        "holding the same email — only when the provider reports the email as verified.",
+    )
+    superuser_groups: list[str] = Field(
+        default_factory=list,
+        title="Superuser Groups",
+        description="Provider groups whose members are superusers. When set, superuser status follows "
+        "the provider's groups on every sign-in; when empty, Progress never changes roles at sign-in.",
+    )
+    allow_password_login: bool = Field(
+        default=True,
+        title="Allow Password Sign-In",
+        description="Keep the username and password form on the sign-in page. Cannot be turned off "
+        "while no superuser can sign in with single sign-on.",
+    )
+
+    @field_validator("issuer_url")
+    @classmethod
+    def normalize_issuer(cls, v: str) -> str:
+        return v.strip().rstrip("/")
+
+    @field_validator("scopes")
+    @classmethod
+    def require_openid_scope(cls, v: str) -> str:
+        scopes = v.split()
+        if scopes and "openid" not in scopes:
+            raise ValueError("scopes must include openid")
+        return " ".join(scopes)
+
+    @model_validator(mode="after")
+    def require_client_when_enabled(self) -> OidcConfig:
+        if self.enabled:
+            if not self.issuer_url:
+                raise ValueError("issuer_url is required when single sign-on is enabled")
+            if not self.client_id:
+                raise ValueError("client_id is required when single sign-on is enabled")
+        return self
+
+
 class AuthConfig(BaseModel):
     """Authentication configuration (Web class).
 
     When ``enabled`` is ``True`` (default), all non-public API endpoints require
     a valid Bearer JWT. ``secret_key`` signs the JWTs; if left empty at startup
     a random key is generated, persisted to the DB config, and used thereafter.
+    ``oidc`` configures single sign-on through an OpenID Connect provider.
     """
 
     model_config = ConfigDict(
@@ -192,6 +293,7 @@ class AuthConfig(BaseModel):
         title="Initial Admin Password",
         description="Password of the initial superuser. A random password is printed to the logs if left empty.",
     )
+    oidc: OidcConfig = Field(default_factory=OidcConfig)
 
 
 class ScheduleConfig(BaseModel):

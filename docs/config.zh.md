@@ -69,7 +69,7 @@ state_home = "data"
 
 机密字段（`gh_token`、`api_key`、`password`、`webhook_url`、`dsn` 以及 markpost 的 `url`）都是 `pydantic.SecretStr`：以真实明文存入受信任的内部数据库，并由 API 原样返回。浏览器把它们渲染为带显示切换的密码输入框；不存在掩码哨兵值——提交什么，就存储什么。`SecretStr` 使序列化输出保持掩码（`**********`），日志与异常上报永不携带真实值。
 
-系统内部字段（`state_home`、`auth.secret_key`、`auth.initial_admin_password`）不出现在可编辑 schema 中，也不出现在 API 响应中；写入时始终保留其数据库值。
+系统内部字段（`state_home`、`auth.secret_key`、`auth.initial_admin_password`）不出现在可编辑 schema 中，也不出现在 API 响应中；写入时始终保留其数据库值。`auth.oidc` 配置通过 OpenID Connect 提供方的单点登录；认证卡片将其渲染为引导式配置——见[单点登录](single-sign-on.zh.md)。
 
 <a id="scheduling"></a>
 

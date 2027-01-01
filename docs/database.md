@@ -8,6 +8,7 @@ Look up every table Progress stores, with its columns, keys, defaults, indexes, 
 
 | Table | App | Purpose |
 |---|---|---|
+| [`auth_handoffs`](#auth_handoffs) | `core` | Single-use, short-lived artifact of a browser sign-in hand-off. |
 | [`batches`](#batches) | `core` | — |
 | [`changelog_trackers`](#changelog_trackers) | `changelog` | Changelog source with last-seen version checkpoint. |
 | [`config`](#config) | `core` | — |
@@ -29,6 +30,25 @@ Look up every table Progress stores, with its columns, keys, defaults, indexes, 
 ## `core` app
 
 Models `progress.db.models` · migrations `src/progress/db/migrations/`
+
+### `auth_handoffs`
+
+Model `AuthHandoff` · [`src/progress/db/models/auth_handoff.py`](../src/progress/db/models/auth_handoff.py)
+
+Single-use, short-lived artifact of a browser sign-in hand-off.
+
+Rows are keyed by the SHA-256 of the random token the browser carries (state, ticket or code), bound to the browser through a cookie hash, and deleted the first time they are presented.
+
+| Column | ORM field | SQLite type | Nullable | Default | DB default | Constraints |
+|---|---|---|---|---|---|---|
+| `id` | `IntField` | `INTEGER` | no | — | — | PRIMARY KEY AUTOINCREMENT |
+| `kind` | `CharField(max_length=16)` | `VARCHAR(16)` | no | — | — |  |
+| `token_hash` | `CharField(max_length=64)` | `VARCHAR(64)` | no | — | — | UNIQUE, INDEX |
+| `binding_hash` | `CharField(max_length=64)` | `VARCHAR(64)` | no | — | — |  |
+| `payload` | `JSONField` | `JSON` | no | dict() | — |  |
+| `expires_at` | `DatetimeField` | `TIMESTAMP` | no | — | — |  |
+| `created_at` | `DatetimeField` | `TIMESTAMP` | no | now_utc() | — |  |
+| `updated_at` | `DatetimeField` | `TIMESTAMP` | no | now_utc() | — |  |
 
 ### `batches`
 
@@ -85,8 +105,14 @@ Model `User` · [`src/progress/db/models/user.py`](../src/progress/db/models/use
 | `hashed_password` | `CharField(max_length=255)` | `VARCHAR(255)` | no | — | — |  |
 | `is_active` | `BooleanField` | `INT` | no | True | — |  |
 | `is_superuser` | `BooleanField` | `INT` | no | False | — |  |
+| `display_name` | `CharField(max_length=128)` | `VARCHAR(128)` | no | "" | — |  |
+| `avatar_url` | `CharField(max_length=512)` | `VARCHAR(512)` | no | "" | — |  |
+| `oidc_issuer` | `CharField(max_length=255)` | `VARCHAR(255)` | yes | — | — |  |
+| `oidc_sub` | `CharField(max_length=255)` | `VARCHAR(255)` | yes | — | — |  |
 | `created_at` | `DatetimeField` | `TIMESTAMP` | no | now_utc() | — |  |
 | `updated_at` | `DatetimeField` | `TIMESTAMP` | no | now_utc() | — |  |
+
+- UNIQUE (`oidc_issuer`, `oidc_sub`)
 
 ## `changelog` app
 

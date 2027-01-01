@@ -13,4 +13,4 @@ uv run progress users reset-password <name> [-p <password>]   # random if -p omi
 uv run progress users deactivate <name>
 ```
 
-自助修改密码的入口在 Web UI（设置页，右上角用户菜单），也可通过 `POST /api/v1/auth/change-password` 进行（需提供当前密码）。
+自助修改密码的入口在 Web UI（设置页，右上角用户菜单），也可通过 `POST /api/v1/auth/change-password` 进行（需提供当前密码；通过单点登录创建的账户设置首个密码时无需提供）。通过 OpenID Connect 提供方的单点登录在同一张认证卡片中配置——见[单点登录](single-sign-on.zh.md)。

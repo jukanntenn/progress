@@ -23,6 +23,8 @@
     "docs/migrations.zh.md": 300,
     "docs/monitoring.md": 1600,
     "docs/monitoring.zh.md": 650,
+    "docs/single-sign-on.md": 1100,
+    "docs/single-sign-on.zh.md": 400,
     "docs/observability.md": 1450,
     "docs/observability.zh.md": 600,
     "docs/observability-deploy.md": 1950,

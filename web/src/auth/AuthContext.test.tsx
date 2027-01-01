@@ -10,14 +10,18 @@ import en from '@/i18n/en.json'
 // real client needs an absolute baseUrl + a fetch that MSW can intercept,
 // which is awkward under jsdom. The stub records calls and returns canned
 // responses, which is all the auth components need.
-const { mockPost, mockGet } = vi.hoisted(() => ({
+const { mockPost, mockGet, mockUseQuery } = vi.hoisted(() => ({
   mockPost: vi.fn(),
   mockGet: vi.fn(),
+  mockUseQuery: vi.fn(),
 }))
 vi.mock('@/api/client', () => ({
   fetchClient: {
     POST: mockPost,
     GET: mockGet,
+  },
+  $api: {
+    useQuery: mockUseQuery,
   },
 }))
 
@@ -39,9 +43,14 @@ beforeAll(async () => {
   }
 })
 
+function passwordOnlyProviders() {
+  return { data: { password: { enabled: true }, oidc: null }, isPending: false }
+}
+
 beforeEach(() => {
   mockPost.mockReset()
   mockGet.mockReset()
+  mockUseQuery.mockReset().mockImplementation(passwordOnlyProviders)
   localStorage.clear()
 })
 

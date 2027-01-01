@@ -10,11 +10,12 @@ import {
   Rss,
   ChevronDown,
   Settings as SettingsIcon,
+  UserCircle,
 } from 'lucide-react'
 import { Menu } from '@base-ui/react'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { useTheme } from '@/components/providers/useTheme'
-import { useAuth } from '@/auth/useAuth'
+import { useAuth, type AuthUser } from '@/auth/useAuth'
 import { cn } from '@/lib/utils'
 
 const navItems = [{ to: '/reports', key: 'nav.reports' }] as const
@@ -42,6 +43,37 @@ function ThemeToggle() {
   )
 }
 
+function UserAvatar({ user, className }: { user: AuthUser; className?: string }) {
+  const name = user.display_name || user.username
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
+  if (user.avatar_url) {
+    return (
+      <img
+        src={user.avatar_url}
+        alt=""
+        referrerPolicy="no-referrer"
+        className={cn('rounded-full object-cover', className)}
+      />
+    )
+  }
+  return (
+    <span
+      className={cn(
+        'bg-primary/15 text-primary flex items-center justify-center rounded-full text-[10px] font-semibold',
+        className,
+      )}
+    >
+      {initials}
+    </span>
+  )
+}
+
 function UserMenu() {
   const { t } = useTranslation()
   const { user, logout } = useAuth()
@@ -49,13 +81,26 @@ function UserMenu() {
   if (!user) return null
   return (
     <Menu.Root>
-      <Menu.Trigger className="text-muted-foreground hover:bg-accent hover:text-foreground glass-chip inline-flex h-9 items-center gap-1.5 rounded-lg px-2 transition-colors">
-        <span className="hidden text-xs font-medium sm:inline">{user.username}</span>
+      <Menu.Trigger
+        aria-label={t('settings.nav.account')}
+        className="text-muted-foreground hover:bg-accent hover:text-foreground glass-chip inline-flex h-9 items-center gap-1.5 rounded-lg px-2 transition-colors"
+      >
+        <UserAvatar user={user} className="h-6 w-6" />
+        <span className="hidden max-w-32 truncate text-xs font-medium sm:inline">
+          {user.display_name || user.username}
+        </span>
         <ChevronDown className="h-4 w-4" />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner className="z-50" sideOffset={6}>
           <Menu.Popup className="glass-popover animate-scale-in min-w-44 rounded-xl p-1.5">
+            <Menu.Item
+              className="focus:bg-accent/50 text-foreground flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors outline-none"
+              onClick={() => navigate('/settings/account')}
+            >
+              <UserCircle className="h-4 w-4" />
+              {t('settings.nav.account')}
+            </Menu.Item>
             <Menu.Item
               className="focus:bg-accent/50 text-foreground flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors outline-none"
               onClick={() => navigate('/settings/config/core')}

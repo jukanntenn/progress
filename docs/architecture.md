@@ -18,7 +18,7 @@ progress is a GitHub project tracking tool: it traces multi-repo code changes, r
 | `src/progress/runtime/` | The app's own plugins + composition: the base service entries, the pipeline runner, the scheduler, profile layers | `compose_base` / `compose_serve` / `compose_users` |
 | `src/progress/integrations/` | Business plugins, one self-contained package each (repo, changelog, proposal, feed, v2ex) | `@register("<name>")` |
 | `src/progress/observability/` | OTel + structlog + Bugsink sinks and the call-site API above them | `report_severe` / `observe_span` / `record_business_event` |
-| `src/progress/utils/` | Pure helpers (http, templating, markdown, i18n, timezone, text) | — |
+| `src/progress/utils/` | Pure helpers (http, templating, markdown, i18n, timezone, text, OpenID Connect client) | — |
 | `src/progress/cli/` | Typer entry: run/serve/inspect/plugin/users + reports, notifications, AI, git | [`progress` command](cli-help.md) |
 | `src/progress/api/` | FastAPI entry package (routes, auth, deps, middleware) | `create_app` |
 | `web/` | React 19 + Vite SPA consuming the OpenAPI schema | HTTP `/api` |

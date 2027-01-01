@@ -73,6 +73,9 @@ function buildUiSchema(schema: RJSFSchema): UiSchema {
   const walk = (node: RJSFSchema | undefined, path: string[]) => {
     const resolved = resolveLocalRef(node, schema)
     if (!resolved || typeof resolved !== 'object') return
+    if ((resolved as Record<string, unknown>).ui_widget === 'oidc-setup') {
+      setAtPath(path, { 'ui:field': 'OidcSetupField' })
+    }
     if (resolved.format === 'password') {
       setAtPath(path, { 'ui:emptyValue': '' })
     }
