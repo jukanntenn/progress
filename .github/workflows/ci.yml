@@ -89,7 +89,7 @@ jobs:
       - name: Tear down stack
         if: always()
         run: docker compose -f tests/e2e/feed/docker-compose.yml down -v
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: ./coverage.xml
           fail_ci_if_error: false
@@ -120,7 +120,7 @@ jobs:
       # pnpm test emits web/coverage/clover.xml via the coverage config in
       # vite.config.ts. Uploaded alongside the backend's coverage.xml so
       # codecov merges both into a single project view.
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: ./coverage/clover.xml
           fail_ci_if_error: false
