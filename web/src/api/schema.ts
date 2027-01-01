@@ -85,7 +85,7 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Authenticate and issue JWTs.
+         * @description Authenticate with a username and password and issue JWTs.
          */
         post: operations["login_api_v1_auth_login_post"];
         delete?: never;
@@ -145,9 +145,149 @@ export interface paths {
         put?: never;
         /**
          * Change Password
-         * @description Change the current user's password.
+         * @description Change the current user's password, or set the first one of a single sign-on account.
          */
         post: operations["change_password_api_v1_auth_change_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auth Providers
+         * @description The sign-in methods offered; the sign-in page renders from this.
+         */
+        get: operations["auth_providers_api_v1_auth_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Oidc Start
+         * @description Begin a sign-in round trip — or an account link when a link ticket is presented.
+         */
+        get: operations["oidc_start_api_v1_auth_oidc_start_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Oidc Callback
+         * @description Finish a sign-in round trip and hand the browser to the SPA.
+         */
+        get: operations["oidc_callback_api_v1_auth_oidc_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oidc Token
+         * @description Swap the callback's one-time code for a JWT pair; only the browser that started the sign-in can.
+         */
+        post: operations["oidc_token_api_v1_auth_oidc_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oidc Link
+         * @description Permission for a signed-in user to start the account-linking round trip.
+         */
+        post: operations["oidc_link_api_v1_auth_oidc_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Oidc Unlink
+         * @description Unlink the provider identity of the signed-in account.
+         */
+        delete: operations["oidc_unlink_api_v1_auth_oidc_identity_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oidc Discover
+         * @description The setup wizard's connection check: discovery document and key set of ``issuer_url``.
+         */
+        post: operations["oidc_discover_api_v1_auth_oidc_discover_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -433,9 +573,23 @@ export interface components {
                 };
             };
         };
-        /** ChangePasswordRequest */
+        /**
+         * AuthProvidersResponse
+         * @description Sign-in methods offered by ``GET /api/v1/auth/providers``.
+         */
+        AuthProvidersResponse: {
+            password: components["schemas"]["PasswordProvider"];
+            oidc?: components["schemas"]["OidcProviderInfo"] | null;
+        };
+        /**
+         * ChangePasswordRequest
+         * @description ``current_password`` is required only for an account that already has one.
+         */
         ChangePasswordRequest: {
-            /** Current Password */
+            /**
+             * Current Password
+             * @default
+             */
             current_password: string;
             /** New Password */
             new_password: string;
@@ -550,6 +704,98 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * OidcDiscoverRequest
+         * @description Body for ``POST /api/v1/auth/oidc/discover``; an empty issuer asks only for the redirect URI.
+         */
+        OidcDiscoverRequest: {
+            /**
+             * Issuer Url
+             * @default
+             */
+            issuer_url: string;
+        };
+        /**
+         * OidcDiscoveryResponse
+         * @description Outcome of the setup wizard's connection check.
+         */
+        OidcDiscoveryResponse: {
+            /** Redirect Uri */
+            redirect_uri: string;
+            provider?: components["schemas"]["OidcProviderDiscovery"] | null;
+            /** Error Code */
+            error_code?: string | null;
+            /** Error */
+            error?: string | null;
+        };
+        /**
+         * OidcHandoffRequest
+         * @description Body for ``POST /api/v1/auth/oidc/token``: the one-time code the callback carried.
+         */
+        OidcHandoffRequest: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * OidcLinkStartResponse
+         * @description Where the browser goes to start linking the signed-in account.
+         */
+        OidcLinkStartResponse: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * OidcProviderDiscovery
+         * @description What the setup wizard shows about a reachable provider.
+         */
+        OidcProviderDiscovery: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pocket-id" | "oidc";
+            /** Issuer */
+            issuer: string;
+            /** Authorization Endpoint */
+            authorization_endpoint: string;
+            /** Token Endpoint */
+            token_endpoint: string;
+            /**
+             * Userinfo Endpoint
+             * @default
+             */
+            userinfo_endpoint: string;
+            /** Jwks Uri */
+            jwks_uri: string;
+            /**
+             * End Session Endpoint
+             * @default
+             */
+            end_session_endpoint: string;
+            /** Scopes */
+            scopes?: string[];
+            /** Signing Algs */
+            signing_algs?: string[];
+            /** Client Setup Url */
+            client_setup_url: string;
+        };
+        /**
+         * OidcProviderInfo
+         * @description The configured single sign-on provider as the sign-in page renders it.
+         */
+        OidcProviderInfo: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pocket-id" | "oidc";
+            /** Start Url */
+            start_url: string;
+        };
         /** PaginatedResponse[ReportSummary] */
         PaginatedResponse_ReportSummary_: {
             /** Items */
@@ -574,6 +820,14 @@ export interface components {
              * @default false
              */
             has_next: boolean;
+        };
+        /**
+         * PasswordProvider
+         * @description Whether the username and password form is offered.
+         */
+        PasswordProvider: {
+            /** Enabled */
+            enabled: boolean;
         };
         /**
          * RawMarkdownResponse
@@ -605,7 +859,10 @@ export interface components {
              */
             database: string;
         };
-        /** RefreshRequest */
+        /**
+         * RefreshRequest
+         * @description Body for ``POST /api/v1/auth/refresh``.
+         */
         RefreshRequest: {
             /** Refresh Token */
             refresh_token: string;
@@ -680,7 +937,10 @@ export interface components {
             /** Summary */
             summary: string;
         };
-        /** TokenResponse */
+        /**
+         * TokenResponse
+         * @description A JWT pair; ``return_to`` rides along when single sign-on issues it.
+         */
         TokenResponse: {
             /** Access Token */
             access_token: string;
@@ -691,8 +951,16 @@ export interface components {
              * @default bearer
              */
             token_type: string;
+            /**
+             * Return To
+             * @default
+             */
+            return_to: string;
         };
-        /** UserResponse */
+        /**
+         * UserResponse
+         * @description The authenticated user's profile and how it can sign in.
+         */
         UserResponse: {
             /** Id */
             id: number;
@@ -704,6 +972,14 @@ export interface components {
             is_active: boolean;
             /** Is Superuser */
             is_superuser: boolean;
+            /** Display Name */
+            display_name: string;
+            /** Avatar Url */
+            avatar_url: string;
+            /** Has Password */
+            has_password: boolean;
+            /** Oidc Issuer */
+            oidc_issuer?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -923,6 +1199,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auth_providers_api_v1_auth_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthProvidersResponse"];
+                };
+            };
+        };
+    };
+    oidc_start_api_v1_auth_oidc_start_get: {
+        parameters: {
+            query?: {
+                return_to?: string;
+                ticket?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    oidc_callback_api_v1_auth_oidc_callback_get: {
+        parameters: {
+            query?: {
+                error?: string;
+                code?: string;
+                state?: string;
+                iss?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    oidc_token_api_v1_auth_oidc_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcHandoffRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    oidc_link_api_v1_auth_oidc_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcLinkStartResponse"];
+                };
+            };
+        };
+    };
+    oidc_unlink_api_v1_auth_oidc_identity_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+        };
+    };
+    oidc_discover_api_v1_auth_oidc_discover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcDiscoverRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcDiscoveryResponse"];
                 };
             };
             /** @description Validation Error */

@@ -13,4 +13,4 @@ uv run progress users reset-password <name> [-p <password>]   # random if -p omi
 uv run progress users deactivate <name>
 ```
 
-Self-service password change is in the Web UI (Settings page, top-right user menu) and via `POST /api/v1/auth/change-password` (requires current password).
+Self-service password change is in the Web UI (Settings page, top-right user menu) and via `POST /api/v1/auth/change-password` (requires the current password; an account created through single sign-on sets its first password without one). Single sign-on through an OpenID Connect provider is configured on the same Authentication card — see [single sign-on](single-sign-on.md).

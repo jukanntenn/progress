@@ -37,7 +37,7 @@ progress/
 │   │   ├── base.py         # BaseModel (abstract, auto-refresh updated_at)
 │   │   ├── tortoise_config.py  # build_tortoise_config + TORTOISE_ORM (CLI/runtime shared)
 │   │   ├── migrations/     # core migrations (Report/Batch/Config)
-│   │   └── models/         # core state models (report/batch/config)
+│   │   └── models/         # core state models (report/batch/config/user/auth_handoff)
 │   │
 │   ├── integrations/       # Shared: business plugins (Django-app style)
 │   │   ├── __init__.py
@@ -102,7 +102,7 @@ progress/
 │   └── api/                # FastAPI entry package (symmetric with cli/)
 │       ├── __init__.py     # create_app + lifespan + middleware registration
 │       ├── main.py         # app = create_app() (ASGI entry)
-│       ├── routes/         # {config,reports,integrations,rss,system}.py + _limiter.py
+│       ├── routes/         # {auth,config,integrations,oidc,reports,rss,system}.py + _limiter.py
 │       ├── deps.py / middleware.py / errors.py / schemas.py / markdown.py
 │
 ├── web/                    # Frontend (top-level Vite SPA) + web/e2e/ (Playwright);

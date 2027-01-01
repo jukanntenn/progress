@@ -142,6 +142,45 @@ async def db_with_reports(app_client):
     return app_client
 
 
+@pytest.fixture
+async def oidc_client(auth_client):
+    """``(app, client)`` for single sign-on tests: the admin has a known password and stays signed out."""
+    app, client = auth_client
+    admin = await User.filter(username="admin").first()
+    assert admin is not None
+    admin.hashed_password = hash_password("test-password-123")
+    await admin.save(update_fields=["hashed_password", "updated_at"])
+    return app, client
+
+
+@pytest.fixture
+def configure_oidc():
+    """Point the running app's single sign-on at a provider and mirror it into the DB section."""
+    from progress.config.root import OidcConfig  # noqa: PLC0415
+    from progress.db import get_config, set_config  # noqa: PLC0415
+    from progress.utils.oidc import invalidate_discovery  # noqa: PLC0415
+
+    async def _configure(app, issuer_url: str, **overrides) -> None:
+        settings = {"enabled": True, "issuer_url": issuer_url, "client_id": "progress-client", **overrides}
+        app.state.cfg.auth.oidc = OidcConfig.model_validate(settings)
+        invalidate_discovery(issuer_url)
+        core = await get_config("core")
+        core.setdefault("auth", {})["oidc"] = settings
+        await set_config("core", core)
+
+    return _configure
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limiter():
+    """The limiter's in-memory storage outlives a test; start each one with an empty window."""
+    from progress.api.routes._limiter import limiter  # noqa: PLC0415
+
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
 @pytest.fixture(autouse=True)
 def no_ambient_progress_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Drop ``PROGRESS_*`` from the ambient environment before each test.

@@ -47,6 +47,7 @@ from progress.db.models import User
 from progress.errors import ConfigException
 from progress.integrations.registry import discover_integrations
 from progress.observability import record_business_event, report_severe
+from progress.runtime.auth import guard_sign_in_lockout
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +163,7 @@ async def put_section(
             detail=f"unknown config section: {section}",
         )
     try:
-        await set_config(section, body.data)
+        await set_config(section, body.data, validators=[guard_sign_in_lockout] if section == "core" else [])
     except ConfigException as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 

@@ -101,6 +101,7 @@ The whole runtime is async. `pyproject.toml` sets `asyncio_mode = "auto"`, so bo
 | **AI** (Pydantic AI) | `TestModel` / `FunctionModel` + `agent.override` | Real agent run-loop executes; only the LLM backend is replaced. |
 | **SMTP** (aiosmtplib) | `aiosmtpd` local server | Real SMTP protocol over loopback. |
 | **HTTP server** (markpost / webhooks / changelog fetch) | `pytest-httpserver` | Real local HTTP server with deterministic responses. |
+| **OpenID Connect provider** (single sign-on) | `pytest-httpserver` mini provider (`tests/component/_oidc_provider.py`) with a real RSA key | Genuine discovery, JWKS, token, and userinfo endpoints; Progress's own verification runs for real. |
 | **Time** | `time-machine` | Fast wall-clock freezing; preferred over `freezegun`. |
 | **FastAPI app** (component tests) | `httpx.AsyncClient` + `ASGITransport` | Use `asgi-lifespan.LifespanManager` to trigger lifespan. |
 | **DB** | Real SQLite tmp file | Real tortoise-orm queries; never mock the DB. |

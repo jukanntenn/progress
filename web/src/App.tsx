@@ -6,6 +6,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { RequireAuth } from '@/auth/RequireAuth'
 import LoginPage from '@/auth/LoginPage'
+import LoginCallbackPage from '@/auth/LoginCallbackPage'
 import SettingsPage from '@/routes/SettingsPage'
 
 const ReportsListPage = lazy(() => import('@/routes/ReportsListPage'))
@@ -35,6 +36,14 @@ const router = createBrowserRouter([
     element: (
       <ErrorBoundary>
         <LoginPage />
+      </ErrorBoundary>
+    ),
+  },
+  {
+    path: '/login/callback',
+    element: (
+      <ErrorBoundary>
+        <LoginCallbackPage />
       </ErrorBoundary>
     ),
   },

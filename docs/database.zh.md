@@ -8,6 +8,7 @@
 
 | 表 | 应用 | 用途 |
 |---|---|---|
+| [`auth_handoffs`](#auth_handoffs) | `core` | Single-use, short-lived artifact of a browser sign-in hand-off. |
 | [`batches`](#batches) | `core` | — |
 | [`changelog_trackers`](#changelog_trackers) | `changelog` | Changelog source with last-seen version checkpoint. |
 | [`config`](#config) | `core` | — |
@@ -29,6 +30,25 @@
 ## `core` 应用
 
 模型 `progress.db.models` · 迁移 `src/progress/db/migrations/`
+
+### `auth_handoffs`
+
+模型 `AuthHandoff` · [`src/progress/db/models/auth_handoff.py`](../src/progress/db/models/auth_handoff.py)
+
+Single-use, short-lived artifact of a browser sign-in hand-off.
+
+Rows are keyed by the SHA-256 of the random token the browser carries (state, ticket or code), bound to the browser through a cookie hash, and deleted the first time they are presented.
+
+| 列 | ORM 字段 | SQLite 类型 | 可空 | 默认值 | 数据库默认值 | 约束 |
+|---|---|---|---|---|---|---|
+| `id` | `IntField` | `INTEGER` | 否 | — | — | PRIMARY KEY AUTOINCREMENT |
+| `kind` | `CharField(max_length=16)` | `VARCHAR(16)` | 否 | — | — |  |
+| `token_hash` | `CharField(max_length=64)` | `VARCHAR(64)` | 否 | — | — | UNIQUE, INDEX |
+| `binding_hash` | `CharField(max_length=64)` | `VARCHAR(64)` | 否 | — | — |  |
+| `payload` | `JSONField` | `JSON` | 否 | dict() | — |  |
+| `expires_at` | `DatetimeField` | `TIMESTAMP` | 否 | — | — |  |
+| `created_at` | `DatetimeField` | `TIMESTAMP` | 否 | now_utc() | — |  |
+| `updated_at` | `DatetimeField` | `TIMESTAMP` | 否 | now_utc() | — |  |
 
 ### `batches`
 
@@ -85,8 +105,14 @@
 | `hashed_password` | `CharField(max_length=255)` | `VARCHAR(255)` | 否 | — | — |  |
 | `is_active` | `BooleanField` | `INT` | 否 | True | — |  |
 | `is_superuser` | `BooleanField` | `INT` | 否 | False | — |  |
+| `display_name` | `CharField(max_length=128)` | `VARCHAR(128)` | 否 | "" | — |  |
+| `avatar_url` | `CharField(max_length=512)` | `VARCHAR(512)` | 否 | "" | — |  |
+| `oidc_issuer` | `CharField(max_length=255)` | `VARCHAR(255)` | 是 | — | — |  |
+| `oidc_sub` | `CharField(max_length=255)` | `VARCHAR(255)` | 是 | — | — |  |
 | `created_at` | `DatetimeField` | `TIMESTAMP` | 否 | now_utc() | — |  |
 | `updated_at` | `DatetimeField` | `TIMESTAMP` | 否 | now_utc() | — |  |
+
+- UNIQUE (`oidc_issuer`, `oidc_sub`)
 
 ## `changelog` 应用
 

@@ -167,6 +167,53 @@ initial_admin_username = "admin"
 # Secret
 initial_admin_password = ""
 
+# OpenID Connect single sign-on (Web class).
+[core.auth.oidc]
+
+# Let users sign in through the OpenID Connect provider configured here.
+enabled = false
+
+# Base URL of the identity provider, without a trailing slash. Progress reads `/.well-known/openid-
+# configuration` from it.
+# Examples: "https://id.example.com"
+issuer_url = ""
+
+# Client identifier the provider issued for Progress.
+client_id = ""
+
+# Secret of a confidential client. Leave empty for a public client, which authenticates with PKCE
+# alone.
+# Secret
+client_secret = ""
+
+# Callback URL registered at the provider. Leave empty to derive it from the public web base URL.
+# Examples: "https://progress.example.com/api/v1/auth/oidc/callback"
+redirect_url = ""
+
+# Space-separated scopes requested from the provider. `openid` is required.
+# Examples: "openid profile email", "openid profile email groups"
+scopes = "openid profile email"
+
+# Label on the sign-in button. Leave empty to use the provider's detected name.
+# Examples: "Pocket ID"
+provider_name = ""
+
+# Create a local account on a user's first sign-in. When off, only accounts provisioned ahead of
+# time or linked from the Account page can sign in.
+auto_provision = true
+
+# On a first sign-in, attach the provider identity to the existing local account holding the same
+# email — only when the provider reports the email as verified.
+link_by_email = false
+
+# Provider groups whose members are superusers. When set, superuser status follows the provider's
+# groups on every sign-in; when empty, Progress never changes roles at sign-in.
+superuser_groups = []
+
+# Keep the username and password form on the sign-in page. Cannot be turned off while no superuser
+# can sign in with single sign-on.
+allow_password_login = true
+
 # In-process scheduled runs (PRFC 2026-08-31 phase 4).
 [core.schedule]
 

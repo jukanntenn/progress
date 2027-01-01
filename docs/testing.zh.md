@@ -101,6 +101,7 @@ Playwright 浏览器 e2e 是住在 `web/e2e/` 下的**独立 Node/pnpm 套件**�
 | **AI**（Pydantic AI） | `TestModel` / `FunctionModel` + `agent.override` | 真实 agent（智能体）运行循环照跑；仅替换 LLM 后端。 |
 | **SMTP**（aiosmtplib） | `aiosmtpd` 本地服务器 | 回环地址上的真实 SMTP 协议。 |
 | **HTTP 服务器**（markpost / webhook / changelog 拉取） | `pytest-httpserver` | 响应确定的真实本地 HTTP 服务器。 |
+| **OpenID Connect 提供方**（单点登录） | `pytest-httpserver` 迷你提供方（`tests/component/_oidc_provider.py`），使用真实 RSA 密钥 | 真实的发现、JWKS、token 与 userinfo 端点；Progress 自身的校验真实运行。 |
 | **时间** | `time-machine` | 快速冻结墙上时钟；比 `freezegun` 更可取。 |
 | **FastAPI 应用**（组件测试） | `httpx.AsyncClient` + `ASGITransport` | 用 `asgi-lifespan.LifespanManager` 触发 lifespan。 |
 | **数据库** | 真实 SQLite 临时文件 | 真实 tortoise-orm 查询；从不模拟数据库。 |

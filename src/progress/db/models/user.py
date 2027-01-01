@@ -11,11 +11,16 @@ class User(BaseModel):
     hashed_password = fields.CharField(max_length=255)
     is_active = fields.BooleanField(default=True)
     is_superuser = fields.BooleanField(default=False)
+    display_name = fields.CharField(max_length=128, default="")
+    avatar_url = fields.CharField(max_length=512, default="")
+    oidc_issuer = fields.CharField(max_length=255, null=True)
+    oidc_sub = fields.CharField(max_length=255, null=True)
     created_at = fields.DatetimeField(default=now_utc)
     updated_at = fields.DatetimeField(default=now_utc)
 
     class Meta:
         table = "users"
+        unique_together = (("oidc_issuer", "oidc_sub"),)
 
 
 __all__ = ["User"]

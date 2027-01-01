@@ -89,7 +89,7 @@
           "auth"
         ],
         "summary": "Login",
-        "description": "Authenticate and issue JWTs.",
+        "description": "Authenticate with a username and password and issue JWTs.",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -200,7 +200,7 @@
           "auth"
         ],
         "summary": "Change Password",
-        "description": "Change the current user's password.",
+        "description": "Change the current user's password, or set the first one of a single sign-on account.",
         "operationId": "change_password_api_v1_auth_change_password_post",
         "requestBody": {
           "content": {
@@ -219,6 +219,295 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/providers": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Auth Providers",
+        "description": "The sign-in methods offered; the sign-in page renders from this.",
+        "operationId": "auth_providers_api_v1_auth_providers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthProvidersResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/oidc/start": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Oidc Start",
+        "description": "Begin a sign-in round trip — or an account link when a link ticket is presented.",
+        "operationId": "oidc_start_api_v1_auth_oidc_start_get",
+        "parameters": [
+          {
+            "name": "return_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Return To"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Ticket"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/oidc/callback": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Oidc Callback",
+        "description": "Finish a sign-in round trip and hand the browser to the SPA.",
+        "operationId": "oidc_callback_api_v1_auth_oidc_callback_get",
+        "parameters": [
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Error"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "State"
+            }
+          },
+          {
+            "name": "iss",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Iss"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/oidc/token": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Oidc Token",
+        "description": "Swap the callback's one-time code for a JWT pair; only the browser that started the sign-in can.",
+        "operationId": "oidc_token_api_v1_auth_oidc_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OidcHandoffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/oidc/link": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Oidc Link",
+        "description": "Permission for a signed-in user to start the account-linking round trip.",
+        "operationId": "oidc_link_api_v1_auth_oidc_link_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcLinkStartResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/oidc/identity": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Oidc Unlink",
+        "description": "Unlink the provider identity of the signed-in account.",
+        "operationId": "oidc_unlink_api_v1_auth_oidc_identity_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/oidc/discover": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Oidc Discover",
+        "description": "The setup wizard's connection check: discovery document and key set of ``issuer_url``.",
+        "operationId": "oidc_discover_api_v1_auth_oidc_discover_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OidcDiscoverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcDiscoveryResponse"
                 }
               }
             }
@@ -795,12 +1084,37 @@
         "title": "AllConfigResponse",
         "description": "``{section: data}`` map for ``GET /api/v1/config``."
       },
+      "AuthProvidersResponse": {
+        "properties": {
+          "password": {
+            "$ref": "#/components/schemas/PasswordProvider"
+          },
+          "oidc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OidcProviderInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "AuthProvidersResponse",
+        "description": "Sign-in methods offered by ``GET /api/v1/auth/providers``."
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
             "type": "string",
-            "minLength": 1,
-            "title": "Current Password"
+            "maxLength": 128,
+            "title": "Current Password",
+            "default": ""
           },
           "new_password": {
             "type": "string",
@@ -812,10 +1126,10 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "current_password",
           "new_password"
         ],
-        "title": "ChangePasswordRequest"
+        "title": "ChangePasswordRequest",
+        "description": "``current_password`` is required only for an account that already has one."
       },
       "ConfigReloadResponse": {
         "properties": {
@@ -989,6 +1303,201 @@
         ],
         "title": "LoginRequest"
       },
+      "OidcDiscoverRequest": {
+        "properties": {
+          "issuer_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "title": "Issuer Url",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "OidcDiscoverRequest",
+        "description": "Body for ``POST /api/v1/auth/oidc/discover``; an empty issuer asks only for the redirect URI."
+      },
+      "OidcDiscoveryResponse": {
+        "properties": {
+          "redirect_uri": {
+            "type": "string",
+            "title": "Redirect Uri"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OidcProviderDiscovery"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "redirect_uri"
+        ],
+        "title": "OidcDiscoveryResponse",
+        "description": "Outcome of the setup wizard's connection check."
+      },
+      "OidcHandoffRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "OidcHandoffRequest",
+        "description": "Body for ``POST /api/v1/auth/oidc/token``: the one-time code the callback carried."
+      },
+      "OidcLinkStartResponse": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "OidcLinkStartResponse",
+        "description": "Where the browser goes to start linking the signed-in account."
+      },
+      "OidcProviderDiscovery": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pocket-id",
+              "oidc"
+            ],
+            "title": "Kind"
+          },
+          "issuer": {
+            "type": "string",
+            "title": "Issuer"
+          },
+          "authorization_endpoint": {
+            "type": "string",
+            "title": "Authorization Endpoint"
+          },
+          "token_endpoint": {
+            "type": "string",
+            "title": "Token Endpoint"
+          },
+          "userinfo_endpoint": {
+            "type": "string",
+            "title": "Userinfo Endpoint",
+            "default": ""
+          },
+          "jwks_uri": {
+            "type": "string",
+            "title": "Jwks Uri"
+          },
+          "end_session_endpoint": {
+            "type": "string",
+            "title": "End Session Endpoint",
+            "default": ""
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "signing_algs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Signing Algs"
+          },
+          "client_setup_url": {
+            "type": "string",
+            "title": "Client Setup Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "issuer",
+          "authorization_endpoint",
+          "token_endpoint",
+          "jwks_uri",
+          "client_setup_url"
+        ],
+        "title": "OidcProviderDiscovery",
+        "description": "What the setup wizard shows about a reachable provider."
+      },
+      "OidcProviderInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pocket-id",
+              "oidc"
+            ],
+            "title": "Kind"
+          },
+          "start_url": {
+            "type": "string",
+            "title": "Start Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "start_url"
+        ],
+        "title": "OidcProviderInfo",
+        "description": "The configured single sign-on provider as the sign-in page renders it."
+      },
       "PaginatedResponse_ReportSummary_": {
         "properties": {
           "items": {
@@ -1029,6 +1538,21 @@
           "items"
         ],
         "title": "PaginatedResponse[ReportSummary]"
+      },
+      "PasswordProvider": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "PasswordProvider",
+        "description": "Whether the username and password form is offered."
       },
       "RawMarkdownResponse": {
         "properties": {
@@ -1091,7 +1615,8 @@
         "required": [
           "refresh_token"
         ],
-        "title": "RefreshRequest"
+        "title": "RefreshRequest",
+        "description": "Body for ``POST /api/v1/auth/refresh``."
       },
       "ReportDetail": {
         "properties": {
@@ -1295,6 +1820,11 @@
             "type": "string",
             "title": "Token Type",
             "default": "bearer"
+          },
+          "return_to": {
+            "type": "string",
+            "title": "Return To",
+            "default": ""
           }
         },
         "additionalProperties": false,
@@ -1303,7 +1833,8 @@
           "access_token",
           "refresh_token"
         ],
-        "title": "TokenResponse"
+        "title": "TokenResponse",
+        "description": "A JWT pair; ``return_to`` rides along when single sign-on issues it."
       },
       "UserResponse": {
         "properties": {
@@ -1326,6 +1857,29 @@
           "is_superuser": {
             "type": "boolean",
             "title": "Is Superuser"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "avatar_url": {
+            "type": "string",
+            "title": "Avatar Url"
+          },
+          "has_password": {
+            "type": "boolean",
+            "title": "Has Password"
+          },
+          "oidc_issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oidc Issuer"
           }
         },
         "additionalProperties": false,
@@ -1335,9 +1889,13 @@
           "username",
           "email",
           "is_active",
-          "is_superuser"
+          "is_superuser",
+          "display_name",
+          "avatar_url",
+          "has_password"
         ],
-        "title": "UserResponse"
+        "title": "UserResponse",
+        "description": "The authenticated user's profile and how it can sign in."
       },
       "ValidationError": {
         "properties": {

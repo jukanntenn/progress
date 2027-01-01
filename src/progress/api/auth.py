@@ -21,6 +21,7 @@ from fastapi.security import OAuth2PasswordBearer
 import jwt
 
 from progress.api.deps import get_config
+from progress.api.schemas import UserResponse
 from progress.config.root import CoreConfig
 from progress.db.models import User
 from progress.utils.security import (
@@ -111,6 +112,21 @@ async def _disabled_auth_user() -> User:
     user = User(username="anonymous", is_active=True, is_superuser=True)
     user.id = 0
     return user
+
+
+def user_response(user: User) -> UserResponse:
+    """The profile of ``user`` including the ways it can sign in."""
+    return UserResponse(
+        id=user.id,
+        username=user.username,
+        email=user.email,
+        is_active=user.is_active,
+        is_superuser=user.is_superuser,
+        display_name=user.display_name,
+        avatar_url=user.avatar_url,
+        has_password=bool(user.hashed_password),
+        oidc_issuer=user.oidc_issuer,
+    )
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

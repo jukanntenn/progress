@@ -1,10 +1,11 @@
-"""Auth endpoints: login, me, change-password (auth addition).
+"""Auth endpoints: login, me, change-password.
 
 ``POST /api/v1/auth/login`` accepts a JSON body (``{username, password}``) and
 returns ``{access_token, refresh_token, token_type}``. ``GET /api/v1/auth/me``
 returns the current user. ``POST /api/v1/auth/change-password`` lets a user
 update their own password. ``POST /api/v1/auth/refresh`` issues a new
-access/refresh pair from a valid refresh token.
+access/refresh pair from a valid refresh token. The single sign-in endpoints
+live in :mod:`progress.api.routes.oidc`.
 """
 
 from __future__ import annotations
@@ -18,9 +19,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from progress.api.auth import (
     CurrentUser,
     decode_refresh_token,
+    user_response,
 )
 from progress.api.deps import get_config
 from progress.api.routes._limiter import limiter
+from progress.api.schemas import RefreshRequest, TokenResponse, UserResponse
 from progress.config.root import CoreConfig
 from progress.db.models import User
 from progress.utils.security import (
@@ -44,51 +47,17 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1)
 
 
-class TokenResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"
-
-
-class UserResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid", from_attributes=True)
-
-    id: int
-    username: str
-    email: str
-    is_active: bool
-    is_superuser: bool
-
-
 class ChangePasswordRequest(BaseModel):
+    """``current_password`` is required only for an account that already has one."""
+
     model_config = ConfigDict(extra="forbid")
 
-    current_password: str = Field(min_length=1)
+    current_password: str = Field(default="", max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
 
 
-class RefreshRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    refresh_token: str = Field(min_length=1)
-
-
-@router.post("/auth/login", response_model=TokenResponse)
-@limiter.limit("30 per minute")
-async def login(
-    request: Request,
-    body: LoginRequest,
-    cfg: ConfigDep,
-) -> TokenResponse:
-    """Authenticate and issue JWTs."""
-    user = await User.filter(username=body.username, is_active=True).first()
-    if user is None or not verify_password(body.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-        )
+def issue_tokens(user: User, cfg: CoreConfig) -> TokenResponse:
+    """The JWT pair every sign-in method ends in."""
     secret = cfg.auth.secret_key.get_secret_value()
     return TokenResponse(
         access_token=create_access_token(
@@ -102,6 +71,25 @@ async def login(
             expires_days=cfg.auth.refresh_token_expire_days,
         ),
     )
+
+
+@router.post("/auth/login", response_model=TokenResponse)
+@limiter.limit("30 per minute")
+async def login(
+    request: Request,
+    body: LoginRequest,
+    cfg: ConfigDep,
+) -> TokenResponse:
+    """Authenticate with a username and password and issue JWTs."""
+    if not cfg.auth.oidc.allow_password_login:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Password sign-in is disabled")
+    user = await User.filter(username=body.username, is_active=True).first()
+    if user is None or not user.hashed_password or not verify_password(body.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect username or password",
+        )
+    return issue_tokens(user, cfg)
 
 
 @router.post("/auth/refresh", response_model=TokenResponse)
@@ -119,25 +107,13 @@ async def refresh_token(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found or inactive",
         )
-    secret = cfg.auth.secret_key.get_secret_value()
-    return TokenResponse(
-        access_token=create_access_token(
-            subject=user.username,
-            secret_key=secret,
-            expires_minutes=cfg.auth.access_token_expire_minutes,
-        ),
-        refresh_token=create_refresh_token(
-            subject=user.username,
-            secret_key=secret,
-            expires_days=cfg.auth.refresh_token_expire_days,
-        ),
-    )
+    return issue_tokens(user, cfg)
 
 
 @router.get("/auth/me", response_model=UserResponse)
 async def me(current_user: CurrentUser) -> UserResponse:
     """Return the authenticated user's profile."""
-    return UserResponse.model_validate(current_user)
+    return user_response(current_user)
 
 
 @router.post("/auth/change-password", response_model=UserResponse)
@@ -147,8 +123,8 @@ async def change_password(
     body: ChangePasswordRequest,
     current_user: CurrentUser,
 ) -> UserResponse:
-    """Change the current user's password."""
-    if not verify_password(body.current_password, current_user.hashed_password):
+    """Change the current user's password, or set the first one of a single sign-on account."""
+    if not _password_check(current_user, body.current_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Current password is incorrect",
@@ -156,7 +132,14 @@ async def change_password(
     current_user.hashed_password = hash_password(body.new_password)
     await current_user.save(update_fields=["hashed_password", "updated_at"])
     logger.info("user %s changed their password", current_user.username)
-    return UserResponse.model_validate(current_user)
+    return user_response(current_user)
 
 
-__all__ = ["router"]
+def _password_check(user: User, presented: str) -> bool:
+    """An account without a password accepts only an empty ``presented`` value."""
+    if not user.hashed_password:
+        return not presented
+    return verify_password(presented, user.hashed_password)
+
+
+__all__ = ["issue_tokens", "router"]

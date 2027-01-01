@@ -69,7 +69,7 @@ Runtime failures degrade without crashing: a failed DB/seed merge keeps the file
 
 Secrets (`gh_token`, `api_key`, `password`, `webhook_url`, `dsn`, and the markpost `url`) are `pydantic.SecretStr` fields: stored as real plaintext in the trusted internal database and returned as-is by the API. The browser renders them as password inputs with a visibility toggle; there is no mask sentinel — what you submit is what gets stored. `SecretStr` keeps serialized output masked (`**********`), so logs and error reports never carry the real value.
 
-System-internal fields (`state_home`, `auth.secret_key`, `auth.initial_admin_password`) are excluded from the editable schema and from API responses; writes always preserve their database values.
+System-internal fields (`state_home`, `auth.secret_key`, `auth.initial_admin_password`) are excluded from the editable schema and from API responses; writes always preserve their database values. `auth.oidc` configures single sign-on through an OpenID Connect provider; the Authentication card renders it as a guided setup — see [single sign-on](single-sign-on.md).
 
 <a id="scheduling"></a>
 
