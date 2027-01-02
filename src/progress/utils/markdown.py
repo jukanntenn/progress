@@ -1,8 +1,21 @@
-"""Markdown → HTML rendering with nh3 sanitize.
+"""Markdown conversion helpers: Markdown → HTML rendering and HTML → Markdown.
 
 ``markdown-it-py`` parses CommonMark with ``html=True`` (so AI-generated inline
 HTML survives the parser), then ``nh3.clean`` enforces an allowlist so the
 result is safe to inject into Jinja2 templates via ``|safe`` (after sanitize).
+
+``html_to_markdown`` is the inverse direction for fetched external HTML
+(V2EX topic bodies, changelog pages): it keeps the document's structure
+(headings, lists, code blocks, tables, links) as Markdown instead of
+flattening it to text, through a three-stage allowlist chain so untrusted
+content can never re-emerge as raw HTML in reports:
+
+1. ``nh3.clean`` strips unknown tags/attributes (children text kept) and
+   enforces the URL-scheme allowlist;
+2. ``markdownify`` with ``convert=`` converts only allowlisted tags — anything
+   else is unwrapped to its text, never emitted;
+3. ``escape_misc`` escapes ``& < > ` [ ] \\ ~ = + |`` in text nodes, so a
+   literal ``<script>`` typed as text cannot become markup downstream.
 
 ``bleach`` is deprecated (2026-06-05) and explicitly avoided
 """
@@ -12,6 +25,7 @@ from __future__ import annotations
 import re
 
 from markdown_it import MarkdownIt
+from markdownify import ATX as ATX_HEADING, MarkdownConverter
 import nh3
 
 _md = MarkdownIt("commonmark", {"breaks": True, "html": True})
@@ -101,6 +115,103 @@ def render_inline(text: str) -> str:
     )
 
 
+#: Tags the HTML → Markdown converter understands; anything else is stripped by
+#: nh3 (children kept) or unwrapped by markdownify's ``convert`` allowlist.
+_HTML_SOURCE_TAGS: frozenset[str] = frozenset(
+    {
+        "a",
+        "b",
+        "blockquote",
+        "br",
+        "code",
+        "del",
+        "em",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "hr",
+        "i",
+        "img",
+        "li",
+        "ol",
+        "p",
+        "pre",
+        "s",
+        "strong",
+        "sub",
+        "sup",
+        "u",
+        "ul",
+        "table",
+        "tbody",
+        "td",
+        "tfoot",
+        "th",
+        "thead",
+        "tr",
+    }
+)
+_HTML_SOURCE_ATTRIBUTES: dict[str, set[str]] = {
+    "a": {"href", "title"},
+    "code": {"class"},
+    "img": {"src", "alt", "title", "width", "height"},
+    "td": {"align"},
+    "th": {"align"},
+}
+_HTML_SOURCE_URL_SCHEMES: frozenset[str] = frozenset({"http", "https", "mailto"})
+_CODE_LANGUAGE_CLASS_RE = re.compile(r"^(?:language|lang)-(\S+)$")
+
+
+def _classes_of(el) -> str:
+    """Normalise a bs4 ``class`` attribute (str or multi-valued list) to text."""
+    raw = el.get("class")
+    if not raw:
+        return ""
+    if isinstance(raw, str):
+        return raw
+    return " ".join(str(c) for c in raw)
+
+
+def _code_language(el) -> str:
+    """Extract a fenced-code language from a ``language-*`` class on ``pre`` or its ``code`` child."""
+    class_texts = [_classes_of(el)]
+    code = el.find("code") if hasattr(el, "find") else None
+    if code is not None:
+        class_texts.append(_classes_of(code))
+    for classes in class_texts:
+        for cls in classes.split():
+            match = _CODE_LANGUAGE_CLASS_RE.match(cls)
+            if match:
+                return match.group(1)
+    return ""
+
+
+_HTML_MARKDOWNIFIER = MarkdownConverter(
+    heading_style=ATX_HEADING,
+    bullets="-",
+    autolinks=False,
+    escape_misc=True,
+    convert=sorted(_HTML_SOURCE_TAGS),
+    code_language_callback=_code_language,
+)
+
+
+def html_to_markdown(html: str) -> str:
+    """Sanitise external HTML and convert it to Markdown, preserving structure."""
+    if not html or not html.strip():
+        return ""
+    cleaned = nh3.clean(
+        html,
+        tags=_HTML_SOURCE_TAGS,
+        attributes=_HTML_SOURCE_ATTRIBUTES,
+        url_schemes=_HTML_SOURCE_URL_SCHEMES,
+    )
+    return _HTML_MARKDOWNIFIER.convert(cleaned).strip()
+
+
 _ATX_HEADING_RE = re.compile(r"^(#{1,6})\s+\S")
 _FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 
@@ -126,8 +237,8 @@ def _scan_fence_state(lines: list[str]) -> list[bool]:
     return in_fence
 
 
-def downgrade_headings(text: str) -> str:
-    """Downgrade markdown ATX headings so the highest level becomes at most h3.
+def downgrade_headings(text: str, *, max_level: int = 3) -> str:
+    """Downgrade markdown ATX headings so the highest level becomes at most h``max_level``.
 
     Skips lines inside fenced code blocks (`` ``` `` / ``~~~``) so comment-style
     ``#`` lines are not mistaken for headings. If the resulting minimum level
@@ -146,8 +257,7 @@ def downgrade_headings(text: str) -> str:
             levels.append(len(m.group(1)))
     if not levels:
         return text
-    max_level = min(levels)
-    shift = 3 - max_level
+    shift = max_level - min(levels)
     if shift <= 0:
         return text
     min_level = max(levels)
@@ -168,4 +278,4 @@ def downgrade_headings(text: str) -> str:
     return "\n".join(out)
 
 
-__all__ = ["downgrade_headings", "render_inline", "render_markdown"]
+__all__ = ["downgrade_headings", "html_to_markdown", "render_inline", "render_markdown"]

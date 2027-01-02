@@ -6,7 +6,7 @@ stripped.
 
 from __future__ import annotations
 
-from progress.utils.markdown import downgrade_headings, render_inline, render_markdown
+from progress.utils.markdown import downgrade_headings, html_to_markdown, render_inline, render_markdown
 
 
 class TestRenderMarkdown:
@@ -103,3 +103,31 @@ class TestDowngradeHeadings:
         result = downgrade_headings(text)
         assert "~~~\n# not heading\n~~~" in result
         assert result.startswith("### title")
+
+    def test_max_level_shifts_deeper(self) -> None:
+        assert downgrade_headings("### Fixed\n- x", max_level=4) == "#### Fixed\n- x"
+        assert downgrade_headings("## Fixed", max_level=4) == "#### Fixed"
+
+    def test_max_level_leaves_deeper_headings_alone(self) -> None:
+        assert downgrade_headings("##### Deep", max_level=4) == "##### Deep"
+
+    def test_max_level_overflow_no_shift(self) -> None:
+        assert downgrade_headings("## a\n###### b", max_level=4) == "## a\n###### b"
+
+
+class TestHtmlToMarkdown:
+    def test_empty(self) -> None:
+        assert html_to_markdown("") == ""
+        assert html_to_markdown("   ") == ""
+
+    def test_keeps_structure_and_escapes_literal_markdown(self) -> None:
+        md = html_to_markdown(
+            '<h3>Fixed</h3><ul><li>a [b] `c`</li></ul><pre><code class="language-js">x()</code></pre>'
+        )
+        assert md == "### Fixed\n\n- a \\[b\\] \\`c\\`\n\n```js\nx()\n```"
+
+    def test_strips_scripts_and_event_handlers(self) -> None:
+        assert html_to_markdown('<p onclick="alert(1)">hi<script>alert(1)</script></p>') == "hi"
+
+    def test_unwraps_unknown_containers(self) -> None:
+        assert html_to_markdown("<div><section><p>a</p><p>b</p></section></div>") == "a\n\nb"

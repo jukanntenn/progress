@@ -50,12 +50,23 @@ from progress.integrations.changelog.parsers import (
 from progress.integrations.registry import register
 from progress.observability import observe_span, record_business_event, report_severe
 from progress.utils.http import retry_async
+from progress.utils.markdown import downgrade_headings
 from progress.utils.timezone import now_utc
 
 if TYPE_CHECKING:
     from progress.cli.reports.pipeline import IntegrationReport
 
 logger = logging.getLogger(__name__)
+
+#: The report template renders each version as an h3 under the tracker's h2, so
+#: a body's own headings are shifted to start no higher than h4 to keep the
+#: hierarchy intact regardless of the source page's heading levels.
+REPORT_BODY_MAX_HEADING_LEVEL: int = 4
+
+
+def _nest_body_headings(description: str) -> str:
+    """Shift a version body's headings below the version heading for the report."""
+    return downgrade_headings(description, max_level=REPORT_BODY_MAX_HEADING_LEVEL)
 
 
 @dataclass
@@ -379,7 +390,8 @@ class ChangelogIntegration:
                     "name": tracker_row.name,
                     "url": tracker_row.url,
                     "new_entries": [
-                        {"version": entry.version, "description": entry.description} for entry in check.new_entries
+                        {"version": entry.version, "description": _nest_body_headings(entry.description)}
+                        for entry in check.new_entries
                     ],
                 },
             )

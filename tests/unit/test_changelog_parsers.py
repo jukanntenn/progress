@@ -186,3 +186,63 @@ class TestChangelogVersion:
         v = ChangelogVersion(version="1.0.0", description="x")
         with pytest.raises(AttributeError):
             v.version = "2.0.0"  # ty:ignore[invalid-assignment]
+
+
+_STRUCTURED_HTML = """<html><body>
+<h2>v1.2.3</h2>Released 2024-01-01
+<h3>新功能</h3>
+<ul><li>支持 <code>--verbose</code>，详见 <a href="https://docs.example.com/a_b">文档</a>。</li>
+<li>修复了 <strong>崩溃</strong> 问题</li></ul>
+<h3>Bug Fixes</h3>
+<ol><li>Fix A</li><li>Fix B</li></ol>
+<pre><code class="language-bash">npm install foo
+# not a heading</code></pre>
+<table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody><tr><td>a</td><td>1</td></tr></tbody></table>
+<h2>v1.2.2</h2><p>Older release.</p>
+</body></html>"""
+
+
+class TestHtmlStructurePreserved:
+    """HTML sources reach the report as Markdown, not flattened text."""
+
+    def test_generic_parser_keeps_headings_lists_code_and_tables(self) -> None:
+        versions = parse_html_generic(_STRUCTURED_HTML)
+        body = versions[0].description
+        assert "### 新功能" in body
+        assert "- 支持 `--verbose`，详见 [文档](https://docs.example.com/a_b)。" in body
+        assert "- 修复了 **崩溃** 问题" in body
+        assert "### Bug Fixes" in body
+        assert "1. Fix A\n2. Fix B" in body
+        assert "```bash\nnpm install foo\n# not a heading\n```" in body
+        assert "| Key | Value |" in body
+        assert "| a | 1 |" in body
+
+    def test_generic_parser_keeps_heading_tail_text_as_paragraph(self) -> None:
+        versions = parse_html_generic(_STRUCTURED_HTML)
+        assert versions[0].description.startswith("Released 2024-01-01\n\n### 新功能")
+
+    def test_generic_parser_stops_at_next_version_heading(self) -> None:
+        versions = parse_html_generic(_STRUCTURED_HTML)
+        assert [v.version for v in versions] == ["1.2.3", "1.2.2"]
+        assert "Older release." not in versions[0].description
+        assert versions[1].description == "Older release."
+
+    def test_rule_body_selector_keeps_structure(self) -> None:
+        rule = ChangelogRule(
+            version_selector="h2",
+            version_pattern=r"v(?P<version>\d+\.\d+\.\d+)",
+            body_selector="ol",
+        )
+        versions = apply_rule(_STRUCTURED_HTML, rule)
+        assert versions[0].description == "1. Fix A\n2. Fix B"
+
+    def test_rule_without_body_selector_keeps_structure(self) -> None:
+        rule = ChangelogRule(version_selector="h2", version_pattern=r"v(?P<version>\d+\.\d+\.\d+)")
+        versions = apply_rule(_STRUCTURED_HTML, rule)
+        assert "### 新功能" in versions[0].description
+        assert "Older release." not in versions[0].description
+
+    def test_scripts_and_event_handlers_never_survive(self) -> None:
+        html = '<html><body><h2>1.0.0</h2><p onclick="alert(1)">safe <script>alert(1)</script>text</p></body></html>'
+        (version,) = parse_html_generic(html)
+        assert version.description == "safe text"

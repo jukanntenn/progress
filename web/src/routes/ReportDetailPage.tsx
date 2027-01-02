@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ExternalLink, ArrowUpRight, Calendar } from 'lucide-react'
-import GithubSlugger from 'github-slugger'
 import { PageContainer } from '@/components/PageContainer'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -11,10 +10,8 @@ import { MarkdownRenderer } from '@/components/MarkdownRenderer'
 import { Toc, type TocItem } from '@/components/Toc'
 import { $api } from '@/api/client'
 import { formatDateTime } from '@/lib/format'
+import { extractTocItems } from '@/lib/reportToc'
 import { cn } from '@/lib/utils'
-
-const HEADING_RE = /^(#{2,3})\s+(.+?)\s*$/
-const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/
 
 export default function ReportDetailPage() {
   const { t } = useTranslation()
@@ -25,29 +22,7 @@ export default function ReportDetailPage() {
     params: { path: { report_id: isNaN(reportId) ? 0 : reportId } },
   })
 
-  // Extract h2/h3 headings for the right-side TOC. github-slugger generates the
-  // same ids as rehype-slug (which runs inside MarkdownRenderer), so TOC anchors
-  // match the rendered headings. Fenced code blocks are skipped so a ``#`` line
-  // inside a code block is never mistaken for a heading.
-  const tocItems = useMemo<TocItem[]>(() => {
-    if (!data?.content) return []
-    const slugger = new GithubSlugger()
-    const items: TocItem[] = []
-    let inFence = false
-    for (const line of data.content.split('\n')) {
-      if (FENCE_RE.test(line)) {
-        inFence = !inFence
-        continue
-      }
-      if (inFence) continue
-      const m = HEADING_RE.exec(line)
-      if (m) {
-        const [prefix, text] = m.slice(1) as [string, string]
-        items.push({ id: slugger.slug(text), text, level: prefix.length })
-      }
-    }
-    return items
-  }, [data?.content])
+  const tocItems = useMemo<TocItem[]>(() => extractTocItems(data?.content ?? ''), [data?.content])
 
   if (isPending) {
     return (

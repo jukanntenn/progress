@@ -2,7 +2,9 @@
 
 Renders all new versions for one tracker.
 - H2: tracker name (links to source URL)
-- For each new version: 🏷️ version badge + description body
+- For each new version: H3 version heading + the version body as Markdown
+  (headings, lists, code blocks and tables preserved; body headings already
+  sit at h4 or deeper so they nest under the version heading)
 - Versions separated by `---`
 
 Footer is emitted once by the aggregator (``aggregated_report.j2``), not per
@@ -11,7 +13,7 @@ section, to avoid repeating it for every tracker.
 ## [{{ name }}]({{ url }})
 
 {% for entry in new_entries %}
-<small>🏷️ {{ entry.version }}</small>
+### {{ entry.version }}
 
 {{ entry.description }}
 

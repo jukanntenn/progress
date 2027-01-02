@@ -17,7 +17,7 @@ Output EXACTLY this JSON shape (no markdown, no code fences):
     "item_selector": "optional; null"
   },
   "versions": [
-    {"version": "x.y.z", "description": "body text of this version"}
+    {"version": "x.y.z", "description": "the complete body of this version as Markdown"}
   ]
 }
 
@@ -25,4 +25,5 @@ Rules:
 - Prefer deterministic_rule. Only omit it (set to null) if the structure is truly irregular.
 - version_pattern MUST contain a named group `version`.
 - For markdown, set version_selector to null (parser matches headings by line).
+- Each `description` is copied from the content, never summarized or reworded: when the content is HTML, convert it to Markdown (`#` headings, `-`/`1.` lists, fenced code blocks, pipe tables, `[text](url)` links, `**bold**`/`*italic*`/`` `code` ``); when it is already Markdown, keep it verbatim. The report renders it as Markdown, so flatten nothing into plain paragraphs and include no markup outside the description string.
 - Output ONLY the JSON object, nothing else.
