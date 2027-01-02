@@ -61,7 +61,8 @@ web/e2e/
 ├── tests/
 │   ├── smoke.spec.ts              # healthz/readyz/version, SPA redirect, no console errors
 │   ├── config-flow.spec.ts        # config edit → DB → UI render → reload
-│   └── reports-and-config.spec.ts # report detail render (headings/TOC/<details>), Test Notifications button, dirty-guard dialog
+│   ├── reports-and-config.spec.ts # report detail render (headings/TOC/<details>), Test Notifications button, dirty-guard dialog
+│   └── report-navigation-and-connection-test.spec.ts # previous/next report cards + P/N keys, per-section Test connection dialog
 └── HANDBOOK.md           # this file
 ```
 

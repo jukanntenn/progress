@@ -55,6 +55,7 @@ from progress.integrations.repo.config import (
     derive_repo_name,
     normalize_repo_url,
 )
+from progress.integrations.repo.connectivity import test_connection
 from progress.integrations.repo.discovery import (
     OwnerDiscoveryResult,
     discover_owner_repos,
@@ -103,6 +104,7 @@ class RepoIntegration:
     name = "repo"
     config_schema = RepoIntegrationConfig
     models_module = "progress.integrations.repo.models"
+    test_connection = staticmethod(test_connection)
 
     def __init__(self) -> None:
         self._ctx: Components | None = None

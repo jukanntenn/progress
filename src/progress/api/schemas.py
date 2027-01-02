@@ -13,6 +13,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from progress.config.connectivity import ConnectionTestResult
+
 
 class ErrorDetail(BaseModel):
     """Error envelope payload."""
@@ -98,7 +100,12 @@ class ReportSummary(BaseModel):
 
 
 class ReportDetail(BaseModel):
-    """Full report including rendered HTML content."""
+    """Full report including rendered HTML content and its list neighbours.
+
+    ``previous`` is the report the list shows above this one (the nearest
+    newer one), ``next`` the one below it; either is ``None`` at the ends of
+    the list.
+    """
 
     model_config = ConfigDict(extra="forbid", from_attributes=True)
     id: int
@@ -110,6 +117,8 @@ class ReportDetail(BaseModel):
     markpost_url: str | None = None
     content: str
     rendered_html: str
+    previous: ReportSummary | None = None
+    next: ReportSummary | None = None
     created_at: str
 
 
@@ -140,10 +149,16 @@ class AllConfigResponse(BaseModel):
 
 
 class ConfigSchemaResponse(BaseModel):
-    """``{section: JSON Schema}`` map for ``GET /api/v1/config/schema``."""
+    """``{section: JSON Schema}`` map for ``GET /api/v1/config/schema``.
+
+    ``connection_test_sections`` names the sections that implement
+    ``POST /api/v1/config/{section}/test``; the editor offers the button only
+    for those.
+    """
 
     model_config = ConfigDict(extra="forbid")
     schemas: dict[str, dict[str, Any]]
+    connection_test_sections: list[str] = Field(default_factory=list)
 
 
 class ConfigUpdateRequest(BaseModel):
@@ -178,6 +193,23 @@ class TestNotificationResponse(BaseModel):
     summary: str  # "ok" | "partial_failure" | "no_channels"
 
 
+class ConnectionTestRequest(BaseModel):
+    """Body for ``POST /api/v1/config/{section}/test``: the section as currently
+    edited (not yet saved), under the same ``data`` envelope as the PUT."""
+
+    model_config = ConfigDict(extra="forbid")
+    data: dict[str, Any]
+
+
+class ConnectionTestResponse(BaseModel):
+    """Aggregated outcome of ``POST /api/v1/config/{section}/test``."""
+
+    model_config = ConfigDict(extra="forbid")
+    section: str
+    results: list[ConnectionTestResult]
+    summary: str  # "ok" | "partial_failure" | "no_targets"
+
+
 class LanguageResponse(BaseModel):
     """Configured UI/notifications language for ``GET /api/v1/config/language``.
 
@@ -209,6 +241,9 @@ __all__ = [
     "ConfigSchemaResponse",
     "ConfigSectionResponse",
     "ConfigUpdateRequest",
+    "ConnectionTestRequest",
+    "ConnectionTestResponse",
+    "ConnectionTestResult",
     "ErrorDetail",
     "ErrorResponse",
     "HealthResponse",

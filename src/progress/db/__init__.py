@@ -189,6 +189,19 @@ async def set_config(section: str, data: dict[str, Any]) -> None:
     core 段的内部字段（state_home / auth.secret_key / auth.initial_admin_password）
     始终保留 DB 原值，不从前端提交覆盖。
     """
+    validated = await validate_section(section, data)
+    payload = _dump_plaintext(validated)
+    await Config.update_or_create(section=section, defaults={"data": payload})
+
+
+async def validate_section(section: str, data: dict[str, Any]) -> BaseModel:
+    """Validate a section payload exactly as :func:`set_config` would store it, without writing.
+
+    ``None`` in string fields becomes ``""`` and the core section's internal
+    fields are re-injected from the database, so a payload validates the same
+    way whether it is about to be saved or only tested. Raises
+    ``ConfigException`` when the section is unknown or validation fails.
+    """
     if not isinstance(data, dict):
         raise ConfigException(f"config section '{section}' payload must be a JSON object")
 
@@ -205,12 +218,9 @@ async def set_config(section: str, data: dict[str, Any]) -> None:
     data = _normalize_nulls(data, schema, schema)
 
     try:
-        validated = model.model_validate(data)
+        return model.model_validate(data)
     except ValidationError as e:
         raise ConfigException(_format_validation_errors(section, e)) from e
-
-    payload = _dump_plaintext(validated)
-    await Config.update_or_create(section=section, defaults={"data": payload})
 
 
 def _get_section_model(section: str) -> type[BaseModel] | None:
@@ -376,4 +386,5 @@ __all__ = [
     "get_config",
     "init_db",
     "set_config",
+    "validate_section",
 ]

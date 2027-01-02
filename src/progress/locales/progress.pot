@@ -1,14 +1,14 @@
 # Translations template for Progress.
-# Copyright (C) 2026 ORGANIZATION
+# Copyright (C) 2027 ORGANIZATION
 # This file is distributed under the same license as the Progress project.
-# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2027.
 #
 #, fuzzy
 msgid ""
 msgstr ""
 "Project-Id-Version: Progress 0.0.1\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-08-22 11:56+0800\n"
+"POT-Creation-Date: 2027-01-02 17:25+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -302,9 +302,9 @@ msgstr ""
 msgid "versions"
 msgstr ""
 
-#: src/progress/integrations/feed/tracker.py:191
-#: src/progress/integrations/feed/tracker.py:214
-#: src/progress/integrations/feed/tracker.py:222
+#: src/progress/integrations/feed/tracker.py:193
+#: src/progress/integrations/feed/tracker.py:216
+#: src/progress/integrations/feed/tracker.py:224
 msgid "AI analysis unavailable"
 msgstr ""
 

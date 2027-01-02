@@ -114,6 +114,11 @@ class GitHubClient:
         data = await self._getitem(f"/repos/{ref.owner}/{ref.name}")
         return _parse_repository(data)
 
+    async def get_authenticated_user(self) -> str:
+        """Login of the token's owner (``GET /user``): proves the token is valid."""
+        data = await self._getitem("/user")
+        return str(data.get("login") or "") if isinstance(data, dict) else ""
+
     async def get_readme(self, ref: RepoRef) -> str:
         data = await self._getitem(
             f"/repos/{ref.owner}/{ref.name}/readme",

@@ -418,6 +418,19 @@
     background: rgb(var(--accent-primary));
   }
 
+  .prose-progress h4 {
+    margin: 1.75rem 0 0.75rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  .prose-progress h5,
+  .prose-progress h6 {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
   .prose-progress p {
     margin-bottom: 1.5rem;
   }

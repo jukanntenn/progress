@@ -183,7 +183,7 @@ export interface paths {
         };
         /**
          * Get Report
-         * @description Single report detail with rendered HTML.
+         * @description Single report detail with rendered HTML and its list neighbours.
          */
         get: operations["get_report_api_v1_reports__report_id__get"];
         put?: never;
@@ -353,6 +353,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/config/{section}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Section Connection
+         * @description Probe every external service ``section`` configures; nothing is saved.
+         *
+         *     ``data`` is the section as currently edited in the form. It is validated
+         *     exactly as ``PUT /config/{section}`` would validate it (422 leaves every
+         *     probe unrun), then each configured service is contacted once through the
+         *     client a run uses. For ``core`` the submitted payload is the config under
+         *     test; for a plugin section the live core config supplies the shared GitHub
+         *     token and proxy.
+         */
+        post: operations["test_section_connection_api_v1_config__section__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations": {
         parameters: {
             query?: never;
@@ -459,6 +486,10 @@ export interface components {
         /**
          * ConfigSchemaResponse
          * @description ``{section: JSON Schema}`` map for ``GET /api/v1/config/schema``.
+         *
+         *     ``connection_test_sections`` names the sections that implement
+         *     ``POST /api/v1/config/{section}/test``; the editor offers the button only
+         *     for those.
          */
         ConfigSchemaResponse: {
             /** Schemas */
@@ -467,6 +498,8 @@ export interface components {
                     [key: string]: unknown;
                 };
             };
+            /** Connection Test Sections */
+            connection_test_sections?: string[];
         };
         /**
          * ConfigSectionResponse
@@ -489,6 +522,52 @@ export interface components {
             data: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * ConnectionTestRequest
+         * @description Body for ``POST /api/v1/config/{section}/test``: the section as currently
+         *     edited (not yet saved), under the same ``data`` envelope as the PUT.
+         */
+        ConnectionTestRequest: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * ConnectionTestResponse
+         * @description Aggregated outcome of ``POST /api/v1/config/{section}/test``.
+         */
+        ConnectionTestResponse: {
+            /** Section */
+            section: string;
+            /** Results */
+            results: components["schemas"]["ConnectionTestResult"][];
+            /** Summary */
+            summary: string;
+        };
+        /**
+         * ConnectionTestResult
+         * @description One probed endpoint's outcome.
+         *
+         *     ``url`` never carries credentials: a secret embedded in the configured
+         *     value (a MarkPost post key) is replaced before the probe runs.
+         *     ``status_code`` is the HTTP status when the probe reached an HTTP
+         *     endpoint, ``None`` for a protocol-level probe (an AI completion).
+         */
+        ConnectionTestResult: {
+            /** Target */
+            target: string;
+            /** Url */
+            url: string;
+            /** Ok */
+            ok: boolean;
+            /** Status Code */
+            status_code?: number | null;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Error */
+            error?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -612,7 +691,11 @@ export interface components {
         };
         /**
          * ReportDetail
-         * @description Full report including rendered HTML content.
+         * @description Full report including rendered HTML content and its list neighbours.
+         *
+         *     ``previous`` is the report the list shows above this one (the nearest
+         *     newer one), ``next`` the one below it; either is ``None`` at the ends of
+         *     the list.
          */
         ReportDetail: {
             /** Id */
@@ -633,6 +716,8 @@ export interface components {
             content: string;
             /** Rendered Html */
             rendered_html: string;
+            previous?: components["schemas"]["ReportSummary"] | null;
+            next?: components["schemas"]["ReportSummary"] | null;
             /** Created At */
             created_at: string;
         };
@@ -1195,6 +1280,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestNotificationResponse"];
+                };
+            };
+        };
+    };
+    test_section_connection_api_v1_config__section__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                section: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionTestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

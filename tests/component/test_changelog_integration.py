@@ -307,3 +307,37 @@ class TestTeardown:
         await integration.teardown()
         assert integration._ctx is None
         assert integration._cfg is None
+
+
+_HTML_CHANGELOG = """<html><body>
+<h2>v3.0.0</h2>
+<h3>Added</h3><ul><li>Feature <code>x</code></li></ul>
+<h3>Fixed</h3><ul><li>Bug</li></ul>
+<h2>v2.0.0</h2><p>Older.</p>
+</body></html>"""
+
+
+class TestRunHtmlSourceReportPayload:
+    """An HTML changelog reaches the report as structured Markdown."""
+
+    async def test_body_keeps_structure_with_headings_nested_under_the_version(
+        self, db_and_session: aiohttp.ClientSession, httpserver: HTTPServer
+    ) -> None:
+        httpserver.expect_request("/releases").respond_with_data(
+            _HTML_CHANGELOG, content_type="text/html; charset=utf-8"
+        )
+        cfg = ChangelogIntegrationConfig(
+            trackers=[ChangelogItemConfig(name="App", url=httpserver.url_for("/releases"))]
+        )
+        integration = await _setup_integration(db_and_session, cfg)
+        await integration.sync()
+        result = await integration.run()
+        assert result.status == "success"
+
+        (entry,) = result.reports[0].payload["new_entries"]
+        assert entry["version"] == "3.0.0"
+        assert entry["description"] == "#### Added\n\n- Feature `x`\n\n#### Fixed\n\n- Bug"
+
+        event = result.events[0]
+        assert isinstance(event, ChangelogEvent)
+        assert event.body == "### Added\n\n- Feature `x`\n\n### Fixed\n\n- Bug"

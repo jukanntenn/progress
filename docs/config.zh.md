@@ -65,6 +65,7 @@ state_home = "data"
 
 - **Web UI**：*配置*页基于 JSON Schema（`GET /api/v1/config/schema`）渲染 RJSF 表单，并经 `PUT /api/v1/config/{section}` 写入。
 - **API**：`GET /api/v1/config` 以 `{core, plugins}` 形状**明文**返回所有 section——机密字段携带真实值，Web UI 用 `type="password"` 输入框做了掩码。`PUT /api/v1/config/{section}` 用该 section 的 Pydantic 模型（`extra="forbid"`）校验载荷，并写入规范化后的明文。**载荷就是整个 section**：部分提交会把同级字段重置为默认值。校验失败返回 422，数据库保持原样。
+- **连接测试**：指向外部服务的配置节（`core`、`changelog`、`feed`、`repo`、`v2ex`）在设置工具栏提供*测试连接*。`POST /api/v1/config/{section}/test` 按当前编辑中的载荷校验——不保存任何内容——并通过运行时使用的客户端对每个已配置服务探测一次，逐目标报告状态、耗时与错误。通知通道仍由*测试通知*覆盖；见[连接测试 RFC](../.agents/rfcs/implemented/feature/2027-01-02-config-connection-tests.zh.md)。
 - **种子文件**：编辑 `config.db.toml` 后重启；启动时重新导入。
 
 机密字段（`gh_token`、`api_key`、`password`、`webhook_url`、`dsn` 以及 markpost 的 `url`）都是 `pydantic.SecretStr`：以真实明文存入受信任的内部数据库，并由 API 原样返回。浏览器把它们渲染为带显示切换的密码输入框；不存在掩码哨兵值——提交什么，就存储什么。`SecretStr` 使序列化输出保持掩码（`**********`），日志与异常上报永不携带真实值。

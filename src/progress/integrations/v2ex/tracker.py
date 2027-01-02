@@ -54,6 +54,7 @@ from progress.integrations.v2ex.client import (
     V2exClient,
 )
 from progress.integrations.v2ex.config import V2exIntegrationConfig, tab_display
+from progress.integrations.v2ex.connectivity import test_connection
 from progress.integrations.v2ex.fetcher import (
     ClassifiedPost,
     filter_new_topics,
@@ -122,6 +123,7 @@ class V2exIntegration:
     name = "v2ex"
     config_schema = V2exIntegrationConfig
     models_module = "progress.integrations.v2ex.models"
+    test_connection = staticmethod(test_connection)
 
     def __init__(self) -> None:
         self._ctx: Components | None = None

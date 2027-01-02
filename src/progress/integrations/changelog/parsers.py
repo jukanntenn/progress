@@ -8,12 +8,16 @@ Deterministic-first parsing chain with AI fallback that learns reusable rules.
 - AI fallback: analyze structure, emit a deterministic ChangelogRule when
   possible (persisted to ChangelogTracker.learned_rule), else emit versions.
 
-Each parser returns a list of ChangelogVersion in document order.
+Each parser returns a list of ChangelogVersion in document order. A version's
+``description`` is always Markdown: Markdown sources are sliced verbatim and
+HTML sources are converted with :func:`progress.utils.markdown.html_to_markdown`
+so headings, lists, code blocks and tables survive into the report.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+import html as html_module
 import logging
 import re
 from typing import Any
@@ -22,6 +26,7 @@ import lxml.html
 from pydantic import BaseModel, ConfigDict
 
 from progress.errors import ChangelogParseException
+from progress.utils.markdown import html_to_markdown
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +126,30 @@ def parse_markdown_heading(text: str) -> list[ChangelogVersion]:
 _VERSION_NUMBER_RE = re.compile(r"\d+\.\d+(?:\.\d+){0,2}")
 
 
+def _element_markdown(el: Any) -> str:
+    """Convert one HTML element (with its subtree and tail text) to Markdown."""
+    return html_to_markdown(lxml.html.tostring(el, encoding="unicode"))
+
+
+def _following_siblings_markdown(el: Any, next_el: Any) -> str:
+    """Markdown of ``el``'s following siblings up to (excluding) ``next_el``.
+
+    The heading's own tail text (bare text between the heading and its first
+    sibling element) belongs to the version body and is kept as a paragraph.
+    """
+    body_parts: list[str] = []
+    tail = (el.tail or "").strip()
+    if tail:
+        body_parts.append(html_to_markdown(f"<p>{html_module.escape(tail)}</p>"))
+    node: Any = el.getnext()
+    while node is not None and node is not next_el:
+        md = _element_markdown(node)
+        if md:
+            body_parts.append(md)
+        node = node.getnext()
+    return "\n\n".join(body_parts)
+
+
 def parse_html_generic(text: str) -> list[ChangelogVersion]:
     """Heuristic HTML parse: find heading elements (h1-h4) whose text contains a
     version number, slice version blocks by document order.
@@ -151,15 +180,7 @@ def parse_html_generic(text: str) -> list[ChangelogVersion]:
     for idx, (el, version) in enumerate(candidates):
         # body = sibling nodes between this entry and the next version entry
         next_el = candidates[idx + 1][0] if idx + 1 < len(candidates) else None
-        body_parts: list[str] = []
-        node: Any = el.getnext()
-        while node is not None and node is not next_el:
-            txt = (node.text_content() or "").strip()
-            if txt:
-                body_parts.append(txt)
-            node = node.getnext()
-        description = "\n".join(body_parts)
-        versions.append(ChangelogVersion(version=version, description=description))
+        versions.append(ChangelogVersion(version=version, description=_following_siblings_markdown(el, next_el)))
     return versions
 
 
@@ -222,15 +243,10 @@ def apply_rule(text: str, rule: ChangelogRule) -> list[ChangelogVersion]:
                     break
                 container = container.getnext()
             if body_el is not None:
-                body_parts.append((body_el.text_content() or "").strip())
+                body_parts.append(_element_markdown(body_el))
         else:
-            node: Any = el.getnext()
-            while node is not None and node is not next_el:
-                txt = (node.text_content() or "").strip()
-                if txt:
-                    body_parts.append(txt)
-                node = node.getnext()
-        versions.append(ChangelogVersion(version=version, description="\n".join(body_parts)))
+            body_parts.append(_following_siblings_markdown(el, next_el))
+        versions.append(ChangelogVersion(version=version, description="\n\n".join(body_parts)))
     if not versions:
         raise ChangelogParseException("rule: no element yielded a version")
     return versions

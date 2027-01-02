@@ -325,7 +325,7 @@
           "reports"
         ],
         "summary": "Get Report",
-        "description": "Single report detail with rendered HTML.",
+        "description": "Single report detail with rendered HTML and its list neighbours.",
         "operationId": "get_report_api_v1_reports__report_id__get",
         "security": [
           {
@@ -653,6 +653,64 @@
         ]
       }
     },
+    "/api/v1/config/{section}/test": {
+      "post": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Test Section Connection",
+        "description": "Probe every external service ``section`` configures; nothing is saved.\n\n``data`` is the section as currently edited in the form. It is validated\nexactly as ``PUT /config/{section}`` would validate it (422 leaves every\nprobe unrun), then each configured service is contacted once through the\nclient a run uses. For ``core`` the submitted payload is the config under\ntest; for a plugin section the live core config supplies the shared GitHub\ntoken and proxy.",
+        "operationId": "test_section_connection_api_v1_config__section__test_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "section",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Section"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionTestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionTestResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integrations": {
       "get": {
         "tags": [
@@ -844,6 +902,13 @@
             },
             "type": "object",
             "title": "Schemas"
+          },
+          "connection_test_sections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Connection Test Sections"
           }
         },
         "additionalProperties": false,
@@ -852,7 +917,7 @@
           "schemas"
         ],
         "title": "ConfigSchemaResponse",
-        "description": "``{section: JSON Schema}`` map for ``GET /api/v1/config/schema``."
+        "description": "``{section: JSON Schema}`` map for ``GET /api/v1/config/schema``.\n\n``connection_test_sections`` names the sections that implement\n``POST /api/v1/config/{section}/test``; the editor offers the button only\nfor those."
       },
       "ConfigSectionResponse": {
         "properties": {
@@ -890,6 +955,103 @@
         ],
         "title": "ConfigUpdateRequest",
         "description": "Body for ``PUT /api/v1/config/{section}``."
+      },
+      "ConnectionTestRequest": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ConnectionTestRequest",
+        "description": "Body for ``POST /api/v1/config/{section}/test``: the section as currently\nedited (not yet saved), under the same ``data`` envelope as the PUT."
+      },
+      "ConnectionTestResponse": {
+        "properties": {
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionTestResult"
+            },
+            "type": "array",
+            "title": "Results"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "section",
+          "results",
+          "summary"
+        ],
+        "title": "ConnectionTestResponse",
+        "description": "Aggregated outcome of ``POST /api/v1/config/{section}/test``."
+      },
+      "ConnectionTestResult": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Code"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Elapsed Ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target",
+          "url",
+          "ok",
+          "elapsed_ms"
+        ],
+        "title": "ConnectionTestResult",
+        "description": "One probed endpoint's outcome.\n\n``url`` never carries credentials: a secret embedded in the configured\nvalue (a MarkPost post key) is replaced before the probe runs.\n``status_code`` is the HTTP status when the probe reached an HTTP\nendpoint, ``None`` for a protocol-level probe (an AI completion)."
       },
       "HTTPValidationError": {
         "properties": {
@@ -1145,6 +1307,26 @@
             "type": "string",
             "title": "Rendered Html"
           },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "title": "Created At"
@@ -1163,7 +1345,7 @@
           "created_at"
         ],
         "title": "ReportDetail",
-        "description": "Full report including rendered HTML content."
+        "description": "Full report including rendered HTML content and its list neighbours.\n\n``previous`` is the report the list shows above this one (the nearest\nnewer one), ``next`` the one below it; either is ``None`` at the ends of\nthe list."
       },
       "ReportSummary": {
         "properties": {

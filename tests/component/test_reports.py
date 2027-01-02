@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
+from progress.db.models.report import Report
+
 
 class TestListReports:
     async def test_empty_returns_200(self, client) -> None:
@@ -71,6 +75,48 @@ class TestGetReport:
         body = resp.json()
         assert "error" in body
         assert body["error"]["code"] == "client_error"
+
+
+class TestReportNeighbours:
+    """``previous`` / ``next`` follow the list order (newest first, id breaks ties)."""
+
+    async def test_newest_has_no_previous_and_next_is_older(self, db_with_reports, client) -> None:
+        listing = (await client.get("/api/v1/reports")).json()["items"]
+        newest = await client.get(f"/api/v1/reports/{listing[0]['id']}")
+        body = newest.json()
+        assert body["previous"] is None
+        assert body["next"]["id"] == listing[1]["id"]
+        assert body["next"]["title"] == "First report"
+        assert "content" not in body["next"]
+
+    async def test_oldest_has_previous_and_no_next(self, db_with_reports, client) -> None:
+        listing = (await client.get("/api/v1/reports")).json()["items"]
+        oldest = await client.get(f"/api/v1/reports/{listing[1]['id']}")
+        body = oldest.json()
+        assert body["previous"]["id"] == listing[0]["id"]
+        assert body["next"] is None
+
+    async def test_links_chain_exactly_like_the_listing(self, db_with_reports, client) -> None:
+        listing = (await client.get("/api/v1/reports")).json()["items"]
+        ids = [item["id"] for item in listing]
+        for position, report_id in enumerate(ids):
+            body = (await client.get(f"/api/v1/reports/{report_id}")).json()
+            expected_prev = ids[position - 1] if position > 0 else None
+            expected_next = ids[position + 1] if position + 1 < len(ids) else None
+            assert (body["previous"] or {}).get("id") == expected_prev
+            assert (body["next"] or {}).get("id") == expected_next
+
+    async def test_same_timestamp_neighbours_break_ties_by_id(self, app_client, client) -> None:
+        stamp = datetime(2026, 1, 1, tzinfo=UTC)
+        low = await Report.create(title="low", content="low", commit_hash="a", created_at=stamp)
+        high = await Report.create(title="high", content="high", commit_hash="b", created_at=stamp)
+        listing = (await client.get("/api/v1/reports")).json()["items"]
+        assert [item["id"] for item in listing][:2] == [high.id, low.id]
+        body = (await client.get(f"/api/v1/reports/{high.id}")).json()
+        assert body["previous"] is None
+        assert body["next"]["id"] == low.id
+        body = (await client.get(f"/api/v1/reports/{low.id}")).json()
+        assert body["previous"]["id"] == high.id
 
 
 class TestGetReportRaw:

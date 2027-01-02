@@ -126,8 +126,19 @@ class MinifluxClient:
     """
 
     def __init__(self, base_url: str, api_key: str) -> None:
-
         self._client = miniflux.Client(base_url, api_key=api_key, timeout=MINIFLUX_TIMEOUT)
+
+    async def me(self) -> dict[str, Any]:
+        """Fetch the current user (``GET /v1/me``) — one attempt, no retry.
+
+        The cheapest call that proves base URL and API key together, so the
+        connection test uses it; a failure surfaces immediately instead of
+        after the retry budget.
+        """
+        try:
+            return await sync_to_async(self._client.me, thread_sensitive=True)()
+        except Exception as e:
+            raise ExternalServiceException(f"miniflux me failed: {e}") from e
 
     async def get_unread_entries(self) -> list[RawEntry]:
         """Fetch all unread entries from Miniflux.

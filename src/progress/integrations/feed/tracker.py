@@ -41,6 +41,7 @@ from progress.integrations.base import (
 )
 from progress.integrations.feed.client import MinifluxClient, RawEntry
 from progress.integrations.feed.config import FeedIntegrationConfig
+from progress.integrations.feed.connectivity import test_connection
 from progress.integrations.feed.fetcher import (
     Feed,
     filter_new_entries,
@@ -85,6 +86,7 @@ class FeedIntegration:
     name = "feed"
     config_schema = FeedIntegrationConfig
     models_module = "progress.integrations.feed.models"
+    test_connection = staticmethod(test_connection)
 
     def __init__(self) -> None:
         self._ctx: Components | None = None
