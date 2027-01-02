@@ -1,20 +1,21 @@
 """E2E: v2ex integration via ``core.run()``.
 
 Two cases:
-- happy path: httpserver feeds a tab + topic bodies; AI is mocked via
-  ``override_agent`` for the two result types; asserts a ``v2ex`` Report is
-  persisted, the water mark advances, and the run succeeds.
+- happy path: httpserver serves the node's topic list with its bodies; AI is
+  mocked via ``override_agent`` for the two result types; asserts a ``v2ex``
+  Report is persisted, the water mark advances, and the run succeeds.
 - disabled: empty ``interest_profile`` → v2ex cleanly no-ops inside a full run.
 
 AI is never called for real: ``build_model_string`` is monkeypatched so v2ex
 enables without configured analysis, and each agent is overridden with a
 ``TestModel`` returning fixed JSON. ``ALLOW_MODEL_REQUESTS=False`` (autouse)
-backstops any stray call. pytest-httpserver stands in for v2ex.com (no real
-network).
+backstops any stray call. pytest-httpserver stands in for the v2ex API (no
+real network).
 """
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -32,26 +33,21 @@ from tests.e2e.conftest import db_view, override_agent, seed_config
 pytestmark = pytest.mark.e2e
 
 
-def _cell(topic_id: int, title: str, *, replies: int = 0) -> str:
-    last = "" if replies == 0 else ' • 最后回复来自 <strong><a href="/member/user_002">user_002</a></strong>'
-    return (
-        f'<div class="cell item"><table><tr>'
-        f'<td><span class="item_title"><a href="/t/{topic_id}#reply{replies}" '
-        f'id="topic-link-{topic_id}" class="topic-link">{title}</a></span>'
-        f'<span class="topic_info"><a class="node" href="/go/jobs">酷工作</a> • '
-        f'<strong><a href="/member/user_001">user_001</a></strong> • '
-        f'<span title="2026-08-12 10:00:00 +08:00">x</span>{last}</span></td>'
-        f'<td><a href="/t/{topic_id}#reply{replies}" class="count_livid">{replies}</a></td>'
-        f"</tr></table></div>"
-    )
-
-
-def _tab_html(*cells: str) -> str:
-    return f"<html><body>{''.join(cells)}</body></html>"
-
-
-def _topic_html(body: str) -> str:
-    return f'<html><body><div class="topic_content">{body}</div></body></html>'
+def _item(topic_id: int, title: str, *, replies: int = 0, body: str = "") -> dict[str, Any]:
+    """One topic as ``/api/topics/show.json`` returns it, body included."""
+    return {
+        "id": topic_id,
+        "title": title,
+        "url": f"https://www.v2ex.com/t/{topic_id}",
+        "content": body,
+        "content_rendered": body,
+        "replies": replies,
+        "created": 1786000000 + topic_id,
+        "last_reply_by": "" if replies == 0 else "user_002",
+        "member": {"username": "user_001"},
+        "node": {"name": "jobs", "title": "酷工作"},
+        "deleted": 0,
+    }
 
 
 CLASSIFY_JSON = (
@@ -66,18 +62,21 @@ SUMMARY_JSON = '{"posts": [{"post_index": 0, "takeaway": "rust role"}, {"post_in
 
 def _patch_v2ex(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("progress.integrations.v2ex.tracker.build_model_string", lambda _cfg: "stub:model")
-    monkeypatch.setattr("progress.integrations.v2ex.tracker.V2EX_REQUEST_MIN_DELAY", 0.0)
-    monkeypatch.setattr("progress.integrations.v2ex.tracker.V2EX_REQUEST_MAX_DELAY", 0.0)
 
 
 @pytest.mark.asyncio
 async def test_v2ex_happy_path(test_cfg: Any, httpserver: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_v2ex(monkeypatch)
-    httpserver.expect_request("/").respond_with_data(
-        _tab_html(_cell(200, "Rust backend"), _cell(201, "Go backend"), _cell(202, "Java backend"))
+    httpserver.expect_request("/api/topics/show.json").respond_with_data(
+        json.dumps(
+            [
+                _item(200, "Rust backend", body="rust body"),
+                _item(201, "Go backend", body="go body"),
+                _item(202, "Java backend"),
+            ]
+        ),
+        content_type="application/json",
     )
-    httpserver.expect_request("/t/200").respond_with_data(_topic_html("rust body"))
-    httpserver.expect_request("/t/201").respond_with_data(_topic_html("go body"))
 
     plugin_cfg = V2exIntegrationConfig(
         base_url=httpserver.url_for("").rstrip("/"),

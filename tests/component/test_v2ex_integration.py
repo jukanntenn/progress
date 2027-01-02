@@ -8,6 +8,7 @@ real aiohttp session. Asserts observable behaviour only: ``RunResult`` shape,
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 import re
@@ -16,7 +17,6 @@ from typing import Any
 import aiohttp
 from jinja2 import StrictUndefined, UndefinedError
 import pytest
-from werkzeug.wrappers import Response
 
 from progress.cli.notifications.status import status_label
 from progress.cli.reports.pipeline import (
@@ -52,36 +52,40 @@ _TEMPLATE_DIRS = [
 ]
 
 
-# --- HTML fixtures -----------------------------------------------------------
+# --- API fixtures -------------------------------------------------------------
 
 
-def _cell(
+def _item(
     topic_id: int,
     title: str,
     *,
     node_slug: str = "jobs",
     node_name: str = "酷工作",
     replies: int = 0,
-) -> str:
-    last = "" if replies == 0 else ' • 最后回复来自 <strong><a href="/member/user_002">user_002</a></strong>'
-    return (
-        f'<div class="cell item"><table><tr>'
-        f'<td><span class="item_title"><a href="/t/{topic_id}#reply{replies}" '
-        f'id="topic-link-{topic_id}" class="topic-link">{title}</a></span>'
-        f'<span class="topic_info"><a class="node" href="/go/{node_slug}">{node_name}</a> • '
-        f'<strong><a href="/member/user_001">user_001</a></strong> • '
-        f'<span title="2026-08-12 10:00:00 +08:00">x</span>{last}</span></td>'
-        f'<td><a href="/t/{topic_id}#reply{replies}" class="count_livid">{replies}</a></td>'
-        f"</tr></table></div>"
-    )
+    body: str = "",
+) -> dict[str, Any]:
+    """One topic as ``/api/topics/show.json`` returns it, body included."""
+    return {
+        "id": topic_id,
+        "title": title,
+        "url": f"https://www.v2ex.com/t/{topic_id}",
+        "content": body,
+        "content_rendered": body,
+        "replies": replies,
+        "created": 1786000000 + topic_id,
+        "last_reply_by": "" if replies == 0 else "user_002",
+        "member": {"username": "user_001"},
+        "node": {"name": node_slug, "title": node_name},
+        "deleted": 0,
+    }
 
 
-def _tab_html(*cells: str) -> str:
-    return f"<html><body>{''.join(cells)}</body></html>"
+def _list(*items: dict[str, Any]) -> str:
+    return json.dumps(list(items))
 
 
-def _topic_html(body: str) -> str:
-    return f'<html><body><div class="topic_content">{body}</div></body></html>'
+def _serve_jobs(httpserver, *items: dict[str, Any]) -> None:
+    httpserver.expect_request("/api/topics/show.json").respond_with_data(_list(*items), content_type="application/json")
 
 
 def _classification(*verdicts: tuple[int, bool, int]) -> V2exClassificationResult:
@@ -112,11 +116,6 @@ async def db(tmp_state_home: str):
 async def session():
     async with aiohttp.ClientSession() as s:
         yield s
-
-
-def _patch_jitter(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("progress.integrations.v2ex.tracker.V2EX_REQUEST_MIN_DELAY", 0.0)
-    monkeypatch.setattr("progress.integrations.v2ex.tracker.V2EX_REQUEST_MAX_DELAY", 0.0)
 
 
 def _patch_ai(
@@ -213,7 +212,7 @@ class TestRunDegrade:
         reported: list[Exception] = []
         monkeypatch.setattr("progress.integrations.v2ex.tracker.report_severe", reported.append)
         monkeypatch.setattr("progress.integrations.v2ex.tracker.build_model_string", lambda _cfg: "stub:model")
-        httpserver.expect_request("/").respond_with_data(
+        httpserver.expect_request("/api/topics/show.json").respond_with_data(
             "<!DOCTYPE html><html><head><title>Just a moment...</title></head></html>",
             status=403,
             content_type="text/html; charset=UTF-8",
@@ -241,23 +240,45 @@ class TestSync:
         self, db: str, session: aiohttp.ClientSession, monkeypatch, httpserver
     ) -> None:
         monkeypatch.setattr("progress.integrations.v2ex.tracker.build_model_string", lambda _cfg: "stub:model")
-        integration = await _make(db, session, plugin_cfg=_configured(httpserver, tabs=["jobs", "creative"]))
+        integration = await _make(db, session, plugin_cfg=_configured(httpserver, tabs=["jobs", "create"]))
         result = await integration.sync()
         assert result.created == 2
         sources = {t.source async for t in V2exTracker.all()}
-        assert sources == {"tab:jobs", "tab:creative"}
+        assert sources == {"tab:jobs", "tab:create"}
+
+    async def test_retired_tab_gets_no_row_and_loses_its_old_one(
+        self, db: str, session: aiohttp.ClientSession, monkeypatch, httpserver, caplog
+    ) -> None:
+        """`creative` aggregates several nodes and has no API: the config keeps
+        it, setup says so once, sync neither creates nor keeps its row."""
+        monkeypatch.setattr("progress.integrations.v2ex.tracker.build_model_string", lambda _cfg: "stub:model")
+        await V2exTracker.create(source="tab:creative", last_topic_id=7)
+        with caplog.at_level(logging.WARNING):
+            integration = await _make(db, session, plugin_cfg=_configured(httpserver, tabs=["creative", "jobs"]))
+        assert "v2ex tabs without an API, skipped: creative" in caplog.text
+        assert integration._client is not None
+
+        result = await integration.sync()
+        sources = {t.source async for t in V2exTracker.all()}
+        assert sources == {"tab:jobs"}
+        assert result.deleted == 1
+
+        _serve_jobs(httpserver)
+        run_result = await integration.run()
+        assert run_result.errors == []
+        assert run_result.status == "success"
 
     async def test_removes_rows_for_dropped_tabs(
         self, db: str, session: aiohttp.ClientSession, monkeypatch, httpserver
     ) -> None:
         monkeypatch.setattr("progress.integrations.v2ex.tracker.build_model_string", lambda _cfg: "stub:model")
-        integration = await _make(db, session, plugin_cfg=_configured(httpserver, tabs=["jobs", "creative"]))
+        integration = await _make(db, session, plugin_cfg=_configured(httpserver, tabs=["jobs", "create"]))
         await integration.sync()
-        integration._plugin_cfg = _configured(httpserver, tabs=["creative"])
+        integration._plugin_cfg = _configured(httpserver, tabs=["create"])
         result = await integration.sync()
         assert result.deleted == 1
         sources = {t.source async for t in V2exTracker.all()}
-        assert sources == {"tab:creative"}
+        assert sources == {"tab:create"}
 
 
 # --- run happy path ----------------------------------------------------------
@@ -271,19 +292,17 @@ class TestRunHappyPath:
         monkeypatch,
         httpserver,
     ) -> None:
-        _patch_jitter(monkeypatch)
         state = _patch_ai(
             monkeypatch,
             classify=_classification((0, True, 9), (1, True, 8), (2, True, 7)),
             summarize=_summary((0, "takeaway-0"), (1, "takeaway-1")),
         )
-        httpserver.expect_request("/").respond_with_data(
-            _tab_html(_cell(100, "Rust backend"), _cell(101, "Go backend"), _cell(102, "Java backend"))
+        _serve_jobs(
+            httpserver,
+            _item(100, "Rust backend", body="rust <b>body</b> with <script>alert(1)</script>"),
+            _item(101, "Go backend", body="go body"),
+            _item(102, "Java backend"),
         )
-        httpserver.expect_request("/t/100").respond_with_data(
-            _topic_html("rust <b>body</b> with <script>alert(1)</script>")
-        )
-        httpserver.expect_request("/t/101").respond_with_data(_topic_html("go body"))
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver, max_summaries=2))
         result = await integration.run()
@@ -292,7 +311,7 @@ class TestRunHappyPath:
         assert len(result.reports) == 1
         section = result.reports[0]
         assert section.payload["tab_title"] == "酷工作"
-        assert section.payload["tab_url"].endswith("/?tab=jobs")
+        assert section.payload["tab_url"].endswith("/go/jobs")
         posts = section.payload["posts"]
         assert [p["title"] for p in posts] == ["Rust backend", "Go backend"]  # score desc
         assert posts[0]["score"] == 9 and posts[1]["score"] == 8
@@ -320,7 +339,6 @@ class TestRunHappyPath:
         monkeypatch,
         httpserver,
     ) -> None:
-        _patch_jitter(monkeypatch)
         state = _patch_ai(
             monkeypatch,
             classify=_classification((0, True, 9)),
@@ -330,8 +348,7 @@ class TestRunHappyPath:
         monkeypatch.setattr("progress.integrations.v2ex.fetcher.V2EX_AI_TOKEN_BUDGET", 30)
         monkeypatch.setattr("progress.integrations.v2ex.fetcher.V2EX_MIN_CONTENT_LIMIT", 10)
         body = "x" * 100
-        httpserver.expect_request("/").respond_with_data(_tab_html(_cell(100, "Rust backend")))
-        httpserver.expect_request("/t/100").respond_with_data(_topic_html(body))
+        _serve_jobs(httpserver, _item(100, "Rust backend", body=body))
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver, max_summaries=2))
         result = await integration.run()
@@ -352,7 +369,6 @@ class TestRunHappyPath:
     ) -> None:
         # Force tiny batches so a 5-topic input shards into multiple classify calls.
         monkeypatch.setattr("progress.integrations.v2ex.tracker.V2EX_CLASSIFY_BATCH_SIZE", 2)
-        _patch_jitter(monkeypatch)
         calls = {"classify": 0, "summarize": 0}
 
         async def _run(_agent, prompt, **_kw):
@@ -376,10 +392,7 @@ class TestRunHappyPath:
         monkeypatch.setattr("progress.integrations.v2ex.tracker.build_model_string", lambda _cfg: "stub:model")
         monkeypatch.setattr("progress.integrations.v2ex.tracker.run_extraction", _run)
 
-        cells = [_cell(100 + i, f"topic {i}") for i in range(5)]
-        httpserver.expect_request("/").respond_with_data(_tab_html(*cells))
-        for i in range(5):
-            httpserver.expect_request(f"/t/{100 + i}").respond_with_data(_topic_html(f"body {i}"))
+        _serve_jobs(httpserver, *[_item(100 + i, f"topic {i}", body=f"body {i}") for i in range(5)])
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver, max_summaries=3))
         result = await integration.run()
@@ -393,22 +406,21 @@ class TestRunHappyPath:
         posts = result.reports[0].payload["posts"]
         assert [p["title"] for p in posts] == ["topic 0", "topic 1", "topic 2"]
 
-    async def test_non_topk_interested_post_not_fetched_nor_reported(
+    async def test_non_topk_interested_post_not_reported(
         self,
         db: str,
         session: aiohttp.ClientSession,
         monkeypatch,
         httpserver,
     ) -> None:
-        _patch_jitter(monkeypatch)
         _patch_ai(
             monkeypatch,
             classify=_classification((0, True, 9), (1, True, 8), (2, True, 7)),
             summarize=_summary((0, "t0")),
         )
-        httpserver.expect_request("/").respond_with_data(_tab_html(_cell(100, "A"), _cell(101, "B"), _cell(102, "C")))
-        httpserver.expect_request("/t/100").respond_with_data(_topic_html("a body"))
-        # /t/101 and /t/102 NOT registered → would 404 if fetched
+        _serve_jobs(
+            httpserver, _item(100, "A", body="a body"), _item(101, "B", body="b body"), _item(102, "C", body="c body")
+        )
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver, max_summaries=1))
         result = await integration.run()
@@ -416,6 +428,7 @@ class TestRunHappyPath:
         assert result.status == "success"
         assert len(result.reports[0].payload["posts"]) == 1
         assert result.reports[0].payload["posts"][0]["title"] == "A"
+        assert result.reports[0].payload["posts"][0]["content"] == "a body"
         # water mark still covers all new topics
         assert (await V2exTracker.get(source="tab:jobs")).last_topic_id == 102
 
@@ -426,14 +439,12 @@ class TestRunHappyPath:
         monkeypatch,
         httpserver,
     ) -> None:
-        _patch_jitter(monkeypatch)
         _patch_ai(
             monkeypatch,
             classify=_classification((0, True, 9), (1, False, 0)),
             summarize=_summary((0, "t0")),
         )
-        httpserver.expect_request("/").respond_with_data(_tab_html(_cell(50, "X"), _cell(51, "Y")))
-        httpserver.expect_request("/t/50").respond_with_data(_topic_html("x body"))
+        _serve_jobs(httpserver, _item(50, "X", body="x body"), _item(51, "Y", body="y body"))
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver, max_summaries=3))
         result = await integration.run()
@@ -450,15 +461,13 @@ class TestRunIncremental:
         monkeypatch,
         httpserver,
     ) -> None:
-        _patch_jitter(monkeypatch)
         _patch_ai(
             monkeypatch,
             classify=_classification((0, True, 9)),
             summarize=_summary((0, "t0")),
         )
         await V2exTracker.create(source="tab:jobs", last_topic_id=100)
-        httpserver.expect_request("/").respond_with_data(_tab_html(_cell(100, "OLD"), _cell(101, "NEW")))
-        httpserver.expect_request("/t/101").respond_with_data(_topic_html("new body"))
+        _serve_jobs(httpserver, _item(100, "OLD", body="old body"), _item(101, "NEW", body="new body"))
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver))
         result = await integration.run()
@@ -467,6 +476,55 @@ class TestRunIncremental:
         assert len(result.reports[0].payload["posts"]) == 1
         assert result.reports[0].payload["posts"][0]["title"] == "NEW"
         assert (await V2exTracker.get(source="tab:jobs")).last_topic_id == 101
+
+    @pytest.mark.parametrize(
+        ("tabs", "path", "water_mark", "ids"),
+        [
+            (["jobs"], "/api/topics/show.json", 100, [101, 102, 103]),
+            (["programmer"], "/api/topics/show.json", None, [7, 8]),
+            (["hot"], "/api/topics/hot.json", 100, [101, 102, 103]),
+            (["all"], "/api/topics/latest.json", 100, [101, 102, 103]),
+        ],
+        ids=["node", "first-run", "hot", "all"],
+    )
+    async def test_window_gap_is_reported_only_for_a_cut_node_list(
+        self,
+        db: str,
+        session: aiohttp.ClientSession,
+        monkeypatch,
+        httpserver,
+        caplog,
+        tabs: list[str],
+        path: str,
+        water_mark: int | None,
+        ids: list[int],
+    ) -> None:
+        """A node lists a fixed number of recent topics. When the whole list is
+        newer than the water mark, older new topics may have been cut above it;
+        the ranked hot list, the latest list and a first run say nothing."""
+        _patch_ai(monkeypatch, classify=_classification(*[(i, False, 0) for i in range(len(ids))]))
+        if water_mark is not None:
+            await V2exTracker.create(source=f"tab:{tabs[0]}", last_topic_id=water_mark)
+        httpserver.expect_request(path).respond_with_data(
+            _list(*[_item(i, f"t{i}", body="b") for i in ids]), content_type="application/json"
+        )
+        events: list[tuple[str, dict[str, Any]]] = []
+        monkeypatch.setattr(
+            "progress.integrations.v2ex.tracker.record_business_event",
+            lambda name, **kw: events.append((name, kw)),
+        )
+
+        with caplog.at_level(logging.WARNING):
+            integration = await _make(db, session, plugin_cfg=_configured(httpserver, tabs=tabs))
+            await integration.run()
+
+        gaps = [kw for name, kw in events if name == "progress.v2ex.window_gap"]
+        if tabs == ["jobs"]:
+            assert gaps == [{"attributes": {"tab": "jobs", "new": "3"}}]
+            assert "v2ex node jobs: all 3 listed topics are newer than the water mark" in caplog.text
+        else:
+            assert gaps == []
+            assert "newer than the water mark" not in caplog.text
 
 
 class TestRunZeroNew:
@@ -477,10 +535,9 @@ class TestRunZeroNew:
         monkeypatch,
         httpserver,
     ) -> None:
-        _patch_jitter(monkeypatch)
         state = _patch_ai(monkeypatch)  # AI must NOT be called
         await V2exTracker.create(source="tab:jobs", last_topic_id=200)
-        httpserver.expect_request("/").respond_with_data(_tab_html(_cell(100, "old"), _cell(150, "older")))
+        _serve_jobs(httpserver, _item(100, "old"), _item(150, "older"))
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver))
         result = await integration.run()
@@ -504,9 +561,8 @@ class TestClassifyFailure:
         monkeypatch,
         httpserver,
     ) -> None:
-        _patch_jitter(monkeypatch)
         _patch_ai(monkeypatch, classify_error=ProgressException("ai down"))
-        httpserver.expect_request("/").respond_with_data(_tab_html(_cell(100, "A"), _cell(101, "B")))
+        _serve_jobs(httpserver, _item(100, "A", body="a body"), _item(101, "B", body="b body"))
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver))
         result = await integration.run()
@@ -526,14 +582,12 @@ class TestSummarizeFailure:
         monkeypatch,
         httpserver,
     ) -> None:
-        _patch_jitter(monkeypatch)
         _patch_ai(
             monkeypatch,
             classify=_classification((0, True, 9)),
             summarize_error=ProgressException("ai down"),
         )
-        httpserver.expect_request("/").respond_with_data(_tab_html(_cell(100, "A")))
-        httpserver.expect_request("/t/100").respond_with_data(_topic_html("body"))
+        _serve_jobs(httpserver, _item(100, "A", body="body"))
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver))
         result = await integration.run()
@@ -545,32 +599,28 @@ class TestSummarizeFailure:
         assert (await V2exTracker.get(source="tab:jobs")).last_topic_id == 100
 
 
-class TestBodyFetchFailure:
-    async def test_body_failure_post_keeps_report_with_degraded_takeaway(
+class TestEmptyBody:
+    async def test_empty_body_post_keeps_report_with_degraded_takeaway(
         self,
         db: str,
         session: aiohttp.ClientSession,
         monkeypatch,
         httpserver,
     ) -> None:
-        _patch_jitter(monkeypatch)
         _patch_ai(
             monkeypatch,
             classify=_classification((0, True, 9), (1, True, 8)),
-            summarize=_summary((0, "t1")),  # body for 100 failed → summarize batch = [101] only (index 0)
+            summarize=_summary((0, "t0"), (1, "t1")),
         )
-        httpserver.expect_request("/").respond_with_data(_tab_html(_cell(100, "A"), _cell(101, "B")))
-
-        httpserver.expect_request("/t/100").respond_with_handler(lambda req: Response("ban", status=403))
-        httpserver.expect_request("/t/101").respond_with_data(_topic_html("b body"))
+        _serve_jobs(httpserver, _item(100, "A"), _item(101, "B", body="b body"))
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver, max_summaries=2))
         result = await integration.run()
 
-        assert result.status == "partial"  # one body error
+        assert result.status == "success"  # a topic without text is not an error
         assert len(result.reports) == 1
         posts = {p["title"]: p for p in result.reports[0].payload["posts"]}
-        assert posts["A"]["takeaway"] == "reason-0"  # body failed → degrade to reason
+        assert posts["A"]["takeaway"] == "t0"
         assert posts["B"]["takeaway"] == "t1"
         assert posts["A"]["content"] == ""
         assert posts["A"]["content_truncated"] is False
@@ -613,14 +663,12 @@ class TestReportTemplateSeam:
         httpserver,
         env,
     ) -> None:
-        _patch_jitter(monkeypatch)
         _patch_ai(
             monkeypatch,
             classify=_classification((0, True, 9)),
             summarize=_summary((0, "takeaway-0")),
         )
-        httpserver.expect_request("/").respond_with_data(_tab_html(_cell(100, "Rust backend")))
-        httpserver.expect_request("/t/100").respond_with_data(_topic_html("rust body"))
+        _serve_jobs(httpserver, _item(100, "Rust backend", body="rust body"))
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver))
         result = await integration.run()
@@ -682,15 +730,12 @@ class TestBuildNotification:
         monkeypatch,
         httpserver,
     ) -> None:
-        _patch_jitter(monkeypatch)
         _patch_ai(
             monkeypatch,
             classify=_classification((0, True, 9), (1, True, 8)),
             summarize=_summary((0, "t0"), (1, "t1")),
         )
-        httpserver.expect_request("/").respond_with_data(_tab_html(_cell(100, "A"), _cell(101, "B")))
-        httpserver.expect_request("/t/100").respond_with_data(_topic_html("a"))
-        httpserver.expect_request("/t/101").respond_with_data(_topic_html("b"))
+        _serve_jobs(httpserver, _item(100, "A", body="a"), _item(101, "B", body="b"))
 
         integration = await _make(db, session, plugin_cfg=_configured(httpserver, max_summaries=2))
         run_result = await integration.run()

@@ -118,7 +118,7 @@ Connects a Miniflux reader; an empty `base_url` disables the integration (zero c
 
 ### `v2ex` (section `"v2ex"`)
 
-Scans V2EX tabs through an AI interest filter; an empty `interest_profile` (or `base_url`) disables the integration. The AI provider, model, and key come from `[core.analysis]`.
+Scans V2EX sources through an AI interest filter: `tabs` names the `hot` and `all` lists or any node (`jobs`, `create`, `tech`, …), each read as one topic list from the v2ex JSON API; an empty `interest_profile` (or `base_url`) disables the integration. The AI provider, model, and key come from `[core.analysis]`.
 
 ## What stays out of config
 

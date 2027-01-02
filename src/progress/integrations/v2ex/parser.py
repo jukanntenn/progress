@@ -1,13 +1,15 @@
-"""Pure HTML parsing for V2EX pages.
+"""Pure parsing for V2EX API responses.
 
-``parse_tab_page`` turns a tab page's HTML (``GET /?tab=<id>``) into a list of
-:class:`RawTopic` — decoded plain text, no HTML tags. It is a pure function
-(no IO), so it is unit-testable with a captured fixture. Selectors were
-verified against the live V2EX markup.
+``parse_topic_list`` turns the items of a topic list (``/api/topics/hot.json``,
+``/api/topics/latest.json`` or ``/api/topics/show.json?node_name=``) into
+:class:`RawTopic` — decoded plain text plus the rendered body. It is a pure
+function (no IO), so it is unit-testable with a captured fixture. Field names
+were verified against the live API (the same fields RSSHub's v2ex feeds read).
 
-``html_to_markdown`` converts a fetched topic body (the ``topic_content``
-element HTML) into markdown through a three-stage allowlist chain, so the
-untrusted external content can never re-emerge as raw HTML in reports:
+``html_to_markdown`` converts a topic body (the API's ``content_rendered``,
+the HTML the topic page shows in ``topic_content``) into markdown through a
+three-stage allowlist chain, so the untrusted external content can never
+re-emerge as raw HTML in reports:
 
 1. ``nh3.clean`` strips unknown tags/attributes (children text kept) and
    enforces the URL-scheme allowlist;
@@ -16,9 +18,8 @@ untrusted external content can never re-emerge as raw HTML in reports:
 3. ``escape_misc`` escapes ``& < > ` [ ] \\ ~ = + |`` in text nodes, so a
    literal ``<script>`` typed as text cannot become markup downstream.
 
-The tab page sorts topics by last-active (a new reply bumps a topic), NOT by
-topic id, so the newest-created topic can sit anywhere in the 50-item list —
-callers must scan the whole page and dedup by monotonic topic id (see
+A list is ordered by creation (``latest``, a node's ten most recent topics) or
+by rank (``hot``), not by topic id, so callers dedup by monotonic topic id (see
 :func:`progress.integrations.v2ex.fetcher.filter_new_topics`).
 """
 
@@ -28,15 +29,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 import logging
 import re
+from typing import Any
 
-import lxml.html
 from markdownify import ATX as ATX_HEADING, MarkdownConverter
 import nh3
 
 logger = logging.getLogger(__name__)
 
-_TOPIC_ID_RE = re.compile(r"/t/(\d+)")
-_REPLY_ANCHOR_RE = re.compile(r"#reply(\d+)")
 _CODE_LANGUAGE_CLASS_RE = re.compile(r"^(?:language|lang)-(\S+)$")
 
 #: Tags the converter understands; anything else is stripped by nh3 (children
@@ -138,12 +137,13 @@ def html_to_markdown(html: str) -> str:
 
 @dataclass(frozen=True)
 class RawTopic:
-    """Normalised metadata for one V2EX topic shown on a tab page.
+    """Normalised metadata for one V2EX topic in a topic list.
 
-    All text fields are decoded plain text (lxml has already restored HTML
-    entities like ``&amp;`` → ``&``), safe to feed to the AI and render.
-    ``created_at`` is an aware UTC datetime (converted from the ``+08:00`` title
-    attribute). ``last_replier`` is ``""`` for 0-reply topics (no such segment).
+    All text fields are decoded plain text, safe to feed to the AI and render.
+    ``created_at`` is an aware UTC datetime (from the API's epoch ``created``).
+    ``last_replier`` is ``""`` for 0-reply topics. ``body_html`` is the API's
+    ``content_rendered`` — the listing carries every body, so no per-topic
+    request exists; ``""`` when the topic has no text.
     """
 
     topic_id: int
@@ -156,117 +156,69 @@ class RawTopic:
     last_replier: str
     url: str
     source: str
+    body_html: str = ""
 
 
-def _strip(text: str | None) -> str:
-    return (text or "").strip()
+def _text(value: Any) -> str:
+    return value if isinstance(value, str) else ""
 
 
-def parse_tab_page(
-    html: str,
-    *,
-    source: str,
-    base_url: str = "https://www.v2ex.com",
-) -> list[RawTopic]:
-    """Parse a V2EX tab page into normalised :class:`RawTopic` records.
+def _strip(value: Any) -> str:
+    return _text(value).strip()
 
-    Malformed rows (missing topic id / title) are skipped with a warning rather
-    than aborting the whole page — a partial parse beats no parse. A failed
-    timestamp is non-fatal: the topic is kept with ``created_at = now(UTC)``.
+
+def _positive_int(value: Any) -> int:
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _created_at(value: Any) -> datetime:
+    try:
+        return datetime.fromtimestamp(int(value), tz=UTC)
+    except (TypeError, ValueError, OSError, OverflowError):
+        return datetime.now(UTC)
+
+
+def parse_topic_list(items: list[Any], *, source: str, base_url: str = "https://www.v2ex.com") -> list[RawTopic]:
+    """Parse a V2EX topic-list response into normalised :class:`RawTopic` records.
+
+    Malformed items (missing topic id / title) are skipped with a warning
+    rather than aborting the whole list — a partial parse beats no parse — and
+    deleted topics are dropped. A failed timestamp is non-fatal: the topic is
+    kept with ``created_at = now(UTC)``.
     """
-    tree = lxml.html.fromstring(html)
-    cells = tree.xpath('//div[contains(@class, "cell") and contains(@class, "item")]')
     topics: list[RawTopic] = []
-    for cell in cells:
-        topic = _parse_cell(cell, source=source, base_url=base_url)
-        if topic is not None:
-            topics.append(topic)
+    for item in items:
+        if not isinstance(item, dict):
+            logger.warning("v2ex parser: list item is not an object; skipping")
+            continue
+        if item.get("deleted"):
+            continue
+        topic_id = _positive_int(item.get("id"))
+        title = _strip(item.get("title"))
+        if not topic_id or not title:
+            logger.warning("v2ex parser: item without topic id or title; skipping")
+            continue
+        node = item.get("node") if isinstance(item.get("node"), dict) else {}
+        member = item.get("member") if isinstance(item.get("member"), dict) else {}
+        topics.append(
+            RawTopic(
+                topic_id=topic_id,
+                title=title,
+                node_slug=_strip(node.get("name")),
+                node_name=_strip(node.get("title")),
+                author=_strip(member.get("username")),
+                created_at=_created_at(item.get("created")),
+                replies=_positive_int(item.get("replies")),
+                last_replier=_strip(item.get("last_reply_by")),
+                url=f"{base_url}/t/{topic_id}",
+                source=source,
+                body_html=_text(item.get("content_rendered")),
+            )
+        )
     return topics
 
 
-def _parse_cell(cell, *, source: str, base_url: str) -> RawTopic | None:
-    title_a = cell.xpath('.//span[@class="item_title"]/a')
-    if not title_a:
-        return None
-    title_anchor = title_a[0]
-    topic_id = _topic_id_from_anchor(title_anchor)
-    if topic_id is None:
-        logger.warning("v2ex parser: cell without parseable topic id; skipping")
-        return None
-    title = _strip(title_anchor.text_content())
-    if not title:
-        return None
-
-    node_slug, node_name = _node(cell)
-    author = _author(cell)
-    created_at = _created_at(cell)
-    replies = _replies(cell, title_anchor)
-    last_replier = _last_replier(cell)
-
-    return RawTopic(
-        topic_id=topic_id,
-        title=title,
-        node_slug=node_slug,
-        node_name=node_name,
-        author=author,
-        created_at=created_at,
-        replies=replies,
-        last_replier=last_replier,
-        url=f"{base_url}/t/{topic_id}",
-        source=source,
-    )
-
-
-def _topic_id_from_anchor(anchor) -> int | None:
-    raw_id = anchor.get("id", "")
-    if raw_id.startswith("topic-link-"):
-        digits = raw_id.removeprefix("topic-link-")
-        if digits.isdigit():
-            return int(digits)
-    match = _TOPIC_ID_RE.search(anchor.get("href", ""))
-    return int(match.group(1)) if match else None
-
-
-def _node(cell) -> tuple[str, str]:
-    node_a = cell.xpath('.//span[@class="topic_info"]/a[@class="node"]')
-    if not node_a:
-        return "", ""
-    slug = (node_a[0].get("href") or "").replace("/go/", "")
-    return slug, _strip(node_a[0].text_content())
-
-
-def _author(cell) -> str:
-    author_a = cell.xpath('.//span[@class="topic_info"]/strong/a')
-    return _strip(author_a[0].text_content()) if author_a else ""
-
-
-def _created_at(cell) -> datetime:
-    ts_span = cell.xpath('.//span[@class="topic_info"]/span[@title]')
-    if not ts_span:
-        return datetime.now(UTC)
-    raw = _strip(ts_span[0].get("title"))
-    try:
-        return datetime.fromisoformat(raw).astimezone(UTC)
-    except (ValueError, TypeError):
-        return datetime.now(UTC)
-
-
-def _replies(cell, title_anchor) -> int:
-    count = cell.xpath('.//a[@class="count_livid"]/text()')
-    if count and _strip(count[0]).isdigit():
-        return int(_strip(count[0]))
-    match = _REPLY_ANCHOR_RE.search(title_anchor.get("href", ""))
-    if match:
-        return int(match.group(1))
-    return 0
-
-
-def _last_replier(cell) -> str:
-    info = cell.xpath('.//span[@class="topic_info"]')
-    if not info or "最后回复来自" not in info[0].text_content():
-        return ""
-    repliers = cell.xpath('.//span[@class="topic_info"]/strong/a')
-    return _strip(repliers[-1].text_content()) if repliers else ""
-
-
-__all__ = ["RawTopic", "html_to_markdown", "parse_tab_page"]
+__all__ = ["RawTopic", "html_to_markdown", "parse_topic_list"]

@@ -118,7 +118,7 @@ cron = "0 6 * * *"   # daily at 06:00 local time; empty disables scheduled runs
 
 ### `v2ex`（section `"v2ex"`）
 
-通过 AI 兴趣过滤扫描 V2EX 板块；`interest_profile`（或 `base_url`）为空即禁用该集成。AI 的 provider、model 与 key 来自 `[core.analysis]`。
+通过 AI 兴趣过滤扫描 V2EX 来源：`tabs` 写 `hot`、`all` 两个列表或任意节点名（`jobs`、`create`、`tech`……），每个来源经 v2ex JSON API 读取一份主题列表；`interest_profile`（或 `base_url`）为空即禁用该集成。AI 的 provider、model 与 key 来自 `[core.analysis]`。
 
 ## 不进配置的部分
 
