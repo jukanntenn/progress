@@ -438,6 +438,17 @@ class TestLanguage:
         resp = await client.get("/api/v1/config/language")
         assert resp.json() == {"language": "zh-Hans"}
 
+    async def test_put_applies_the_language_through_the_live_reload(self, app_client, monkeypatch) -> None:
+        """The language route is a core save like any other: the rows that read ``language`` restart."""
+        app, client = app_client
+        loads = TestLiveReloadPrecision._spy_restarts(monkeypatch)
+
+        resp = await client.put("/api/v1/config/language", json={"language": "zh-Hans"})
+
+        assert resp.status_code == 200
+        assert sorted(loads) == ["i18n", "webserver"]
+        assert app.state.cfg.language == "zh-Hans"
+
     async def test_put_preserves_rest_of_core(self, app_client) -> None:
         app, client = app_client
         await set_config("core", {"language": "en", "timezone": "Asia/Shanghai"})

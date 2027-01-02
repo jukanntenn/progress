@@ -256,9 +256,10 @@ export interface paths {
          * @description Update ``core.language`` atomically (used by the language switcher).
          *
          *     Merges the new value into the existing ``[core]`` section so the rest of
-         *     the core config (tokens, markpost url, …) is preserved, then refreshes
-         *     ``app.state.cfg`` so the LocaleMiddleware picks up the new language on the
-         *     very next request — no restart needed.
+         *     the core config (tokens, markpost url, …) is preserved, then applies it
+         *     live like any other core save: the reload restarts the rows that read
+         *     ``language``, and the webserver row republishes ``app.state.cfg`` so the
+         *     LocaleMiddleware picks up the new language on the very next request.
          */
         put: operations["set_language_api_v1_config_language_put"];
         post?: never;

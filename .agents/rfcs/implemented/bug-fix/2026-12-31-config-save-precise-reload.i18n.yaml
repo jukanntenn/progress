@@ -3,5 +3,5 @@
 # languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   hdsh pairing record .agents/rfcs/implemented/bug-fix/2026-12-31-config-save-precise-reload.md
-2026-12-31-config-save-precise-reload.md: 3bacf874b224fad0eda45a69b6189b3cd9baab51
-2026-12-31-config-save-precise-reload.zh.md: b88d0910b54b9a607854d7977ded4376d81011b7
+2026-12-31-config-save-precise-reload.md: db45d5eafd9b369626e57be52df7519bbcf5566c
+2026-12-31-config-save-precise-reload.zh.md: 3c0bd19c39affda74ff3db1920e89dea4fccb679

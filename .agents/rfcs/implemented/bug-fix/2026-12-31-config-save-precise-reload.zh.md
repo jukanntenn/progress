@@ -14,9 +14,13 @@ Status: implemented
 
 `Entry`——以及它变成的 `Row`——携带 `config_keys`：其插件从 `ctx.config` 读取的顶层 `CoreConfig` 字段。`None`（第三方行与 `_py` 行的默认值）表示任何 core 变更都重启它；`()` 表示它什么都不读，注入 `config` 只为排序。每个内置行都声明自己读取什么：`i18n` → `language`；`http` 与 `git-proxy` → `github`；`notifications` → `notification` 与 `timezone`；`scheduled-run` → `schedule`；`auth` → `auth`；`integrations` → `github` 与 `analysis`，即其实例在 `setup` 中读取的字段；`ai`、`scheduler` 与 `runner` → 无；遥测行 → `state_home` 与 `observability`。`webserver` 行有意不声明：它把整个 `CoreConfig` 发布到 `app.state.cfg`，因此任何 core 变更都重启它。
 
+### 声明会被检查
+
+`entries_to_rows` 拒绝不是 `CoreConfig` 字段的声明键——拼错的键永远匹配不到任何东西，该行会静默地再也看不到它为之声明的变更——错误因此在组合时失败。两个 drift 测试让内置声明保持诚实：每个内置的注入 config 的行都声明自己的字段（`webserver` 是有记录的例外），且其 `apply` 不读取任何未声明的字段；内置集成在 `setup` 中保存 `ctx.config` 并在运行时读取，它们只读取 `integrations` 行替它们声明的字段（`state_home` 豁免，它在进程生命周期内固定不变）。
+
 ### L0 只重启观察到变更的行
 
-`Composer.reload_config(section=…)` 重新合并分层配置，原位替换 `config` 实现内部的值（提供者身份不变，因此所有 epoch 都不变），并且只在行声明的某个字段在旧值与合并值之间不同时才重启该注入 `config` 的行——未声明的行则比较整个模型。`put_section` 传入它写入的段。保存插件段不触碰 `CoreConfig`，因此没有行重启，只有该集成自己的 fiber 重跑；它的 `setup` 读取新配置段，它发出的 registry 事件让调度器 re-arm 两次：移除一次、加入一次。手动的 `POST /api/v1/config/reload` 不传段，因此把每一行与旧值比较：什么都没变的重载什么都不重启。这正是[内核架构 RFC](../architecture/2026-08-31-cordis-kernel-plugin-architecture.zh.md) 规定的行级精准重载；实现曾停留在「所有注入 config 的行」。
+`Composer.reload_config(section=…)` 重新合并分层配置，原位替换 `config` 实现内部的值（提供者身份不变，因此所有 epoch 都不变），并且只在行声明的某个字段在旧值与合并值之间不同时才重启该注入 `config` 的行——未声明的行则比较整个模型。`put_section` 传入它写入的段，语言切换器也一样：`PUT /api/v1/config/language` 过去为了躲开重载而原位修补 `app.state.cfg`，让 `i18n` 行停在旧的 locale 上；现在它和其他 core 保存走同一条路。保存插件段不触碰 `CoreConfig`，因此没有行重启，只有该集成自己的 fiber 重跑；它的 `setup` 读取新配置段，它发出的 registry 事件让调度器 re-arm 两次：移除一次、加入一次。手动的 `POST /api/v1/config/reload` 不传段，因此把每一行与旧值比较：什么都没变的重载什么都不重启。这正是[内核架构 RFC](../architecture/2026-08-31-cordis-kernel-plugin-architecture.zh.md) 规定的行级精准重载；实现曾停留在「所有注入 config 的行」。
 
 ### entry point 扫描被缓存
 
@@ -28,7 +32,7 @@ Status: implemented
 
 ## Verification
 
-`tests/component/test_live_recomposition.py` 在一棵 spy 树上驱动 `reload_config`：语言变更重启声明 `language` 的行和未声明的行，既不重启声明 `github` 的行，也不重启声明什么都不读的行；未变的 core 配置什么都不重启并返回 `False`；保存插件段只重启 `integration-<section>`，未知段返回 `False`。`tests/component/test_config.py::TestLiveReloadPrecision` 在真实 serve 树上经 `PUT` 复现前两项断言。`tests/unit/test_integration_registry.py` 统计跨调用以及失效之后的扫描次数，并确认失败的扫描会重试；`test_recompose_invalidates_the_entry_point_scan` 固定失效点。`tests/unit/runtime/test_scheduled_run.py::test_registry_change_during_teardown_is_a_no_op` 把一次 re-arm 扣在它的 DB 读取里，卸载该 fiber，再放行，断言后台错误处理器什么都没看到——修复之前它捕获的正是生产环境的 `AttributeError`。`test_backend_flush_leaves_the_event_loop` 固定刷写所在的线程。在带 OTLP 与 Bugsink sink 的开发机上，一次保存从 54 次 fiber 加载降到 1 次（插件段）、2 次（`core.language`）或 5 次（`core.timezone`，notifications 的级联），`GET /api/v1/config` 从约 50 ms 降到约 11 ms。
+`tests/component/test_live_recomposition.py` 在一棵 spy 树上驱动 `reload_config`：语言变更重启声明 `language` 的行和未声明的行，既不重启声明 `github` 的行，也不重启声明什么都不读的行；未变的 core 配置什么都不重启并返回 `False`；保存插件段只重启 `integration-<section>`，未知段返回 `False`。`tests/component/test_config.py::TestLiveReloadPrecision` 在真实 serve 树上经 `PUT` 复现前两项断言，`TestLanguage::test_put_applies_the_language_through_the_live_reload` 把语言路由钉在同样的两行上。`tests/unit/runtime/test_config_keys.py` 覆盖声明：未知键让组合失败，内置行与内置集成不读取任何未声明的字段。`tests/unit/test_integration_registry.py` 统计跨调用以及失效之后的扫描次数，并确认失败的扫描会重试；`test_recompose_invalidates_the_entry_point_scan` 固定失效点。`tests/unit/runtime/test_scheduled_run.py::test_registry_change_during_teardown_is_a_no_op` 把一次 re-arm 扣在它的 DB 读取里，卸载该 fiber，再放行，断言后台错误处理器什么都没看到——修复之前它捕获的正是生产环境的 `AttributeError`。`test_backend_flush_leaves_the_event_loop` 固定刷写所在的线程。在带 OTLP 与 Bugsink sink 的开发机上，一次保存从 54 次 fiber 加载降到 1 次（插件段）、2 次（`core.language`）或 5 次（`core.timezone`，notifications 的级联），`GET /api/v1/config` 从约 50 ms 降到约 11 ms。
 
 ## Alternatives considered
 
@@ -44,4 +48,4 @@ Status: implemented
 
 ## Consequences
 
-一次保存的成本现在取决于被编辑的字段：插件段重启一个 fiber，`core.language` 重启两个，普通保存不再触碰遥测、HTTP 会话或调度器行——因此保存内部不再运行任何 OTLP 导出、Bugsink 握手、会话重开或 FastAPI 重新插桩。每个配置路由都不再重扫 site-packages，这也去掉了 `GET /api/v1/config` 的主要开销。读取新字段的行必须声明它：忘记把它加进 `config_keys`，该字段变更后这一行就持有陈旧值，而且不会显性失败——内置行已在上文逐一列出，对其他所有人来说未声明的默认值是安全的方向。编辑 `core.timezone` 或 `core.notification` 仍会经 `runner` 与 `scheduled-run` 级联，因为它们注入 notifications 服务；这是内核的契约，代价是几毫秒。部署之后，被捕获的 `AttributeError` 会从 Bugsink 消失，这也是判断修复已落地的方法：`scheduled-run` 不再出现新的 `inactive context` 事件。
+一次保存的成本现在取决于被编辑的字段：插件段重启一个 fiber，`core.language` 重启两个，普通保存不再触碰遥测、HTTP 会话或调度器行——因此保存内部不再运行任何 OTLP 导出、Bugsink 握手、会话重开或 FastAPI 重新插桩。每个配置路由都不再重扫 site-packages，这也去掉了 `GET /api/v1/config` 的主要开销。读取新字段的行必须声明它：拼错的键在组合时失败，drift 测试能抓住内置行的 `apply` 或内置集成里的未声明读取，而藏在 `apply` 所调用的辅助函数里的读取则超出它们的范围——内置行已在上文逐一列出，对其他所有人来说未声明的默认值是安全的方向。编辑 `core.timezone` 或 `core.notification` 仍会经 `runner` 与 `scheduled-run` 级联，因为它们注入 notifications 服务；这是内核的契约，代价是几毫秒。部署之后，被捕获的 `AttributeError` 会从 Bugsink 消失，这也是判断修复已落地的方法：`scheduled-run` 不再出现新的 `inactive context` 事件。

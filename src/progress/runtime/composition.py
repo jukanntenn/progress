@@ -44,6 +44,7 @@ def entries_to_rows(entries: list[Entry]) -> list[Row]:
     for entry in entries:
         plugin_inject = list(getattr(entry.plugin, "inject", []) or [])
         inject = list(dict.fromkeys([*plugin_inject, *entry.inject]))
+        _check_config_keys(entry)
         rows.append(
             Row(
                 id=entry.id,
@@ -277,6 +278,22 @@ def _row_changed(old: Row | None, new: Row) -> bool:
     if old is None:
         return True
     return (old.disabled != new.disabled) or (old.config != new.config) or (old.inject != new.inject)
+
+
+def _check_config_keys(entry: Entry) -> None:
+    """Fail loud on a declared key that is not a ``CoreConfig`` field.
+
+    Such a key never matches anything, so the row would silently stop seeing the change it
+    was declared for; a typo must surface at composition, not as a stale value at runtime.
+    """
+    from progress.config.root import CoreConfig  # noqa: PLC0415
+
+    unknown = [key for key in entry.config_keys or () if key not in CoreConfig.model_fields]
+    if unknown:
+        raise ValueError(
+            f"row {entry.id!r} declares config_keys that are not CoreConfig fields: "
+            f"{', '.join(repr(key) for key in unknown)}"
+        )
 
 
 def _reads_change(row: Row | None, previous: Any, merged: Any) -> bool:
