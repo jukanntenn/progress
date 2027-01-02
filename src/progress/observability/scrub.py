@@ -3,8 +3,10 @@
 One helper serves the Sentry ``before_send`` hook, the structlog event dict
 processor, the OTel log bridge and business-event attributes. It is recursive
 over dicts, lists and tuples: the value of a secret-named key becomes
-``[REDACTED]`` and ``user:password@`` credentials are stripped from URLs
-wherever they appear in a string, as a whole value or inside a longer message.
+``[REDACTED]``, ``user:password@`` credentials are stripped from URLs
+wherever they appear in a string, and a credential carried inside a string
+value — an ``Authorization`` header or header list, a ``Bearer`` token, a
+``token=`` / ``api_key=`` style assignment — is redacted in place.
 """
 
 from __future__ import annotations
@@ -23,6 +25,14 @@ _SECRET_KEYS = frozenset(DEFAULT_DENYLIST) | {"webhook_url", "dsn"}
 _REDACTED = "[REDACTED]"
 _SCHEME = "://"
 _AUTHORITY_END = re.compile(r"[/\s]")
+_QUOTED_SEPARATOR = r"[\"']?[ \t]*[=:][ \t]*[\"']?"
+_AUTHORIZATION_VALUE_RE = re.compile(rf"(?i)(\b(?:proxy-)?authorization{_QUOTED_SEPARATOR})[^\n,;&\"']+")
+_BEARER_VALUE_RE = re.compile(r"(?i)(\bbearer(?:[ \t]+|%20))[A-Za-z0-9\-._~+/=]+")
+_SECRET_ASSIGNMENT_VALUE_RE = re.compile(
+    rf"(?i)(\b(?:(?:access_|refresh_|id_)?token|api[_-]?key|apikey|(?:client_)?secret|pass(?:word|wd))"
+    rf"{_QUOTED_SEPARATOR})[^\s,;&\"']+"
+)
+_CREDENTIAL_TRIGGERS = ("authorization", "bearer", "token", "api_key", "api-key", "apikey", "secret", "passw")
 
 
 def _strip_url_credentials(text: str) -> str:
@@ -55,6 +65,26 @@ def _strip_url_credentials(text: str) -> str:
     return "".join(kept)
 
 
+def _strip_credential_values(text: str) -> str:
+    """Redact credential values assigned or prefixed inside ``text``.
+
+    Three anchored substitutions run in sequence: an ``Authorization`` /
+    ``Proxy-Authorization`` header or header-list entry (its whole value,
+    ``Basic abc`` included), a ``Bearer`` token in plain or percent-encoded
+    form, and a ``token=`` / ``api_key=`` / ``secret=`` / ``password=``
+    assignment. Every quantifier is flat, so no pass can backtrack
+    quadratically, and an already redacted value is left as it is. A string
+    that contains none of the trigger words skips the passes entirely — every
+    log event and span attribute passes through here.
+    """
+    lowered = text.lower()
+    if not any(trigger in lowered for trigger in _CREDENTIAL_TRIGGERS):
+        return text
+    text = _AUTHORIZATION_VALUE_RE.sub(r"\1[REDACTED]", text)
+    text = _BEARER_VALUE_RE.sub(r"\1[REDACTED]", text)
+    return _SECRET_ASSIGNMENT_VALUE_RE.sub(r"\1[REDACTED]", text)
+
+
 def scrub_secrets(value: Any) -> Any:
     """Recursively redact a value (dict / list / tuple / scalar). Never raises on malformed input."""
     if isinstance(value, dict):
@@ -64,7 +94,7 @@ def scrub_secrets(value: Any) -> Any:
     if isinstance(value, tuple):
         return tuple(scrub_secrets(item) for item in value)
     if isinstance(value, str):
-        return _strip_url_credentials(value)
+        return _strip_credential_values(_strip_url_credentials(value))
     return value
 
 

@@ -8,6 +8,7 @@ real aiohttp session. Asserts observable behaviour only: ``RunResult`` shape,
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 import re
 from typing import Any
@@ -203,6 +204,33 @@ class TestRunDegrade:
         assert result.name == "v2ex"
         assert result.reports == []
         assert result.status == "success"
+
+    async def test_forbidden_tab_fetch_reaches_bugsink_once(
+        self, db: str, session: aiohttp.ClientSession, monkeypatch, httpserver, caplog
+    ) -> None:
+        """PROGRESS-1 and PROGRESS-2 were one failure: the captured exception
+        plus an ERROR log record that the logging integration captured again."""
+        reported: list[Exception] = []
+        monkeypatch.setattr("progress.integrations.v2ex.tracker.report_severe", reported.append)
+        monkeypatch.setattr("progress.integrations.v2ex.tracker.build_model_string", lambda _cfg: "stub:model")
+        httpserver.expect_request("/").respond_with_data(
+            "<!DOCTYPE html><html><head><title>Just a moment...</title></head></html>",
+            status=403,
+            content_type="text/html; charset=UTF-8",
+            headers={"Cf-Mitigated": "challenge", "Server": "cloudflare"},
+        )
+        integration = await _make(db, session, plugin_cfg=_configured(httpserver))
+        with caplog.at_level(logging.INFO, logger="progress.integrations.v2ex.tracker"):
+            result = await integration.run()
+
+        assert result.status == "failed"
+        assert reported == result.errors
+        assert str(reported[0]) == "v2ex fetch tab jobs failed: HTTP 403 (cloudflare challenge)"
+        error_records = [r for r in caplog.records if r.levelno >= logging.ERROR]
+        assert error_records == []
+        warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+        assert len(warnings) == 1
+        assert "v2ex fetch forbidden for tab jobs (possible ban)" in warnings[0].getMessage()
 
 
 # --- sync --------------------------------------------------------------------

@@ -83,7 +83,7 @@ class V2exClient:
                         raise ExternalServiceException(f"v2ex fetch {what} failed: HTTP {status}")
                     if status >= 400:
                         # 403/4xx are not retried: 403 is a ban/rate-control signal.
-                        raise ProgressException(f"v2ex fetch {what} failed: HTTP {status}")
+                        raise ProgressException(f"v2ex fetch {what} failed: HTTP {status}{_challenge_suffix(resp)}")
                     return await resp.text()
             except aiohttp.ClientError as e:
                 raise ExternalServiceException(f"v2ex fetch {what} network error: {e}") from e
@@ -94,6 +94,12 @@ class V2exClient:
             _do_get,
             retry_on=(ExternalServiceException, aiohttp.ClientError, asyncio.TimeoutError),
         )
+
+
+def _challenge_suffix(resp: aiohttp.ClientResponse) -> str:
+    if resp.headers.get("Cf-Mitigated", "").strip().lower() == "challenge":
+        return " (cloudflare challenge)"
+    return ""
 
 
 def _extract_topic_content(html: str) -> str:

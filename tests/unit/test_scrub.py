@@ -122,6 +122,69 @@ class TestScrubUrl:
         assert scrub_secrets(value) == value
 
 
+class TestScrubCredentialValues:
+    """PROGRESS-7 shipped ``OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<token>``
+    to Bugsink in a captured env local: the key name carries no marker and the
+    value is not URL userinfo, so neither earlier rule saw it."""
+
+    OTLP_HEADERS = "Authorization=Bearer%20" + "1b1d" * 16
+
+    def test_percent_encoded_authorization_header_list(self) -> None:
+        assert scrub_secrets({"OTEL_EXPORTER_OTLP_HEADERS": self.OTLP_HEADERS}) == {
+            "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=[REDACTED]"
+        }
+
+    def test_authorization_header_forms(self) -> None:
+        assert scrub_secrets("Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.e30.sig") == "Authorization: [REDACTED]"
+        assert scrub_secrets("Authorization: Basic dXNlcjpwYXNz") == "Authorization: [REDACTED]"
+        assert scrub_secrets("Proxy-Authorization=abc123") == "Proxy-Authorization=[REDACTED]"
+        assert (
+            scrub_secrets("request with Authorization: Custom abc failed") == "request with Authorization: [REDACTED]"
+        )
+
+    def test_authorization_inside_a_structured_string(self) -> None:
+        assert scrub_secrets("headers={'Authorization': 'Bearer ghp_XYZ'}") == "headers={'Authorization': '[REDACTED]'}"
+        assert (
+            scrub_secrets('{"Authorization": "Bearer ghp_XYZ", "x": "y"}')
+            == '{"Authorization": "[REDACTED]", "x": "y"}'
+        )
+
+    def test_bearer_token_alone(self) -> None:
+        assert scrub_secrets("request with Bearer ghp_XYZ rejected") == "request with Bearer [REDACTED] rejected"
+        assert scrub_secrets("Bearer%20abc.def-123") == "Bearer%20[REDACTED]"
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "access_token=eyJhbGci",
+            '{"access_token": "eyJhbGci", "token_type": "bearer"}',
+            "https://example.com/cb?refresh_token=abc&state=1",
+            "api_key=sk-123,other=1",
+            "api-key: abc123",
+            "client_secret=abc",
+            "password: hunter2",
+            "Authorization=Bearer%20" + "1b1d" * 16,
+        ],
+    )
+    def test_secret_assignment_values(self, text: str) -> None:
+        assert "[REDACTED]" in scrub_secrets(text)
+        assert scrub_secrets(text) == scrub_secrets(scrub_secrets(text))
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "WWW-Authenticate: Bearer",
+            "Authorization header missing",
+            "max_tokens=1000 next_token=abc",
+            "run summary: repo[status=partial reports=19 events=0]",
+            "repo vrtmrz/obsidian-livesync: processing (branch=main)",
+            "commit_count: 2, current_commit: 869894ac",
+        ],
+    )
+    def test_non_credential_string_unchanged(self, text: str) -> None:
+        assert scrub_secrets(text) == text
+
+
 class TestScrubAdapters:
     def test_scrub_event_returns_a_redacted_copy(self) -> None:
         event = {"extra": {"password": "x"}, "message": f"failed on {TOKEN_URL}"}

@@ -202,7 +202,7 @@ class V2exIntegration:
             except (ExternalServiceException, ProgressException) as e:
                 report_severe(e)
                 if self._is_forbidden(e):
-                    logger.error("v2ex fetch forbidden for tab %s (possible ban): %s", tab, e)
+                    logger.warning("v2ex fetch forbidden for tab %s (possible ban): %s", tab, e)
                 else:
                     logger.warning("v2ex fetch failed for tab %s: %s", tab, e)
                 result.errors.append(e)

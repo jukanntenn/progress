@@ -106,7 +106,7 @@ tail -n 1 data/observability/metrics.jsonl | jq '.resourceMetrics[].scopeMetrics
 <a id="secret-redaction"></a>
 ## 密钥脱敏
 
-每个 sink 都在数据离开进程前脱敏。名称属于密钥键的字段，其值变为 `[REDACTED]`：sentry-sdk 的拒绝名单（denylist）加上 `webhook_url` 与 `dsn`，以及任何包含 `token`、`secret`、`password`、`api_key` 或 `apikey` 的名称。URL 中的凭据（`user:password@`）在字符串里出现的位置一律剥离，包括嵌在较长消息里的情况。同一套规则覆盖文件与控制台日志 sink、OTel 日志信号、传给 `observe_span` 与 `record_business_event` 的属性，以及 Bugsink 事件。
+每个 sink 都在数据离开进程前脱敏。名称属于密钥键的字段，其值变为 `[REDACTED]`：sentry-sdk 的拒绝名单（denylist）加上 `webhook_url` 与 `dsn`，以及任何包含 `token`、`secret`、`password`、`api_key` 或 `apikey` 的名称。URL 中的凭据（`user:password@`）在字符串里出现的位置一律剥离，包括嵌在较长消息里的情况；嵌在字符串值里的凭据同样剥离：`Authorization` 头或头列表条目、`Bearer` token（含百分号编码形式），或 `token=` / `api_key=` / `secret=` / `password=` 形式的赋值。同一套规则覆盖文件与控制台日志 sink、OTel 日志信号、传给 `observe_span` 与 `record_business_event` 的属性，以及 Bugsink 事件。
 
 带鉴权的克隆 URL 依赖这一点：引用它的每一条错误消息都会剥离其中的 token，克隆本身只记录目标目录。
 

@@ -106,7 +106,7 @@ Grab the `trace_id` from a log line and reconstruct the full trace from `traces.
 <a id="secret-redaction"></a>
 ## Secret redaction
 
-Every sink redacts secrets before data leaves the process. The value of a field whose name is a secret key becomes `[REDACTED]`: the sentry-sdk denylist plus `webhook_url` and `dsn`, and any name containing `token`, `secret`, `password`, `api_key` or `apikey`. Credentials (`user:password@`) are stripped from URLs wherever they appear in a string, including inside a longer message. One set of rules covers the file and console log sinks, the OTel logs signal, the attributes passed to `observe_span` and `record_business_event`, and Bugsink events.
+Every sink redacts secrets before data leaves the process. The value of a field whose name is a secret key becomes `[REDACTED]`: the sentry-sdk denylist plus `webhook_url` and `dsn`, and any name containing `token`, `secret`, `password`, `api_key` or `apikey`. Credentials (`user:password@`) are stripped from URLs wherever they appear in a string, including inside a longer message, and so is a credential carried inside a string value: an `Authorization` header or header-list entry, a `Bearer` token (percent-encoded included), or a `token=` / `api_key=` / `secret=` / `password=` assignment. One set of rules covers the file and console log sinks, the OTel logs signal, the attributes passed to `observe_span` and `record_business_event`, and Bugsink events.
 
 The authenticated clone URL relies on this: its token is stripped from every error message that quotes it, and the clone itself logs only the destination.
 
