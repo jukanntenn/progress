@@ -29,7 +29,12 @@ def make_http_entry() -> Entry:
 
         ctx.effect(_close)
 
-    return Entry(id="http", plugin=_apply, inject=["config", "telemetry", "telemetryOtel"])
+    return Entry(
+        id="http",
+        plugin=_apply,
+        inject=["config", "telemetry", "telemetryOtel"],
+        config_keys=("github",),
+    )
 
 
 def session_value(ctx) -> aiohttp.ClientSession:

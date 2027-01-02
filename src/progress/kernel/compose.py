@@ -7,7 +7,7 @@ ids are assigned here rather than at serialization time.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Iterable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -21,13 +21,20 @@ from progress.kernel.fiber import Fiber
 
 @dataclass
 class Entry:
-    """One composition row: an id, a plugin, its config, extra injects."""
+    """One composition row: an id, a plugin, its config, extra injects.
+
+    ``config_keys`` names the top-level ``CoreConfig`` fields the plugin reads
+    from ``ctx.config``, so a config reload restarts the row only when one of
+    them changed. ``None`` (undeclared) means any core config change restarts
+    it; ``()`` means it reads nothing and injects ``config`` for ordering only.
+    """
 
     id: str
     plugin: Any
     config: Any = None
     inject: list[str] = field(default_factory=list)
     disabled: bool = False
+    config_keys: Sequence[str] | None = None
 
 
 def assert_active(fibers: Iterable[Fiber]) -> None:

@@ -85,6 +85,10 @@ def make_integrations_entry() -> Entry:
     restarts this row — the apply below then re-discovers and remounts the
     instances. Discovery itself stays inside apply so a broken plugin cannot
     break composition (it fails this fiber, not the tree).
+
+    The row reads no config itself; its ``config_keys`` are the core fields
+    the instances read in ``setup``, so a change there remounts them while
+    any other core edit leaves them alone.
     """
     fingerprint = ",".join(sorted(discover_integrations()))
 
@@ -93,7 +97,13 @@ def make_integrations_entry() -> Entry:
         for name, cls in discover_integrations().items():
             ctx.plugin(make_integration_plugin(cls), name=f"integration-{name}")
 
-    return Entry(id="integrations", plugin=_apply, inject=["config", "http"], config={"entry_points": fingerprint})
+    return Entry(
+        id="integrations",
+        plugin=_apply,
+        inject=["config", "http"],
+        config={"entry_points": fingerprint},
+        config_keys=("github", "analysis"),
+    )
 
 
 __all__ = [

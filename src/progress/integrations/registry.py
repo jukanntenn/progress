@@ -32,6 +32,7 @@ _BUILTIN_INTEGRATIONS: tuple[str, ...] = (
 )
 
 _discovered: bool = False
+_entry_points: tuple[importlib.metadata.EntryPoint, ...] | None = None
 
 
 def register(name: str):
@@ -62,19 +63,24 @@ def discover_integrations() -> dict[str, Any]:
 
     Built-ins are imported on first call (so ``@register`` runs). Third-party
     integrations are layered on top via ``importlib.metadata.entry_points``.
+
+    The entry-point scan reads every installed distribution, so a successful
+    result is cached until :func:`invalidate_entry_points`; a recompose (the
+    activation point of a plugin install) is what invalidates it. A failed
+    scan is not cached, so the next call retries it.
     """
-    global _discovered
+    global _discovered, _entry_points
     if not _discovered:
         _import_builtins()
         _discovered = True
+    if _entry_points is None:
+        try:
+            _entry_points = tuple(importlib.metadata.entry_points(group="progress.integrations"))
+        except Exception as e:
+            report_severe(e)
 
     result = dict(_REGISTRY)
-    try:
-        eps = importlib.metadata.entry_points(group="progress.integrations")
-    except Exception as e:
-        report_severe(e)
-        eps = []
-    for ep in eps:
+    for ep in _entry_points or ():
         if ep.name in result:
             continue
         try:
@@ -85,11 +91,18 @@ def discover_integrations() -> dict[str, Any]:
     return result
 
 
+def invalidate_entry_points() -> None:
+    """Drop the cached entry-point scan so the next discovery rescans ``sys.path``."""
+    global _entry_points
+    _entry_points = None
+
+
 def reset_registry() -> None:
     """Clear the registry and discovery cache. For tests only."""
     global _discovered
     _REGISTRY.clear()
     _discovered = False
+    invalidate_entry_points()
 
 
-__all__ = ["discover_integrations", "register", "reset_registry"]
+__all__ = ["discover_integrations", "invalidate_entry_points", "register", "reset_registry"]

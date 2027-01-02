@@ -17,6 +17,7 @@ failing loud with the row id.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 import logging
 from typing import TYPE_CHECKING, Any, override
@@ -58,11 +59,13 @@ class Row:
     config: dict[str, Any] = field(default_factory=dict)
     inject: list[str] = field(default_factory=list)
     disabled: bool | PyExpr = False
+    config_keys: Sequence[str] | None = None
 
     def describe(self) -> str:
         disabled = "true" if self.disabled is True else (f"_py({self.disabled.source})" if self.disabled else "false")
         injects = ",".join(self.inject) or "-"
-        return f"{self.id:<22} name={self.name or '-':<20} inject=[{injects}] disabled={disabled}"
+        reads = "*" if self.config_keys is None else (",".join(self.config_keys) or "-")
+        return f"{self.id:<22} name={self.name or '-':<20} inject=[{injects}] reads=[{reads}] disabled={disabled}"
 
 
 def load_py_nodes(value: Any) -> Any:

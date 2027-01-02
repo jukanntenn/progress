@@ -106,7 +106,7 @@ def make_scheduler_entry() -> Entry:
     async def _apply(ctx: Any, config: Any) -> None:
         ctx.provide(SchedulerService, SchedulerHandle())
 
-    return Entry(id="scheduler", plugin=_apply, inject=["config"])
+    return Entry(id="scheduler", plugin=_apply, inject=["config"], config_keys=())
 
 
 __all__ = ["SchedulerHandle", "SchedulerService", "acquire_run_slot", "make_scheduler_entry"]

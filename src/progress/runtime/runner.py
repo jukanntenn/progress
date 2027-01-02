@@ -241,7 +241,12 @@ def make_runner_entry() -> Entry:
         ctx.on("notification/dispatch", _dispatch_event)
         ctx.provide(RunnerService, handle)
 
-    return Entry(id="runner", plugin=_apply, inject=["config", "http", "integrations", "notifications"])
+    return Entry(
+        id="runner",
+        plugin=_apply,
+        inject=["config", "http", "integrations", "notifications"],
+        config_keys=(),
+    )
 
 
 __all__ = ["RunnerHandle", "RunnerService", "make_runner_entry"]

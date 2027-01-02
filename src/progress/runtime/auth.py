@@ -36,7 +36,7 @@ def make_auth_entry() -> Entry:
         await bootstrap_auth(cfg)
         ctx.provide(AuthReady, True)
 
-    return Entry(id="auth", plugin=_apply, inject=["config"])
+    return Entry(id="auth", plugin=_apply, inject=["config"], config_keys=("auth",))
 
 
 async def bootstrap_auth(cfg: CoreConfig) -> CoreConfig:

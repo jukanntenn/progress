@@ -68,7 +68,12 @@ def make_notifications_entry() -> Entry:
                 name=f"channel-{channel_cfg.type}-{index}",
             )
 
-    return Entry(id="notifications", plugin=_apply, inject=["config", "http"])
+    return Entry(
+        id="notifications",
+        plugin=_apply,
+        inject=["config", "http"],
+        config_keys=("notification", "timezone"),
+    )
 
 
 def _channel_plugin(kind: str, channel_cfg: Any) -> Any:

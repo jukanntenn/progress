@@ -20,7 +20,7 @@ import pytest
 from progress.cli.notifications.events import NotificationEvent
 from progress.config.root import CoreConfig
 from progress.integrations.base import Components, RunResult, SyncResult
-from progress.integrations.registry import discover_integrations
+from progress.integrations.registry import discover_integrations, invalidate_entry_points
 from progress.kernel import Entry, boot
 from progress.runtime.integrations import make_integrations_entry
 from progress.runtime.runner import make_runner_entry
@@ -306,11 +306,16 @@ class TestThirdPartyEntryPoint:
             return [_FakeEntryPoint()]
 
         monkeypatch.setattr(importlib.metadata, "entry_points", _fake_entry_points)
-        discovered = discover_integrations()
-        assert "thirdparty" in discovered
-        _DISCOVER["thirdparty"] = discovered["thirdparty"]
+        # A freshly installed plugin becomes visible through the invalidation a recompose performs.
+        invalidate_entry_points()
+        try:
+            discovered = discover_integrations()
+            assert "thirdparty" in discovered
+            _DISCOVER["thirdparty"] = discovered["thirdparty"]
 
-        async with pipeline_tree() as (ctx, _cfg):
-            outcome = await ctx.runner.run_once(trackers_only=False)
-            assert outcome.results["thirdparty"] is thirdparty._result
-        assert thirdparty.setup_calls == 1
+            async with pipeline_tree() as (ctx, _cfg):
+                outcome = await ctx.runner.run_once(trackers_only=False)
+                assert outcome.results["thirdparty"] is thirdparty._result
+            assert thirdparty.setup_calls == 1
+        finally:
+            invalidate_entry_points()

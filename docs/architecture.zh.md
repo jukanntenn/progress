@@ -65,7 +65,7 @@ progress 是一个 GitHub 项目跟踪工具：追踪多仓库代码变更、对
 
 调度在进程内运行。调度器条目（croniter）随基础树发布；scheduled-run 消费者按数据库配置的 `core.schedule.cron` 把其触发转为流水线运行（`PROGRESS_SCHEDULE_CRON` 是容器兼容回退）。容器以 all-in-one profile 跑单个 API 进程——没有外部 cron 守护。
 
-组合无需重启即可变更，分四层（`runtime/composition.py`、`dev_reload.py`、`plugin_install.py`）：L0 `reload_config` 重新合并分层配置，只重启注入它的纤程；L1 `recompose` 重读补丁层并做事务性 diff——重激活失败即回滚；L2 是开发态模块热替换（`progress serve --dev-plugin-watch`）；L3 是第三方插件安装（`progress plugin add`，uv 装入 `<state_home>/plugins/`，激活即一次 recompose）。内置 profile 层（`runtime/profiles/`：base、run、serve、all-in-one）与用户补丁（`<state_home>/composition/user.patch.toml`）只调整结构——`disabled`/`inject`——因为业务配置存于数据库配置命名空间。
+组合无需重启即可变更，分四层（`runtime/composition.py`、`dev_reload.py`、`plugin_install.py`）：L0 `reload_config` 重新合并分层配置，只重启读取了发生变更的 `CoreConfig` 字段的行（每行声明所读字段；保存插件段只重启对应集成）；L1 `recompose` 重读补丁层并做事务性 diff——重激活失败即回滚；L2 是开发态模块热替换（`progress serve --dev-plugin-watch`）；L3 是第三方插件安装（`progress plugin add`，uv 装入 `<state_home>/plugins/`，激活即一次 recompose）。内置 profile 层（`runtime/profiles/`：base、run、serve、all-in-one）与用户补丁（`<state_home>/composition/user.patch.toml`）只调整结构——`disabled`/`inject`——因为业务配置存于数据库配置命名空间。
 
 ## 命名规则
 

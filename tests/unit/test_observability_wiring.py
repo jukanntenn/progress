@@ -205,8 +205,11 @@ def test_file_exporters_write_one_file_per_signal(tmp_path: Path, monkeypatch: p
     assert sorted(path.name for path in tmp_path.iterdir()) == ["logs.jsonl", "metrics.jsonl", "traces.jsonl"]
 
 
-def test_instrument_fastapi_app_is_idempotent() -> None:
+def test_instrument_fastapi_app_is_idempotent_and_quiet(caplog: pytest.LogCaptureFixture) -> None:
+    """The webserver row re-instruments on every reload; a second call must neither wrap twice nor warn."""
     app = FastAPI()
-    instrument_fastapi_app(app)
-    instrument_fastapi_app(app)
+    with caplog.at_level(logging.WARNING, logger="opentelemetry.instrumentation.fastapi"):
+        instrument_fastapi_app(app)
+        instrument_fastapi_app(app)
     assert vars(app).get("_is_instrumented_by_opentelemetry") is True
+    assert not [record for record in caplog.records if record.levelno >= logging.WARNING]

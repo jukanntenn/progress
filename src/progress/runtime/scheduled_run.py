@@ -237,6 +237,8 @@ def make_scheduled_run_entry() -> Entry:
                 state.disposers = []
                 global_expression = _cron_expression(ctx.config)
                 overrides = await resolve_schedule_overrides(ctx.integrations.instances)
+                if state.closed:
+                    return
                 state.groups = resolve_schedule_groups(global_expression, ctx.integrations.names, overrides)
                 if not state.groups:
                     logger.info("schedule.cron empty and no integration overrides; scheduled-run row idle")
@@ -324,7 +326,8 @@ def make_scheduled_run_entry() -> Entry:
 
         # The listener's own dispose rides this fiber's effects (ctx.on registers it); it
         # runs after _shutdown in the reversed unload order, so late registry events during
-        # teardown hit the closed flag instead.
+        # teardown hit the closed flag instead — including a re-arm that was already reading
+        # the DB when the fiber started unloading, which is why _rearm re-checks after its await.
         ctx.on("integration/registry-changed", _on_registry_changed)
 
         def _shutdown() -> None:
@@ -335,7 +338,12 @@ def make_scheduled_run_entry() -> Entry:
         ctx.effect(_shutdown)
         await _rearm()
 
-    return Entry(id="scheduled-run", plugin=_apply, inject=["config", "scheduler", "integrations", "runner"])
+    return Entry(
+        id="scheduled-run",
+        plugin=_apply,
+        inject=["config", "scheduler", "integrations", "runner"],
+        config_keys=("schedule",),
+    )
 
 
 __all__ = [

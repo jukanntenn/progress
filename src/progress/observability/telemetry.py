@@ -140,8 +140,14 @@ def setup_telemetry(observability_dir: Path, *, environment: str) -> None:
 
 
 def instrument_fastapi_app(app: Any) -> None:
-    """Instrument a FastAPI app; call it after :func:`setup_telemetry`. Idempotent."""
-    FastAPIInstrumentor.instrument_app(app)
+    """Instrument a FastAPI app; call it after :func:`setup_telemetry`.
+
+    Idempotent and quiet: the webserver row re-runs this on every config reload, and the
+    instrumentor only warns when asked to instrument an app twice — its own marker on the
+    app says whether it already ran.
+    """
+    if not getattr(app, "_is_instrumented_by_opentelemetry", False):
+        FastAPIInstrumentor.instrument_app(app)
 
 
 def flush_telemetry() -> None:
