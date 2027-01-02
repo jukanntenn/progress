@@ -21,6 +21,7 @@ from progress.db.models.config import Config
 from progress.db.models.report import Report
 from progress.errors import ConfigException, DBUnavailableException
 from progress.integrations.repo.models import GitHubOwner, Repository
+from progress.observability import scrub_secrets
 
 
 @pytest.fixture(autouse=True)
@@ -144,6 +145,17 @@ class TestConfigCrud:
         await set_config("feed", {"base_url": "http://localhost:18080", "api_key": ""})
         out = await get_config("feed")
         assert out["api_key"] == ""
+
+    async def test_written_plugin_secret_is_registered(self) -> None:
+        await set_config("feed", {"base_url": "http://localhost:18080", "api_key": "real_api_key_123"})
+        assert scrub_secrets("key real_api_key_123") == "key [REDACTED]"
+
+    async def test_read_sections_register_their_secrets(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        await set_config("feed", {"base_url": "http://localhost:18080", "api_key": "real_api_key_123"})
+        for reader in (get_config, get_all_config):
+            monkeypatch.setattr("progress.observability.scrub._known_secrets", {})
+            await reader("feed") if reader is get_config else await reader()
+            assert scrub_secrets("http://localhost:18080 real_api_key_123") == "http://localhost:18080 [REDACTED]"
 
     async def test_set_list_shortening_takes_effect(self) -> None:
         # Removing list items must work (no masked-secret coupling here).

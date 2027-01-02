@@ -28,6 +28,7 @@ from progress.db import get_config, set_config
 from progress.errors import ConfigException
 from progress.integrations.registry import discover_integrations
 from progress.integrations.repo.config import RepoIntegrationConfig, RepoItemConfig
+from progress.observability import scrub_secrets
 
 
 class TestCoreConfigDefaults:
@@ -73,6 +74,20 @@ class TestSecretStrMasking:
         cfg = CoreConfig(analysis=AnalysisConfig(api_key=SecretStr("sk-test")))
         dumped = cfg.model_dump_json()
         assert "sk-test" not in dumped
+
+    def test_constructing_core_config_registers_its_secrets(self) -> None:
+        markpost_url = "https://markpost.example.com/mpk-9f8e7d6c5b4a39"
+        feishu_url = "https://open.feishu.cn/open-apis/bot/v2/hook/3f2a9c1e-7b4d-4e8a-9c0d-5b6f7a8e9d10"
+        cfg = CoreConfig.model_validate(
+            {
+                "markpost": {"url": markpost_url},
+                "notification": {"channels": [{"type": "feishu", "webhook_url": feishu_url}]},
+            }
+        )
+        leaked = f"POST {cfg.markpost.url.get_secret_value()} {feishu_url}"
+        assert scrub_secrets(leaked) == (
+            "POST https://markpost.example.com/[REDACTED] https://open.feishu.cn/open-apis/bot/v2/hook/[REDACTED]"
+        )
 
 
 class TestLoadConfig:

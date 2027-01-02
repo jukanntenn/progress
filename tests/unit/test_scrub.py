@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from pydantic import BaseModel, SecretStr
 import pytest
 
-from progress.observability.scrub import scrub_event, scrub_secrets, scrub_secrets_processor
+from progress.observability import scrub
+from progress.observability.scrub import register_secrets, scrub_event, scrub_secrets, scrub_secrets_processor
 
 TOKEN_URL = "https://x-access-token:ghp_SECRET@github.com/acme/app.git"
 CLEAN_URL = "https://github.com/acme/app.git"
@@ -198,3 +200,108 @@ class TestScrubAdapters:
         out = scrub_secrets_processor(None, "info", event_dict)
         assert out["token"] == "[REDACTED]"
         assert out["msg"] == "hi"
+
+
+KUMA_URL = "http://kuma.example.com:3001/api/push/kUWa3xP9qR7mZ2vT"
+KUMA_TOKEN = "kUWa3xP9qR7mZ2vT"
+FEISHU_URL = "https://open.feishu.cn/open-apis/bot/v2/hook/3f2a9c1e-7b4d-4e8a-9c0d-5b6f7a8e9d10"
+FEISHU_TOKEN = "3f2a9c1e-7b4d-4e8a-9c0d-5b6f7a8e9d10"
+
+
+class TestKnownSecrets:
+    """The registry of configured secret values filled by ``register_secrets``."""
+
+    def test_bare_value_hidden_wherever_it_appears(self) -> None:
+        register_secrets("ghp_16charactertoken")
+        assert scrub_secrets("clone failed for ghp_16charactertoken: 401") == "clone failed for [REDACTED]: 401"
+
+    def test_secret_url_keeps_origin_public_path_and_query(self) -> None:
+        register_secrets(KUMA_URL)
+        assert (
+            scrub_secrets(f"GET {KUMA_URL}?status=up&msg=run+ok")
+            == "GET http://kuma.example.com:3001/api/push/[REDACTED]?status=up&msg=run+ok"
+        )
+
+    def test_public_path_words_survive_next_to_the_token(self) -> None:
+        register_secrets(FEISHU_URL)
+        assert scrub_secrets(FEISHU_URL) == "https://open.feishu.cn/open-apis/bot/v2/hook/[REDACTED]"
+
+    def test_token_hidden_on_its_own(self) -> None:
+        register_secrets(KUMA_URL)
+        assert scrub_secrets(f"push to /api/push/{KUMA_TOKEN} timed out") == "push to /api/push/[REDACTED] timed out"
+
+    def test_token_covers_a_variant_of_the_url(self) -> None:
+        register_secrets(KUMA_URL)
+        assert (
+            scrub_secrets(f"https://kuma.example.com/api/push/{KUMA_TOKEN}")
+            == "https://kuma.example.com/api/push/[REDACTED]"
+        )
+
+    def test_letter_only_token_hides_inside_its_url(self) -> None:
+        register_secrets("https://markpost.example.com/uploadtoken")
+        assert (
+            scrub_secrets("POST https://markpost.example.com/uploadtoken")
+            == "POST https://markpost.example.com/[REDACTED]"
+        )
+        assert scrub_secrets("uploadtoken") == "uploadtoken"
+
+    def test_userinfo_never_reaches_the_stand_in(self) -> None:
+        register_secrets("https://user:hunter2@host.example.com/api/push/token12345")
+        assert (
+            scrub_secrets("https://user:hunter2@host.example.com/api/push/token12345")
+            == "https://host.example.com/api/push/[REDACTED]"
+        )
+
+    def test_short_and_masked_values_are_skipped(self) -> None:
+        register_secrets({"password": "abc", "token": "**********"})
+        assert scrub_secrets("abc ********** kept") == "abc ********** kept"
+
+    def test_model_registers_secret_str_and_secret_named_values(self) -> None:
+        class Channel(BaseModel):
+            name: str
+            webhook_url: SecretStr
+
+        class Cfg(BaseModel):
+            api_key: SecretStr
+            channel: Channel
+            language: str
+
+        register_secrets(
+            Cfg(
+                api_key=SecretStr("sk-abcdefghijklmnop"),
+                channel=Channel(name="jobs", webhook_url=SecretStr(KUMA_URL)),
+                language="zh-Hans",
+            )
+        )
+        assert scrub_secrets({"msg": "sk-abcdefghijklmnop /api/push/kUWa3xP9qR7mZ2vT jobs zh-Hans"}) == {
+            "msg": "[REDACTED] /api/push/[REDACTED] jobs zh-Hans"
+        }
+
+    def test_mapping_registers_secret_named_keys_only(self) -> None:
+        register_secrets(
+            {
+                "base_url": "http://localhost:18080",
+                "api_key": "real_api_key_123",
+                "tokens": ["nested_token_987"],
+                "language": "zh-Hans",
+            }
+        )
+        assert (
+            scrub_secrets("http://localhost:18080 real_api_key_123 nested_token_987 zh-Hans")
+            == "http://localhost:18080 [REDACTED] [REDACTED] zh-Hans"
+        )
+
+    def test_longer_secret_wins_over_its_substring(self) -> None:
+        register_secrets("abcdefgh")
+        register_secrets("abcdefghij")
+        assert scrub_secrets("abcdefghij") == "[REDACTED]"
+
+    def test_registration_is_idempotent(self) -> None:
+        register_secrets(KUMA_URL)
+        before = dict(scrub._known_secrets)
+        register_secrets(KUMA_URL)
+        assert scrub._known_secrets == before
+
+    def test_non_string_values_do_not_raise(self) -> None:
+        register_secrets({"token": 123456789, "password": None, "secret": {"nested": ["qwertyuiop", 7]}})
+        assert scrub_secrets("qwertyuiop 123456789") == "qwertyuiop 123456789"
