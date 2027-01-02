@@ -100,7 +100,12 @@ class ReportSummary(BaseModel):
 
 
 class ReportDetail(BaseModel):
-    """Full report including rendered HTML content."""
+    """Full report including rendered HTML content and its list neighbours.
+
+    ``previous`` is the report the list shows above this one (the nearest
+    newer one), ``next`` the one below it; either is ``None`` at the ends of
+    the list.
+    """
 
     model_config = ConfigDict(extra="forbid", from_attributes=True)
     id: int
@@ -112,6 +117,8 @@ class ReportDetail(BaseModel):
     markpost_url: str | None = None
     content: str
     rendered_html: str
+    previous: ReportSummary | None = None
+    next: ReportSummary | None = None
     created_at: str
 
 

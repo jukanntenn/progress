@@ -1,13 +1,22 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ExternalLink, ArrowUpRight, Calendar } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+} from 'lucide-react'
 import { PageContainer } from '@/components/PageContainer'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { ReportDetailSkeleton } from '@/components/ui/Skeleton'
 import { MarkdownRenderer } from '@/components/MarkdownRenderer'
 import { Toc, type TocItem } from '@/components/Toc'
+import { ReportNeighbours } from '@/components/ReportNeighbours'
+import { useReportNavigationKeys } from '@/hooks/useReportNavigationKeys'
 import { $api } from '@/api/client'
 import { formatDateTime } from '@/lib/format'
 import { extractTocItems } from '@/lib/reportToc'
@@ -21,6 +30,11 @@ export default function ReportDetailPage() {
   const { data, error, isPending } = $api.useQuery('get', '/api/v1/reports/{report_id}', {
     params: { path: { report_id: isNaN(reportId) ? 0 : reportId } },
   })
+  useReportNavigationKeys(data?.previous, data?.next)
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [reportId])
 
   const tocItems = useMemo<TocItem[]>(() => extractTocItems(data?.content ?? ''), [data?.content])
 
@@ -51,10 +65,32 @@ export default function ReportDetailPage() {
   return (
     <PageContainer size="wide">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <Link to="/reports" className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}>
-          <ArrowLeft className="h-4 w-4" />
-          {t('reports.backToList')}
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link to="/reports" className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}>
+            <ArrowLeft className="h-4 w-4" />
+            {t('reports.backToList')}
+          </Link>
+          {data.previous && (
+            <Link
+              to={`/reports/${data.previous.id}`}
+              className={cn(buttonVariants({ variant: 'outline', size: 'icon-sm' }))}
+              title={t('reports.previousReportShortcut')}
+              aria-label={t('reports.previousReportShortcut')}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Link>
+          )}
+          {data.next && (
+            <Link
+              to={`/reports/${data.next.id}`}
+              className={cn(buttonVariants({ variant: 'outline', size: 'icon-sm' }))}
+              title={t('reports.nextReportShortcut')}
+              aria-label={t('reports.nextReportShortcut')}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           {data.markpost_url && (
             <a
@@ -107,6 +143,7 @@ export default function ReportDetailPage() {
               <MarkdownRenderer content={data.content} />
             </CardContent>
           </Card>
+          <ReportNeighbours previous={data.previous} next={data.next} />
         </div>
         {tocItems.length > 0 && (
           <aside className="hidden w-56 flex-shrink-0 lg:block">

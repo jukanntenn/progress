@@ -325,7 +325,7 @@
           "reports"
         ],
         "summary": "Get Report",
-        "description": "Single report detail with rendered HTML.",
+        "description": "Single report detail with rendered HTML and its list neighbours.",
         "operationId": "get_report_api_v1_reports__report_id__get",
         "security": [
           {
@@ -1307,6 +1307,26 @@
             "type": "string",
             "title": "Rendered Html"
           },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "title": "Created At"
@@ -1325,7 +1345,7 @@
           "created_at"
         ],
         "title": "ReportDetail",
-        "description": "Full report including rendered HTML content."
+        "description": "Full report including rendered HTML content and its list neighbours.\n\n``previous`` is the report the list shows above this one (the nearest\nnewer one), ``next`` the one below it; either is ``None`` at the ends of\nthe list."
       },
       "ReportSummary": {
         "properties": {

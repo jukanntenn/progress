@@ -183,7 +183,7 @@ export interface paths {
         };
         /**
          * Get Report
-         * @description Single report detail with rendered HTML.
+         * @description Single report detail with rendered HTML and its list neighbours.
          */
         get: operations["get_report_api_v1_reports__report_id__get"];
         put?: never;
@@ -691,7 +691,11 @@ export interface components {
         };
         /**
          * ReportDetail
-         * @description Full report including rendered HTML content.
+         * @description Full report including rendered HTML content and its list neighbours.
+         *
+         *     ``previous`` is the report the list shows above this one (the nearest
+         *     newer one), ``next`` the one below it; either is ``None`` at the ends of
+         *     the list.
          */
         ReportDetail: {
             /** Id */
@@ -712,6 +716,8 @@ export interface components {
             content: string;
             /** Rendered Html */
             rendered_html: string;
+            previous?: components["schemas"]["ReportSummary"] | null;
+            next?: components["schemas"]["ReportSummary"] | null;
             /** Created At */
             created_at: string;
         };
