@@ -38,6 +38,8 @@ from progress.integrations.base import (
     strip_unknown_config_keys,
 )
 from progress.integrations.changelog.config import ChangelogIntegrationConfig
+from progress.integrations.changelog.connectivity import test_connection
+from progress.integrations.changelog.fetch import fetch_changelog
 from progress.integrations.changelog.models import ChangelogTracker
 from progress.integrations.changelog.parsers import (
     _BUILTIN_STRATEGIES,
@@ -54,9 +56,6 @@ if TYPE_CHECKING:
     from progress.cli.reports.pipeline import IntegrationReport
 
 logger = logging.getLogger(__name__)
-
-FETCH_TIMEOUT_SECONDS: float = 300.0
-FETCH_USER_AGENT: str = "progress"
 
 
 @dataclass
@@ -263,6 +262,7 @@ class ChangelogIntegration:
     name = "changelog"
     config_schema = ChangelogIntegrationConfig
     models_module = "progress.integrations.changelog.models"
+    test_connection = staticmethod(test_connection)
 
     def __init__(self) -> None:
         self._ctx: Components | None = None
@@ -450,36 +450,14 @@ class ChangelogIntegration:
         )
 
     async def _fetch_text(self, session: aiohttp.ClientSession, url: str, *, proxy: str | None = None) -> str:
-        """Fetch the changelog page.
+        """Fetch the changelog page, retrying transient failures twice.
 
-        User-Agent: ``progress``. Total timeout 300s. 4xx/5xx → ExternalServiceException.
-        ``aiohttp.ClientError`` wrapped as ExternalServiceException. Retried via
-        :func:`retry_async` on transient errors (5xx / network) so a single
-        hiccup no longer fails the whole tracker. 4xx is not retried — a 404
-        changelog URL is a config error, not a transient blip.
-        Character-set decoding is delegated to aiohttp's automatic detection
-        with a mojibake-fallback chain.
-        ``proxy`` is the tracker's own configured proxy URL, threaded per
-        request (the shared session is ``trust_env=False`` and never proxies
-        on its own); ``None`` fetches directly. Independent of
-        ``core.github.proxy``.
+        4xx is not retried — a 404 changelog URL is a config error, not a
+        transient blip. See :func:`fetch_changelog` for the request shape.
         """
 
-        timeout = aiohttp.ClientTimeout(total=FETCH_TIMEOUT_SECONDS)
-        headers = {"User-Agent": FETCH_USER_AGENT}
-
         async def _do_get() -> str:
-            try:
-                async with session.get(url, timeout=timeout, headers=headers, proxy=proxy) as resp:
-                    if resp.status >= 500:
-                        raise ExternalServiceException(f"changelog fetch {url} failed: HTTP {resp.status}")
-                    if resp.status >= 400:
-                        raise ProgressException(f"changelog fetch {url} failed: HTTP {resp.status}")
-                    return await _decode_response(resp)
-            except aiohttp.ClientError as e:
-                raise ExternalServiceException(f"changelog fetch {url} network error: {e}") from e
-            except TimeoutError as e:
-                raise ExternalServiceException(f"changelog fetch {url} timed out after {FETCH_TIMEOUT_SECONDS}s") from e
+            return (await fetch_changelog(session, url, proxy=proxy))[1]
 
         return await retry_async(
             _do_get,
@@ -579,59 +557,6 @@ def detect_new_entries(
             return versions[:idx], None
     warning = "Stored last_seen_version was not found in changelog; notified latest only"
     return [versions[0]], warning
-
-
-async def _decode_response(resp: aiohttp.ClientResponse) -> str:
-    """Decode an HTTP response body.
-
-    Candidates are tried in order — the response's declared charset
-    (``resp.charset``), then UTF-8 — and a candidate that fails to decode or
-    looks like mojibake is skipped. When every candidate fails, the body is
-    decoded as UTF-8 with replacement characters.
-    """
-    raw = await resp.read()
-    if not raw:
-        return ""
-    candidates: list[str] = []
-    if resp.charset:
-        candidates.append(resp.charset)
-    candidates.append("utf-8")
-    for candidate in candidates:
-        try:
-            decoded = raw.decode(candidate)
-        except (UnicodeDecodeError, LookupError):
-            continue
-        if _looks_like_mojibake(candidate, decoded):
-            continue
-        return decoded
-    return raw.decode("utf-8", errors="replace")
-
-
-def _looks_like_mojibake(charset: str, text: str) -> bool:
-    """Detect mojibake on iso-8859-1 / latin-1 / windows-1252 decodes.
-
-    Returns True when the candidate charset is one of the suspect ones AND the
-    decoded text exhibits characteristic UTF-8-as-Latin-1 garbling:
-    - Explicit U+FFFD replacement chars (defensive; should not occur on a
-      successful decode but included for robustness).
-    - A run of >= 3 consecutive bytes in the 0x80-0xFF range. UTF-8 multi-byte
-      sequences decode to high-bit Latin-1 chars (lead bytes 0xC2-0xF4,
-      continuation bytes 0x80-0xBF); genuine Latin-1 text rarely has 3+ such
-      bytes in a row.
-    """
-    if charset.lower() not in {"iso-8859-1", "latin-1", "windows-1252"}:
-        return False
-    if "\ufffd" in text:
-        return True
-    consecutive_high = 0
-    max_run = 0
-    for ch in text:
-        if ord(ch) >= 0x80:
-            consecutive_high += 1
-            max_run = max(max_run, consecutive_high)
-        else:
-            consecutive_high = 0
-    return max_run >= 3
 
 
 _SEMVER_RE = re.compile(r"^[vV]?(\d+)\.(\d+)\.(\d+)")

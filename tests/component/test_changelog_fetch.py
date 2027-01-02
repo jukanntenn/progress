@@ -38,14 +38,14 @@ from progress.integrations.changelog.config import (
     ChangelogIntegrationConfig,
     ChangelogItemConfig,
 )
-from progress.integrations.changelog.models import ChangelogTracker
-from progress.integrations.changelog.tracker import (
+from progress.integrations.changelog.fetch import (
     FETCH_TIMEOUT_SECONDS,
     FETCH_USER_AGENT,
-    ChangelogIntegration,
     _decode_response,
     _looks_like_mojibake,
 )
+from progress.integrations.changelog.models import ChangelogTracker
+from progress.integrations.changelog.tracker import ChangelogIntegration
 from progress.utils import http as http_utils
 
 if TYPE_CHECKING:
@@ -109,7 +109,7 @@ class TestFetchConstants:
         session.get = _fake_get
 
         with unittest.mock.patch(
-            "progress.integrations.changelog.tracker._decode_response",
+            "progress.integrations.changelog.fetch._decode_response",
             return_value="## 1.0.0\nbody",
         ):
             asyncio.run(integration._fetch_text(session, "http://example.com/c.md"))

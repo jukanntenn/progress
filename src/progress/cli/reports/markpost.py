@@ -42,6 +42,11 @@ class MarkpostClient:
     def max_batch_size(self) -> int:
         return self._max_batch_size
 
+    async def health(self) -> str:
+        """Call the instance's health endpoint; creates nothing on the server."""
+        async with AsyncMarkpost(self._base_url, post_key=self._post_key) as client:
+            return await client.health()
+
     async def upload(self, content: str, title: str = "") -> str:
         """Upload ``content`` and return the published URL."""
 

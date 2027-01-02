@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useOutletContext, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Check, PanelLeft, RefreshCw, RotateCcw, Save, Send } from 'lucide-react'
+import { Check, PanelLeft, Plug, RefreshCw, RotateCcw, Save, Send } from 'lucide-react'
 import Form from '@rjsf/core'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -15,6 +15,10 @@ import {
   DialogTitle,
 } from '@/components/ui/Dialog'
 import { ConfigForm } from '@/components/config/ConfigForm'
+import {
+  ConnectionTestDialog,
+  type ConnectionTestResultItem,
+} from '@/components/config/ConnectionTestDialog'
 import { mergeInitialData } from '@/lib/rjsf-theme/mergeInitialData'
 import { useToast } from '@/components/providers/useToast'
 import { changeLocale } from '@/i18n'
@@ -87,6 +91,7 @@ export function SettingsConfigSection() {
   const reloadMutation = $api.useMutation('post', '/api/v1/config/reload')
   const updateMutation = $api.useMutation('put', '/api/v1/config/{section}')
   const testMutation = $api.useMutation('post', '/api/v1/config/notifications/test')
+  const testConnectionMutation = $api.useMutation('post', '/api/v1/config/{section}/test')
 
   const schema = useMemo(() => {
     const schemas = schemaQuery.data?.schemas as Record<string, JsonSchema> | undefined
@@ -112,6 +117,9 @@ export function SettingsConfigSection() {
   const [saving, setSaving] = useState(false)
   const [serverErrors, setServerErrors] = useState<string[]>([])
   const [confirmReset, setConfirmReset] = useState(false)
+  const [connectionResults, setConnectionResults] = useState<ConnectionTestResultItem[] | null>(
+    null,
+  )
 
   useEffect(() => {
     if (initialData) {
@@ -205,6 +213,32 @@ export function SettingsConfigSection() {
     }
   }
 
+  const canTestConnection = (schemaQuery.data?.connection_test_sections ?? []).includes(
+    sectionName ?? '',
+  )
+
+  const handleTestConnection = async () => {
+    if (!sectionName) return
+    try {
+      const data = await testConnectionMutation.mutateAsync({
+        params: { path: { section: sectionName } },
+        body: { data: liveData ?? {} },
+      })
+      if (!data) return
+      if (data.summary === 'no_targets') {
+        toast({ title: t('config.testConnectionNoTargets'), variant: 'info' })
+        return
+      }
+      setConnectionResults(data.results)
+    } catch (e) {
+      const message = extractServerDetail(e) ?? t('config.testConnectionFailed')
+      setServerErrors([message])
+      if (Object.keys(parseServerErrors(message).extraErrors).length === 0) {
+        toast({ title: t('config.testConnectionFailed'), description: message, variant: 'error' })
+      }
+    }
+  }
+
   const isPending = configQuery.isPending || schemaQuery.isPending
 
   if (isPending) {
@@ -294,6 +328,22 @@ export function SettingsConfigSection() {
               <span className="hidden md:inline">{t('config.testNotification')}</span>
             </Button>
           )}
+          {canTestConnection && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleTestConnection}
+              disabled={testConnectionMutation.isPending}
+              title={t('config.testConnection')}
+            >
+              {testConnectionMutation.isPending ? (
+                <Spinner className="h-4 w-4" />
+              ) : (
+                <Plug className="h-4 w-4" />
+              )}
+              <span className="hidden md:inline">{t('config.testConnection')}</span>
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -322,6 +372,14 @@ export function SettingsConfigSection() {
         }}
         onSubmit={handleSubmit}
       />
+
+      {connectionResults && (
+        <ConnectionTestDialog
+          open={connectionResults !== null}
+          onOpenChange={(open) => !open && setConnectionResults(null)}
+          results={connectionResults}
+        />
+      )}
 
       <Dialog open={leaveBlocked} onOpenChange={(open) => !open && blocker.reset?.()}>
         <DialogContent>

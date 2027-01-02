@@ -92,6 +92,14 @@ class Integration(Protocol):
       notifications. Called by the core orchestrator after the reports pipeline
       has run.
     - ``teardown`` — cleanup.
+
+    Integrations that talk to a user-configured external service may also
+    expose ``test_connection = staticmethod(test_connection)``: an ``async``
+    function ``(cfg, ctx) -> list[ConnectionTestResult]`` that probes the
+    configured endpoints once so the settings editor can verify them before
+    saving (see ``progress.config.connectivity``). It is a class attribute
+    rather than a lifecycle hook because it runs on an unsaved payload, not on
+    the instance's synced state.
     """
 
     name: str

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Progress 0.0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-22 11:56+0800\n"
+"POT-Creation-Date: 2027-01-02 17:25+0800\n"
 "PO-Revision-Date: 2026-07-03 00:00+0000\n"
 "Last-Translator: Progress <progress@example.com>\n"
 "Language: zh_Hans\n"
@@ -302,9 +302,9 @@ msgstr "仓库明细"
 msgid "versions"
 msgstr "个版本"
 
-#: src/progress/integrations/feed/tracker.py:191
-#: src/progress/integrations/feed/tracker.py:214
-#: src/progress/integrations/feed/tracker.py:222
+#: src/progress/integrations/feed/tracker.py:193
+#: src/progress/integrations/feed/tracker.py:216
+#: src/progress/integrations/feed/tracker.py:224
 msgid "AI analysis unavailable"
 msgstr "AI 分析不可用"
 

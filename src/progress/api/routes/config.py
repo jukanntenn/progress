@@ -11,6 +11,8 @@ Three Web-class concerns surfaced over HTTP:
   leaves the DB untouched).
 - ``POST /api/v1/config/reload`` — re-read DB config into ``app.state.cfg``
   so config edits take effect without a restart.
+- ``POST /api/v1/config/{section}/test`` — probe the external services the
+  submitted (unsaved) section payload points at, without saving it.
 
 Plaintext round-trip: the DB stores normalized plaintext;
 ``model_validate`` validates on write; ``model_dump`` re-normalizes on store.
@@ -22,10 +24,12 @@ from __future__ import annotations
 import logging
 from typing import Annotated
 
+import aiohttp
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ValidationError
 
 from progress.api.auth import get_current_user
+from progress.api.deps import get_config as get_core_config, get_session
 from progress.api.routes._limiter import limiter
 from progress.api.schemas import (
     AllConfigResponse,
@@ -33,16 +37,19 @@ from progress.api.schemas import (
     ConfigSchemaResponse,
     ConfigSectionResponse,
     ConfigUpdateRequest,
+    ConnectionTestRequest,
+    ConnectionTestResponse,
     LanguageResponse,
     LanguageUpdateRequest,
     TestChannelResult,
     TestNotificationResponse,
 )
 from progress.cli.notifications.events import TestNotificationEvent
+from progress.config.connectivity import ConnectionContext, connection_test_sections, run_connection_test
 from progress.config.loader import merge_db_config
 from progress.config.root import CoreConfig, _normalize_bcp47
 from progress.config.schema import get_config_json_schema
-from progress.db import get_all_config, get_config, set_config
+from progress.db import get_all_config, get_config, set_config, validate_section
 from progress.db.models import User
 from progress.errors import ConfigException
 from progress.integrations.registry import discover_integrations
@@ -140,7 +147,7 @@ async def set_language(body: LanguageUpdateRequest, request: Request) -> Languag
 )
 async def get_schema() -> ConfigSchemaResponse:
     """Return per-section JSON Schemas for the frontend config editor."""
-    return ConfigSchemaResponse(schemas=get_config_json_schema())
+    return ConfigSchemaResponse(schemas=get_config_json_schema(), connection_test_sections=connection_test_sections())
 
 
 @router.put(
@@ -250,6 +257,42 @@ async def test_notifications(request: Request) -> TestNotificationResponse:
     results = [TestChannelResult(channel=r.channel, ok=r.ok, error=r.error) for r in outcome.results]
     summary = "ok" if outcome.ok else "partial_failure"
     return TestNotificationResponse(results=results, summary=summary)
+
+
+@router.post(
+    "/config/{section}/test",
+    response_model=ConnectionTestResponse,
+    status_code=status.HTTP_200_OK,
+)
+@limiter.limit("10 per minute")
+async def test_section_connection(
+    section: str,
+    body: ConnectionTestRequest,
+    request: Request,
+    session: Annotated[aiohttp.ClientSession, Depends(get_session)],
+) -> ConnectionTestResponse:
+    """Probe every external service ``section`` configures; nothing is saved.
+
+    ``data`` is the section as currently edited in the form. It is validated
+    exactly as ``PUT /config/{section}`` would validate it (422 leaves every
+    probe unrun), then each configured service is contacted once through the
+    client a run uses. For ``core`` the submitted payload is the config under
+    test; for a plugin section the live core config supplies the shared GitHub
+    token and proxy.
+    """
+    try:
+        model = await validate_section(section, body.data)
+    except ConfigException as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    core = model if isinstance(model, CoreConfig) else get_core_config(request)
+    results = await run_connection_test(section, model, ConnectionContext(session=session, core=core))
+    for result in results:
+        record_business_event(
+            "progress.config.connection_test",
+            attributes={"section": section, "target": result.target, "ok": str(result.ok)},
+        )
+    summary = "no_targets" if not results else "ok" if all(result.ok for result in results) else "partial_failure"
+    return ConnectionTestResponse(section=section, results=results, summary=summary)
 
 
 def _get_section_model(section: str) -> type[BaseModel] | None:
